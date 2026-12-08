@@ -1,0 +1,2407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Architecture Diagram Editor</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#d5dbe3; --edge:#475569; --accent:#2563eb;
+  --group:rgba(255,255,255,.55); --groupline:#94a3b8;
+  --s-new:#16a34a; --s-change:#ea580c; --s-remove:#dc2626; --rel:#0891b2; --ctx:#0891b2; --ctx-bg:#ecfeff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f141b; --panel:#171e28; --ink:#e2e8f0; --muted:#94a3b8; --line:#2b3544; --edge:#94a3b8; --accent:#60a5fa;
+    --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f141b; --panel:#171e28; --ink:#e2e8f0; --muted:#94a3b8; --line:#2b3544; --edge:#94a3b8; --accent:#60a5fa;
+  --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:13px}
+#app{display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:1fr 300px;height:100vh}
+header{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:14px;margin:0 8px 0 0;font-weight:700}
+button,header select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+header select{padding:5px 8px;max-width:260px}
+button:hover,header select:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sep{width:1px;height:22px;background:var(--line);margin:0 3px}
+#hint{color:var(--muted);margin-left:auto;font-size:12px}
+#bLang{font-weight:700;min-width:40px;text-align:center}
+#canvasWrap{position:relative;overflow:hidden}
+svg#cv{width:100%;height:100%;display:block;cursor:grab;user-select:none;touch-action:none}
+svg#cv.connecting{cursor:crosshair}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:12px;overflow:auto}
+aside h2{font-size:13px;margin:0 0 8px}
+aside label{display:block;color:var(--muted);font-size:12px;margin:10px 0 3px}
+aside input[type=text],aside textarea,aside select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+aside textarea{min-height:60px;resize:vertical}
+aside .row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.legend{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px;line-height:1.7}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
+.node rect.body{stroke:var(--groupline);stroke-width:1.2}
+.node text{fill:var(--ink);pointer-events:none}
+.node .sub{fill:var(--muted);font-size:11px}
+.node.sel rect.body{stroke:var(--accent);stroke-width:2.5}
+.node.src rect.body{stroke:var(--accent);stroke-width:3;stroke-dasharray:5 3}
+.node.st-new rect.body{stroke:var(--s-new);stroke-width:2.5}
+.node.st-change rect.body{stroke:var(--s-change);stroke-width:2.5}
+.node.st-remove{opacity:.5}
+.node.st-remove rect.body{stroke:var(--s-remove);stroke-width:2.5;stroke-dasharray:6 4}
+.grp rect.gbody{fill:var(--group);stroke:var(--groupline);stroke-dasharray:4 3}
+.grp text{fill:var(--muted);font-weight:700;font-size:12px}
+.grp.sel rect.gbody{stroke:var(--accent);stroke-width:2}
+.grp text{pointer-events:none}
+.grp rect.gbody{pointer-events:none}
+.grp .ghead{fill:var(--groupline);fill-opacity:.14;cursor:move}
+.grp .ghead:hover{fill-opacity:.28}
+.marq{fill:var(--accent);fill-opacity:.08;stroke:var(--accent);stroke-dasharray:4 3;pointer-events:none}
+svg#cv.panning{cursor:grabbing}
+.grp .rz{fill:var(--groupline);cursor:nwse-resize}
+.edge path.hit{stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
+.edge path.ln{stroke:var(--edge);stroke-width:1.5;fill:none}
+.edge.dash path.ln{stroke-dasharray:6 4}
+.edge.sel path.ln{stroke:var(--accent);stroke-width:2.5}
+.edge.st-new path.ln{stroke:var(--s-new);stroke-width:2.2}
+.edge.st-change path.ln{stroke:var(--s-change);stroke-width:2.2}
+.edge.st-remove path.ln{stroke:var(--s-remove);stroke-dasharray:3 4;opacity:.7}
+.edge.rel path.ln{stroke:var(--rel);stroke-width:2.4;opacity:1}
+.edge.rel text{fill:var(--rel);font-weight:700}
+.edge text{fill:var(--muted);font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+.eh{fill:var(--panel);stroke:var(--accent);stroke-width:2.5;cursor:grab}
+.eh:hover{fill:var(--accent)}
+.bh{fill:var(--accent);stroke:var(--panel);stroke-width:2;cursor:move}
+.badge{font-size:10px;font-weight:700;fill:#fff}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;gap:8px}
+#modal textarea{width:100%;min-height:46vh;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+#mLoadBar{display:flex;flex-direction:column;gap:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:12px}
+#mLoadBar[hidden]{display:none}
+#mLoadBar .ml-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#mLoadBar .ml-modes{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#mLoadBar .ml-modes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink)}
+#mFileName{color:var(--muted)}
+#mPrivacy{color:var(--muted);font-size:11px}
+#imgModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#imgModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column;gap:8px}
+#imgPreview{max-width:100%;max-height:60vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;align-self:center}
+#imgInfo{color:var(--muted);font-size:12px;line-height:1.6}
+#imgModal select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+#notice{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--s-change);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#notice[hidden]{display:none}
+#notice span{flex:1 1 280px}
+#load-error{max-width:760px;margin:40px auto;padding:16px 20px;background:var(--panel);border:1px solid var(--s-remove);border-radius:10px;line-height:1.7}
+#load-error h1{font-size:15px;margin:0 0 8px;color:var(--s-remove)}
+#load-error ul{margin:0;padding-left:20px}
+#dropOverlay{position:fixed;inset:0;background:rgba(37,99,235,.16);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none}
+#dropOverlay[hidden]{display:none}
+#dropOverlay .drop-box{background:var(--panel);border:2px dashed var(--accent);border-radius:14px;padding:28px 40px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px}
+#dropOverlay strong{font-size:16px;color:var(--accent)}
+#dropOverlay span{font-size:12px;color:var(--muted)}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}}
+/* ---- Layer management ---- */
+#layerBar{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+#layerBar[hidden]{display:none}
+#layerBar .lb-title{color:var(--muted);font-weight:700;margin-right:2px}
+#layerBar button{padding:3px 9px;font-size:12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
+#layerBar .lb-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+#layerBar .lb-seg button{border:0;border-radius:0;padding:3px 8px}
+#layerBar .lb-seg button+button{border-left:1px solid var(--line)}
+.ldot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
+#layerBar button.on .ldot{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);border-color:transparent}
+.lcnt{font-size:11px;opacity:.75}
+.lchk-list{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.lchk{display:flex!important;align-items:center;gap:6px;margin:0!important;color:var(--ink)!important;cursor:pointer;font-size:12px}
+.lchk input{margin:0}
+.node.lv-dim,.edge.lv-dim,.grp.lv-dim{opacity:.12;pointer-events:none}
+.node.lv-context{opacity:.88}
+.node.lv-context rect.body{stroke:var(--ctx);stroke-width:1.8;stroke-dasharray:4 3}
+.node.lv-context rect.ctx-halo{fill:none;stroke:var(--ctx);stroke-width:1.2;stroke-dasharray:4 3;opacity:.65;pointer-events:none}
+.node.lv-context rect.ctx-tag{fill:var(--ctx-bg);stroke:var(--ctx);stroke-width:1;pointer-events:none}
+.node.lv-context text.ctx-tag-t{fill:var(--ctx);font-size:9px;font-weight:700;pointer-events:none}
+#layerModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#layerModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px}
+#layerList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:45vh}
+.lm-row{display:flex;gap:6px;align-items:center}
+.lm-row input[type=text]{flex:1;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+.lm-row input[type=color]{width:30px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.lm-id{color:var(--muted);font:11px ui-monospace,Consolas,monospace;min-width:68px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.lm-add input[type=text]{flex:1 1 140px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.lm-add input[type=color]{width:32px;height:30px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="appTitle">Architecture Diagram Editor</h1>
+    <button id="bAdd">+ Node</button>
+    <button id="bGroup">+ Group (G)</button>
+    <button id="bConnect">Connect (E)</button>
+    <button id="bDup">Duplicate</button>
+    <button id="bDel">Delete</button>
+    <span class="sep"></span>
+    <button id="bUndo">Undo</button>
+    <button id="bFit">Fit</button>
+    <button id="bLR">Layout L→R</button>
+    <button id="bRoute">Auto-route</button>
+    <button id="bAutoRoute">Auto</button>
+    <span class="sep"></span>
+    <button id="bDiff">Export Diff</button>
+    <button id="bImg">Export Image</button>
+    <button id="bJson">Export JSON</button>
+    <button id="bLoad">Load JSON</button>
+    <button id="bReset">Reset</button>
+    <span class="sep"></span>
+    <button id="bLayer">Layers</button>
+    <select id="sSample" aria-label="Samples"></select>
+    <button id="bLang" data-lang="en">JA</button>
+    <span id="hint"></span>
+  </header>
+  <div id="layerBar" hidden></div>
+  <div id="canvasWrap"><svg id="cv"></svg>
+    <div id="notice" hidden><span id="noticeText"></span><button id="nRestart"></button><button id="nKeep"></button></div>
+  </div>
+  <aside id="panel"></aside>
+</div>
+<div id="modal"><div class="box">
+  <strong id="mTitle"></strong>
+  <div id="mLoadBar" hidden>
+    <div class="ml-row">
+      <button type="button" id="mFileBtn"></button>
+      <input type="file" id="mFile" accept=".json,application/json" hidden>
+      <span id="mFileName"></span>
+    </div>
+    <div class="ml-modes">
+      <label><input type="radio" name="loadMode" value="new" checked><span id="mModeNew"></span></label>
+      <label><input type="radio" name="loadMode" value="replace"><span id="mModeReplace"></span></label>
+    </div>
+    <div id="mPrivacy"></div>
+  </div>
+  <textarea id="mText" spellcheck="false"></textarea>
+  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
+    <button id="mDownload" hidden></button>
+    <button id="mOk" class="on"></button><button id="mClose"></button>
+  </div>
+</div></div>
+<div id="imgModal"><div class="box">
+  <strong id="imgTitle"></strong>
+  <img id="imgPreview" alt="Export preview">
+  <div id="imgInfo"></div>
+  <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap">
+    <label style="color:var(--muted)"><span id="imgScaleLabel"></span> <select id="imgScale"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+    <button id="imgSvg" class="on"></button><button id="imgPng" class="on"></button><button id="imgClose"></button>
+  </div>
+</div></div>
+<div id="layerModal"><div class="box">
+  <strong id="lmTitle"></strong>
+  <div id="layerList"></div>
+  <div class="lm-add">
+    <input type="color" id="lmNewColor" value="#2563eb">
+    <input type="text" id="lmNewLabel">
+    <input type="text" id="lmNewId" style="flex:0 1 120px">
+    <button id="lmAddBtn" class="on"></button>
+  </div>
+  <div style="display:flex;gap:6px;justify-content:space-between;align-items:center">
+    <span id="lmNote" style="color:var(--muted);font-size:12px"></span>
+    <button id="lmClose"></button>
+  </div>
+</div></div>
+<div id="dropOverlay" hidden><div class="drop-box"><strong id="dropTitle"></strong><span id="dropSub"></span></div></div>
+<script type="application/json" id="diagram-data">__ARCH_DIAGRAM_JSON__</script>
+<script>
+// ---- i18n ----
+const LANG_KEY='arch-diagram-editor:lang';
+const I18N={
+  ja:{
+    appTitle:'構成図エディタ',
+    bAdd:'＋ ノード', bAddTip:'ノードを足す (空いた所をダブルクリックでも)',
+    bGroup:'＋ グループ (G)', bGroupTip:'G キーでマウスの所に作る',
+    bConnect:'線をつなぐ (E)', bConnectTip:'押してから 元 → 先 の順にノードを押す (E キー)',
+    bDup:'複製', bDupTip:'選んだ箱・グループを複製 (Ctrl+D)',
+    bDel:'消す', bDelTip:'Delete キー',
+    bUndo:'元に戻す', bUndoTip:'Ctrl+Z',
+    bFit:'全体を表示', bFitTip:'図全体が収まるように表示する',
+    bLR:'左→右に並べ直す', bLRTip:'グループを列にして、左から右へ並べ直す',
+    bRoute:'配線を整える', bRouteTip:'線の軌道を回路基板のように自動で整える (Ctrl+Z で戻せる)',
+    bAutoRoute:'自動配線', bAutoRouteTip:'ON にすると、箱や線を変えた後に自動で配線を整える',
+    bDiff:'変更点を出す', bDiffTip:'元の図からの変更を文章にして出す。会話に貼る用',
+    bImg:'画像を出す', bImgTip:'図の全体を SVG・PNG で保存する (白背景。選択の枠などは入れない)',
+    bJson:'JSON を出す', bJsonTip:'今の図を JSON としてコピー・保存する',
+    bLoad:'JSON を読む', bLoadTip:'手元の JSON ファイルまたは貼り付けから図を読み込む (ドラッグ＆ドロップ可)',
+    bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
+    bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
+    bLang:'EN', bLangTip:'Switch UI language to English',
+    samplePlaceholder:'見本を選ぶ…', sampleTip:'同梱の見本図に切り替える',
+    samples:{
+      'ecommerce-layers':'EC プラットフォーム (4 レイヤー)',
+      'webapp-layers':'Web アプリ (レイヤー付き)',
+      'webapp':'Web アプリ (基本)',
+      'webapp-before':'Web アプリ (変更前)',
+      'webapp-after':'Web アプリ (変更後)'
+    },
+    hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
+    hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
+    hintConnectDst:'つなぐ先のノードを押す (Esc でやめる)',
+    nRestart:'新しい元の図から始め直す', nKeep:'このまま続ける',
+    noticeStale:'この図の元の JSON が組み直されています。保存してある編集は前の元の図から始めたもので、「変更点を出す」は今の元の図と比べます。',
+    kinds:{actor:'利用者',entry:'入口',service:'サービス',job:'ジョブ・ワーカー',db:'データ',ai:'外部 API・検索',unused:'使われていない',ext:'外部・その他'},
+    status:{keep:'そのまま',new:'新しく足す',change:'変える',remove:'なくす'},
+    badge:{new:'新',change:'変',remove:'消'},
+    ctxTag:'端点',
+    newNode:'新しいノード', newGroup:'新しいグループ', copySuffix:' (複製)',
+    helpTitle:'使い方',
+    helpHtml:'・箱をドラッグで動かす。グループは上の帯 (名前の所) をつかむと中の箱ごと動く<br>'
+      +'・空いた所 (グループの中も) からドラッグで範囲選択。まとめて動かせる。Shift+クリックで足す・外す<br>'
+      +'・スクロールは右ボタンのドラッグ (中ボタン・Space+ドラッグでも)<br>・空いた所をダブルクリックでノードを足す<br>'
+      +'・「線をつなぐ」(E キー) → 元 → 先 の順に押す<br>・「配線を整える」で線を回路基板のように直交配線に整える。「自動配線」を ON にすると箱や線を変えた後に自動で整える<br>'
+      +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
+      +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
+      +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
+      +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (すべてブラウザ内で完結し、外部送信は一切ありません)<br>'
+      +'・Delete で消す、Ctrl+Z で戻す<br>・手を入れたら「変更点を出す」でコピーして会話に貼ってください<br>・状態はこのブラウザに自動で残ります',
+    multiTitle:n=>`${n} 個のノードを選択中`,
+    bulkStatus:'印をまとめて付ける', bulkKind:'種類をまとめて変える',
+    actWrap:'グループで囲む (G)', actBulkDup:'まとめて複製', actBulkDel:'まとめて消す',
+    multiHint:'どれか 1 つをドラッグすると全部が動く。Shift+クリックで足す・外す',
+    nodeTitle:'ノード', edgeTitle:(a,b)=>`線: ${a} → ${b}`, groupTitle:'グループ',
+    fLabel:'名前', fSub:'補足 (改行で複数行)', fKind:'種類', fStatus:'印', fNoteNode:'メモ (したいこと・理由)', fNote:'メモ',
+    fEdgeLabel:'ラベル', fDashed:'破線 (直接ではない・任意の流れ)',
+    actConnectFrom:'ここから線を引く', actDup:'複製', actDel:'消す', actRev:'向きを逆に', actStraight:'関節を全部外す',
+    actGroupDup:'中の箱ごと複製', actGroupDel:'グループだけ消す (中の箱は残る)',
+    edgeHint:'両端の丸を別の箱へドラッグすると付け替わる。線の上でダブルクリックで関節 (四角) を足し、四角はドラッグで動き、ダブルクリックで外れる',
+    groupHint:'右下の角をドラッグで大きさを変える',
+    legendCtx:'端点 (線の接続先として自動表示)',
+    modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
+    modalDiffTitle:'変更点 (会話に貼ってください)', modalJsonTitle:'今の図の JSON', modalLoadTitle:'JSON を読み込む (.json ファイル選択 / 貼付け)',
+    mFileBtn:'ファイルを選択 (.json)', mFileNone:'未選択 (下の欄に貼り付けもできます)',
+    mModeNew:'新しい図として開く (既定: メタ情報・差分基準も切替)', mModeReplace:'現在の図を上書き (元の図を維持・Ctrl+Z 可)',
+    mPrivacy:'※ すべてブラウザ内で処理されます。JSON がサーバーへ送信されることはありません。',
+    resetConfirm:'最初の図に戻します (Ctrl+Z で戻せます)',
+    loadFail:'JSON を読めませんでした:\n',
+    dropTitle:'.json ファイルをドロップして開く', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
+    imgTitle:'画像を出す', imgPreviewAlt:'書き出す画像', imgScaleLabel:'PNG の倍率', imgScaleOpt:n=>`${n} 倍`,
+    imgSvg:'SVG を保存', imgPng:'PNG を保存', imgClose:'閉じる', imgSvgErr:'SVG を画像にできませんでした',
+    imgInfoFrame:f=>`枠: 図の JSON の frame (${f})。同じ frame の図は、同じ座標の箱が同じ画素に重なる。`,
+    imgInfoAuto:f=>`枠: 中身の外接矩形 (${f})。2 枚を重ねたいときは、図の JSON に同じ frame を入れて組み直す。`,
+    imgInfoTail:' 白背景。選択の枠・つかみ・メモの 💬 は入れず、印・線のラベル・関節は入れる。',
+    lbTitle:'レイヤー:', lbEmpty:'まだありません', lbAddFirst:'＋ レイヤーを追加', lbAll:'すべて', lbBase:'共通',
+    lbBaseTip:'レイヤー未指定 (共通) の要素を表示/非表示',
+    lbChipTip:'クリック: 切替 (複数重ね可) / ダブルクリック・Alt+クリック: 単独表示',
+    lbHiddenTip:'非表示対象の見せ方', lbDim:'薄く表示', lbHide:'完全に隠す', lbMgr:'＋ レイヤー / 管理',
+    lChkLabel:'レイヤー (未選択は共通)', lBulkLabel:'レイヤーをまとめて変更',
+    lmTitle:'レイヤーの管理', lmEmpty:'レイヤーはまだありません。下から追加してください。',
+    lmColorTip:'レイヤーの色', lmNewLabelPh:'新しいレイヤー名 (例: 権限 / データの流れ)', lmNewIdPh:'ID (省略で自動)',
+    lmAdd:'＋ 追加', lmDel:'削除', lmNote:'削除すると各ノード・線からも外れます (Ctrl+Z で戻せます)',
+    lmDupId:id=>`レイヤー ID「${id}」は既にあります`,
+    layerSumAll:'表示レイヤー: すべて。',
+    layerSumPart:(p,base,hide)=>`表示レイヤー: ${p} (共通: ${base?'ON':'OFF'} / 非表示: ${hide?'完全に隠す':'薄く表示'})。`,
+    layerNone:'(なし)',
+    diffHeader:'## 構成図の変更案', diffBase:'元の図: ', diffNoTitle:'(題なし)', diffNone:'元の図から変更はありません。',
+    diffOutGroup:'(グループの外)', diffNote:' — メモ: ', diffBaseLayer:'共通',
+    diffSecLayers:'レイヤー', diffSecAddN:'足したノード', diffSecDelN:'図から消したノード', diffSecMarkN:'印を付けたノード',
+    diffSecChgN:'中身や置き場所を変えたノード・メモ', diffSecAddE:'足した線', diffSecDelE:'図から消した線',
+    diffSecChgE:'変えた線・印を付けた線', diffSecGroups:'グループ', diffSecAfter:'### 変更後のグループの中身',
+    diffAdded:'足した: ', diffDeleted:'消した: ', diffKind:'種類: ', diffPlace:'置き場所: ', diffLayer:'レイヤー: ',
+    diffDashed:' [破線]', diffNameChg:(a,b)=>`名前「${a}」→「${b}」`, diffColorChg:(a,b)=>`色 ${a||'なし'}→${b||'なし'}`,
+    diffSubChg:(a,b)=>`補足 「${a}」→「${b}」`, diffKindChg:(a,b)=>`種類 ${a}→${b}`, diffPlaceChg:(a,b)=>`置き場所 ${a}→${b}`,
+    diffLayerChg:(a,b)=>`レイヤー ${a}→${b}`, diffEndChg:(a,b)=>`向き/つなぎ先 ${a} → ${b}`,
+    diffLabelChg:(a,b)=>`ラベル「${a}」→「${b}」`, diffToDash:'破線に', diffToSolid:'実線に', diffStatus:s=>`印: ${s}`,
+    diffEmptyGroup:'(空)', diffSep:'、',
+    errTitle:'図の JSON に誤りがあります', errGuide:'図の JSON を直して、HTML を組み直すか再度読み込んでください。',
+    errParse:m=>'図の JSON を読めません: '+m,
+    errObj:'図の JSON は { … } のオブジェクトにしてください',
+    errNoNodes:'nodes (箱の配列) がありません',
+    errLayersArr:'layers (レイヤー) は配列にしてください',
+    errItemLayersArr:(w,id)=>`${w}「${id}」の layers は配列にしてください`,
+    errItemLayerUnknown:(w,id,s)=>`${w}「${id}」の layers の「${s}」は layers にありません`,
+    errLayerColor:(id,c)=>`レイヤー「${id}」の color「${c}」が色として読めません`,
+    errNoId:(w,i)=>`${w}の ${i} 番目に id がありません`,
+    errDupId:(w,id)=>`${w}の id 「${id}」が重なっています`,
+    errKindUnknown:(id,k,ks)=>`箱「${id}」の種類「${k}」は kinds にありません (使える種類: ${ks})`,
+    errGroupUnknown:(id,g)=>`箱「${id}」の group「${g}」は groups にありません`,
+    errEdgeNode:(eid,a,b,id)=>`線「${eid}」(${a} → ${b}) の「${id}」は nodes にありません`,
+    errLayout:v=>`layout は "lr" か "keep" にしてください (今は ${v})`,
+    errKeepPos:id=>`layout が "keep" なのに「${id}」に x・y がありません`,
+    errFrame:v=>`frame は {"x", "y", "w", "h"} の数にしてください (w・h は 0 より大きく。今は ${v})`,
+    whatLayers:'layers (レイヤー) ', whatGroups:'groups (グループ) ', whatNodes:'nodes (箱) ', whatEdges:'edges (線) ',
+    whatNode:'箱', whatEdge:'線'
+  },
+  en:{
+    appTitle:'Architecture Diagram Editor',
+    bAdd:'+ Node', bAddTip:'Add a node (or double-click empty canvas)',
+    bGroup:'+ Group (G)', bGroupTip:'Create a group at cursor (G)',
+    bConnect:'Connect (E)', bConnectTip:'Click source then target node (E)',
+    bDup:'Duplicate', bDupTip:'Duplicate selected nodes or group (Ctrl+D)',
+    bDel:'Delete', bDelTip:'Delete selected item (Delete)',
+    bUndo:'Undo', bUndoTip:'Undo (Ctrl+Z)',
+    bFit:'Fit', bFitTip:'Fit entire diagram in view',
+    bLR:'Layout L→R', bLRTip:'Arrange groups into columns left-to-right',
+    bRoute:'Auto-route', bRouteTip:'PCB-style orthogonal auto-routing (Ctrl+Z to undo)',
+    bAutoRoute:'Auto', bAutoRouteTip:'When ON, automatically re-route edges after edits',
+    bDiff:'Export Diff', bDiffTip:'Generate Markdown summary of changes from initial diagram',
+    bImg:'Export Image', bImgTip:'Save diagram as SVG or PNG (white background, clean output)',
+    bJson:'Export JSON', bJsonTip:'Copy or download current diagram as JSON',
+    bLoad:'Load JSON', bLoadTip:'Load a local .json file or paste JSON (drag & drop also supported)',
+    bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
+    bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
+    bLang:'JA', bLangTip:'UI を日本語に切り替える',
+    samplePlaceholder:'Samples…', sampleTip:'Switch to a built-in sample diagram',
+    samples:{
+      'ecommerce-layers':'E-Commerce Platform (4 Layers)',
+      'webapp-layers':'Web App (With Layers)',
+      'webapp':'Web App (Basic)',
+      'webapp-before':'Web App (Before)',
+      'webapp-after':'Web App (After)'
+    },
+    hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
+    hintConnectSrc:'Click source node (Esc to cancel)',
+    hintConnectDst:'Click target node (Esc to cancel)',
+    nRestart:'Restart from new diagram', nKeep:'Keep my edits',
+    noticeStale:'The base diagram JSON has changed since your last session. Your saved edits remain intact, and Export Diff compares against the new base.',
+    kinds:{actor:'Actor',entry:'Entry / Gateway',service:'Service',job:'Job / Worker',db:'Data / Storage',ai:'External API / Search',unused:'Unused / Aux',ext:'External'},
+    status:{keep:'Keep',new:'Add',change:'Change',remove:'Remove'},
+    badge:{new:'+',change:'~',remove:'×'},
+    ctxTag:'END',
+    newNode:'New node', newGroup:'New group', copySuffix:' (copy)',
+    helpTitle:'Guide',
+    helpHtml:'• Drag nodes to move. Drag a group header bar to move it with its nodes.<br>'
+      +'• Drag empty space (including inside groups) for marquee selection. Shift+click to add/remove.<br>'
+      +'• Pan with right-drag, middle-drag, or Space+drag. Scroll wheel to zoom.<br>'
+      +'• Double-click empty canvas to add a node.<br>'
+      +'• Click "Connect" (E) → source → target to draw an edge.<br>'
+      +'• Click "Auto-route" for PCB-style orthogonal routing; toggle "Auto" to re-route automatically.<br>'
+      +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
+      +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
+      +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
+      +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (100% local in your browser — nothing is uploaded).<br>'
+      +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
+    multiTitle:n=>`${n} nodes selected`,
+    bulkStatus:'Set status for all', bulkKind:'Set kind for all',
+    actWrap:'Wrap in group (G)', actBulkDup:'Duplicate all', actBulkDel:'Delete all',
+    multiHint:'Drag any selected node to move all. Shift+click to toggle.',
+    nodeTitle:'Node', edgeTitle:(a,b)=>`Edge: ${a} → ${b}`, groupTitle:'Group',
+    fLabel:'Label', fSub:'Subtitle (multiline)', fKind:'Kind', fStatus:'Status', fNoteNode:'Note (intent / rationale)', fNote:'Note',
+    fEdgeLabel:'Label', fDashed:'Dashed (indirect / optional flow)',
+    actConnectFrom:'Connect from here', actDup:'Duplicate', actDel:'Delete', actRev:'Reverse', actStraight:'Remove all bends',
+    actGroupDup:'Duplicate with nodes', actGroupDel:'Delete group only (keep nodes)',
+    edgeHint:'Drag endpoint circles to reconnect. Double-click edge to add a bend point; double-click a bend to remove it.',
+    groupHint:'Drag the bottom-right corner to resize.',
+    legendCtx:'Endpoint (auto-shown for active edges)',
+    modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
+    modalDiffTitle:'Changes (Markdown)', modalJsonTitle:'Current Diagram JSON', modalLoadTitle:'Load JSON (Choose .json file or paste)',
+    mFileBtn:'Choose .json file', mFileNone:'No file chosen (or paste JSON below)',
+    mModeNew:'Open as new diagram (default: update metadata & diff base)', mModeReplace:'Replace current state (keep diff base, undoable)',
+    mPrivacy:'Processed 100% locally in your browser. Your JSON is never uploaded to any server.',
+    resetConfirm:'Reset to initial diagram? (You can undo with Ctrl+Z)',
+    loadFail:'Failed to load JSON:\n',
+    dropTitle:'Drop .json file to open', dropSub:'Loaded locally in your browser — never uploaded',
+    imgTitle:'Export Image', imgPreviewAlt:'Export preview', imgScaleLabel:'PNG scale', imgScaleOpt:n=>`${n}x`,
+    imgSvg:'Save SVG', imgPng:'Save PNG', imgClose:'Close', imgSvgErr:'Failed to rasterize SVG',
+    imgInfoFrame:f=>`Frame: diagram JSON frame (${f}). Diagrams sharing the same frame align pixel-for-pixel.`,
+    imgInfoAuto:f=>`Frame: auto bounding box (${f}). Set a shared "frame" in JSON to align multiple diagrams.`,
+    imgInfoTail:' White background. Selection/handles/note icons are omitted; status badges, edge labels, and bends are included.',
+    lbTitle:'Layers:', lbEmpty:'No layers yet', lbAddFirst:'+ Add layer', lbAll:'All', lbBase:'Base',
+    lbBaseTip:'Toggle elements without a layer (base)',
+    lbChipTip:'Click: toggle (combine multiple) / Double-click or Alt+click: solo',
+    lbHiddenTip:'Display mode for inactive items', lbDim:'Dim', lbHide:'Hide', lbMgr:'+ Layers / Manage',
+    lChkLabel:'Layers (unchecked = base)', lBulkLabel:'Set layers for all',
+    lmTitle:'Manage Layers', lmEmpty:'No layers yet. Add one below.',
+    lmColorTip:'Layer color', lmNewLabelPh:'New layer name (e.g. Auth / Data Flow)', lmNewIdPh:'ID (auto if empty)',
+    lmAdd:'+ Add', lmDel:'Delete', lmNote:'Deleting a layer removes it from all nodes and edges (Ctrl+Z to undo).',
+    lmDupId:id=>`Layer ID "${id}" already exists`,
+    layerSumAll:'Visible layers: All.',
+    layerSumPart:(p,base,hide)=>`Visible layers: ${p} (Base: ${base?'ON':'OFF'} / Hidden: ${hide?'Hide':'Dim'}).`,
+    layerNone:'(none)',
+    diffHeader:'## Architecture Diagram Changes', diffBase:'Base diagram: ', diffNoTitle:'(untitled)', diffNone:'No changes from the base diagram.',
+    diffOutGroup:'(outside groups)', diffNote:' — Note: ', diffBaseLayer:'Base',
+    diffSecLayers:'Layers', diffSecAddN:'Added Nodes', diffSecDelN:'Removed Nodes', diffSecMarkN:'Marked Nodes',
+    diffSecChgN:'Modified Nodes & Notes', diffSecAddE:'Added Edges', diffSecDelE:'Removed Edges',
+    diffSecChgE:'Modified & Marked Edges', diffSecGroups:'Groups', diffSecAfter:'### Groups After Changes',
+    diffAdded:'Added: ', diffDeleted:'Removed: ', diffKind:'Kind: ', diffPlace:'Group: ', diffLayer:'Layers: ',
+    diffDashed:' [dashed]', diffNameChg:(a,b)=>`Name "${a}" → "${b}"`, diffColorChg:(a,b)=>`Color ${a||'none'} → ${b||'none'}`,
+    diffSubChg:(a,b)=>`Subtitle "${a}" → "${b}"`, diffKindChg:(a,b)=>`Kind ${a} → ${b}`, diffPlaceChg:(a,b)=>`Group ${a} → ${b}`,
+    diffLayerChg:(a,b)=>`Layers ${a} → ${b}`, diffEndChg:(a,b)=>`Endpoints ${a} → ${b}`,
+    diffLabelChg:(a,b)=>`Label "${a}" → "${b}"`, diffToDash:'to dashed', diffToSolid:'to solid', diffStatus:s=>`Status: ${s}`,
+    diffEmptyGroup:'(empty)', diffSep:', ',
+    errTitle:'Invalid Diagram JSON', errGuide:'Fix the diagram JSON and rebuild or reload it.',
+    errParse:m=>'Failed to parse diagram JSON: '+m,
+    errObj:'Diagram JSON must be an object { … }',
+    errNoNodes:'Missing "nodes" array',
+    errLayersArr:'"layers" must be an array',
+    errItemLayersArr:(w,id)=>`${w} "${id}": "layers" must be an array`,
+    errItemLayerUnknown:(w,id,s)=>`${w} "${id}": layer "${s}" is not defined in "layers"`,
+    errLayerColor:(id,c)=>`Layer "${id}": invalid CSS color "${c}"`,
+    errNoId:(w,i)=>`${w} item #${i} is missing "id"`,
+    errDupId:(w,id)=>`Duplicate ${w} id "${id}"`,
+    errKindUnknown:(id,k,ks)=>`Node "${id}": kind "${k}" is not defined in "kinds" (available: ${ks})`,
+    errGroupUnknown:(id,g)=>`Node "${id}": group "${g}" is not defined in "groups"`,
+    errEdgeNode:(eid,a,b,id)=>`Edge "${eid}" (${a} → ${b}): "${id}" is not defined in "nodes"`,
+    errLayout:v=>`"layout" must be "lr" or "keep" (got ${v})`,
+    errKeepPos:id=>`layout is "keep" but "${id}" is missing x/y coordinates`,
+    errFrame:v=>`"frame" must be {"x","y","w","h"} with w > 0 and h > 0 (got ${v})`,
+    whatLayers:'layers', whatGroups:'groups', whatNodes:'nodes', whatEdges:'edges',
+    whatNode:'Node', whatEdge:'Edge'
+  }
+};
+function detectLang(){
+  try{
+    const q=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
+    if(q==='ja'||q==='en')return q;
+    const saved=localStorage.getItem(LANG_KEY);
+    if(saved==='ja'||saved==='en')return saved;
+  }catch(e){}
+  return /^ja\b/i.test(navigator.language||'')?'ja':'en';
+}
+let LANG=detectLang();
+const T=(k,...args)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...args):v};
+const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||''));
+
+// ---- Built-in samples (mirrors examples/*.json for zero-dependency file:// and GitHub Pages startup) ----
+const SAMPLES=[
+  {
+    id:'ecommerce-layers',
+    autoRoute:true,
+    data:{
+      id:'example-ecommerce-layers',
+      title:'E-Commerce Platform (4 Layers)',
+      source:{repo:'example/ecommerce',files:['docs/architecture.md','compose.yaml'],note:'Sample architecture showcasing PCB-style auto-routing and 4-layer views'},
+      layers:[
+        {id:'auth',label:'Auth & RBAC',color:'#9333ea'},
+        {id:'flow',label:'Order Flow',color:'#2563eb'},
+        {id:'api',label:'API Calls',color:'#ea580c'},
+        {id:'obs',label:'Observability & Audit',color:'#16a34a'}
+      ],
+      groups:[
+        {id:'g-edge',label:'Edge & Gateway'},
+        {id:'g-core',label:'Core Services'},
+        {id:'g-async',label:'Async & Workers'},
+        {id:'g-data',label:'Data & External'}
+      ],
+      nodes:[
+        {id:'user',label:'Browser / App',kind:'actor',h:48},
+        {id:'cdn',label:'CDN / WAF',sub:'Edge Cache',kind:'entry',group:'g-edge'},
+        {id:'gw',label:'API Gateway',sub:'TLS / Rate Limit',kind:'entry',group:'g-edge',layers:['auth','api']},
+        {id:'web',label:'Storefront',sub:'SSR / SPA',kind:'service',group:'g-core'},
+        {id:'order',label:'Order API',sub:'Checkout / Cart',kind:'service',group:'g-core',layers:['auth','flow','api']},
+        {id:'catalog',label:'Catalog API',sub:'Products / Search',kind:'service',group:'g-core',layers:['api']},
+        {id:'idp',label:'IdP / OAuth',sub:'OIDC / RBAC',kind:'ext',group:'g-core',layers:['auth']},
+        {id:'queue',label:'Order Queue',sub:'Event Bus',kind:'job',group:'g-async',layers:['flow']},
+        {id:'worker',label:'Fulfillment Worker',sub:'Stock / Email',kind:'job',group:'g-async',layers:['flow','obs']},
+        {id:'db',label:'Primary DB',sub:'Orders / Users',kind:'db',group:'g-data'},
+        {id:'cache',label:'Cache / Search',sub:'Redis / Index',kind:'ai',group:'g-data',layers:['api']},
+        {id:'pay',label:'Payment API',sub:'External PSP',kind:'ext',group:'g-data',layers:['api','flow']},
+        {id:'siem',label:'Logs & Metrics',sub:'SIEM / Traces',kind:'unused',group:'g-data',layers:['obs']}
+      ],
+      edges:[
+        {id:'e-c1',from:'user',to:'cdn',label:'HTTPS'},
+        {id:'e-c2',from:'cdn',to:'web',label:'Static / SSR'},
+        {id:'e-auth-1',from:'cdn',to:'gw',label:'API / Auth',layers:['auth','api']},
+        {id:'e-auth-2',from:'gw',to:'idp',label:'OIDC / Token',layers:['auth']},
+        {id:'e-auth-3',from:'order',to:'idp',label:'RBAC Check',layers:['auth']},
+        {id:'e-auth-4',from:'user',to:'idp',label:'SSO Login',dashed:true,layers:['auth']},
+        {id:'e-flow-1',from:'web',to:'order',label:'1. Submit Order',layers:['flow','api']},
+        {id:'e-flow-2',from:'order',to:'pay',label:'2. Authorize',layers:['flow','api']},
+        {id:'e-flow-3',from:'order',to:'db',label:'3. Save Order',layers:['flow']},
+        {id:'e-flow-4',from:'order',to:'queue',label:'4. Publish Event',layers:['flow']},
+        {id:'e-flow-5',from:'queue',to:'worker',label:'5. Consume',layers:['flow']},
+        {id:'e-flow-6',from:'worker',to:'db',label:'6. Update Status',layers:['flow']},
+        {id:'e-api-1',from:'gw',to:'order',label:'/v1/orders',layers:['api']},
+        {id:'e-api-2',from:'gw',to:'catalog',label:'/v1/items',layers:['api']},
+        {id:'e-api-3',from:'web',to:'catalog',label:'Search / List',layers:['api']},
+        {id:'e-api-4',from:'catalog',to:'cache',label:'Read / Query',layers:['api']},
+        {id:'e-api-5',from:'catalog',to:'db',label:'Sync Read',layers:['api']},
+        {id:'e-obs-1',from:'gw',to:'siem',label:'Access Log',dashed:true,layers:['obs']},
+        {id:'e-obs-2',from:'order',to:'siem',label:'Audit Trail',dashed:true,layers:['obs']},
+        {id:'e-obs-3',from:'worker',to:'siem',label:'Job Metrics',dashed:true,layers:['obs']},
+        {id:'e-obs-4',from:'idp',to:'siem',label:'Auth Events',dashed:true,layers:['obs','auth']}
+      ]
+    }
+  },
+  {
+    id:'webapp-layers',
+    data:{
+      id:'example-webapp-layers',
+      title:'架空の Web アプリ (レイヤー見本)',
+      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+      layers:[
+        {id:'auth',label:'権限・認証',color:'#9333ea'},
+        {id:'flow',label:'データの流れ',color:'#2563eb'},
+        {id:'api',label:'API 呼び出し',color:'#ea580c'}
+      ],
+      groups:[
+        {id:'g-web',label:'Web 層'},
+        {id:'g-async',label:'非同期の処理'},
+        {id:'g-data',label:'データ・外部'}
+      ],
+      nodes:[
+        {id:'user',label:'ブラウザ',kind:'actor',h:44},
+        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry'},
+        {id:'web',label:'web',sub:'SPA の配信',kind:'service',group:'g-web'},
+        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web',layers:['auth','api']},
+        {id:'idp',label:'IdP / OAuth',sub:'認証基盤',kind:'ext',group:'g-web',layers:['auth']},
+        {id:'queue',label:'queue',sub:'ジョブキュー',kind:'job',group:'g-async',layers:['flow']},
+        {id:'worker',label:'worker',sub:'非同期ワーカー',kind:'job',group:'g-async',layers:['flow']},
+        {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
+        {id:'store',label:'object storage',sub:'ファイル保管',kind:'db',group:'g-data',layers:['flow']},
+        {id:'extapi',label:'決済 API',sub:'外部 REST',kind:'ai',group:'g-data',layers:['api']}
+      ],
+      edges:[
+        ['user','lb','HTTPS'],
+        ['lb','web'],
+        {id:'e-auth-1',from:'lb',to:'idp',label:'OIDC 認証',layers:['auth']},
+        {id:'e-auth-2',from:'api',to:'idp',label:'JWT 検証',layers:['auth','api']},
+        {id:'e-flow-1',from:'web',to:'api',label:'1. 投稿送信',layers:['flow','api']},
+        {id:'e-flow-2',from:'api',to:'queue',label:'2. ジョブ登録',layers:['flow']},
+        {id:'e-flow-3',from:'queue',to:'worker',label:'3. 取得',layers:['flow']},
+        {id:'e-flow-4',from:'worker',to:'store',label:'4. 保存',layers:['flow']},
+        {id:'e-flow-5',from:'worker',to:'db',label:'5. 完了記録',layers:['flow']},
+        {id:'e-api-1',from:'api',to:'extapi',label:'POST /charge',layers:['api']}
+      ]
+    }
+  },
+  {
+    id:'webapp',
+    data:{
+      id:'example-webapp',
+      title:'架空の Web アプリ',
+      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+      groups:[
+        {id:'g-web',label:'Web 層'},
+        {id:'g-async',label:'非同期の処理'},
+        {id:'g-data',label:'データ'}
+      ],
+      nodes:[
+        {id:'user',label:'ブラウザ',kind:'actor',h:44},
+        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry'},
+        {id:'web',label:'web',sub:'SPA の配信',kind:'service',group:'g-web'},
+        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web'},
+        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',group:'g-async'},
+        {id:'worker',label:'worker',sub:'重い処理',kind:'job',group:'g-async'},
+        {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
+        {id:'store',label:'object storage',sub:'ファイル',kind:'db',group:'g-data'},
+        {id:'search',label:'search',sub:'全文検索',kind:'ai',group:'g-data'}
+      ],
+      edges:[
+        ['user','lb'],
+        ['lb','web'],
+        ['web','api','/api/*'],
+        ['api','queue','enqueue'],
+        ['queue','worker','dequeue'],
+        ['api','db'],
+        ['worker','db'],
+        ['worker','store','書き込み'],
+        ['worker','search','index'],
+        ['api','search','query'],
+        ['user','store','署名付き URL',true]
+      ]
+    }
+  },
+  {
+    id:'webapp-before',
+    data:{
+      id:'example-webapp-before',
+      title:'架空の Web アプリ (今)',
+      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+      layout:'keep',
+      groups:[
+        {id:'g-web',label:'Web 層',x:460,y:40,w:230,h:345},
+        {id:'g-async',label:'非同期の処理',x:760,y:40,w:230,h:345},
+        {id:'g-data',label:'データ',x:1060,y:40,w:230,h:345}
+      ],
+      nodes:[
+        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:160,w:170,h:44},
+        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry',x:250,y:150},
+        {id:'web',label:'web',sub:'SPA の配信',kind:'service',x:490,y:80},
+        {id:'api',label:'api',sub:'REST API',kind:'service',x:490,y:165},
+        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',x:790,y:80},
+        {id:'worker',label:'worker',sub:'重い処理',kind:'job',x:790,y:165},
+        {id:'db',label:'database',sub:'RDB',kind:'db',x:1090,y:80},
+        {id:'store',label:'object storage',sub:'ファイル',kind:'db',x:1090,y:165},
+        {id:'search',label:'search',sub:'全文検索 (自前)',kind:'ai',x:1090,y:250}
+      ],
+      edges:[
+        ['user','lb'],
+        ['lb','web'],
+        ['web','api','/api/*'],
+        ['api','queue','enqueue'],
+        ['queue','worker','dequeue'],
+        {id:'api-db',from:'api',to:'db',pts:[{x:720,y:240},{x:1025,y:240},{x:1025,y:110}]},
+        ['worker','db'],
+        ['worker','store','書き込み'],
+        {id:'worker-search',from:'worker',to:'search',label:'index'},
+        {id:'api-search',from:'api',to:'search',label:'query',pts:[{x:575,y:330},{x:1040,y:330}]},
+        {id:'user-store',from:'user',to:'store',label:'署名付き URL',dashed:true,pts:[{x:125,y:15},{x:1320,y:15},{x:1320,y:195}]}
+      ]
+    }
+  },
+  {
+    id:'webapp-after',
+    data:{
+      id:'example-webapp-after',
+      title:'架空の Web アプリ (変えた後)',
+      source:{repo:'example/webapp',note:'検索を外のサービスに移し、キャッシュを足す案'},
+      layout:'keep',
+      groups:[
+        {id:'g-web',label:'Web 層',x:460,y:40,w:230,h:345},
+        {id:'g-async',label:'非同期の処理',x:760,y:40,w:230,h:345},
+        {id:'g-data',label:'データ',x:1060,y:40,w:230,h:345}
+      ],
+      nodes:[
+        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:160,w:170,h:44},
+        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry',x:250,y:150},
+        {id:'web',label:'web',sub:'SPA の配信',kind:'service',x:490,y:80},
+        {id:'api',label:'api',sub:'REST API',kind:'service',x:490,y:165},
+        {id:'cache',label:'cache',sub:'セッション・読み取り',kind:'db',x:490,y:250,status:'new'},
+        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',x:790,y:80},
+        {id:'worker',label:'worker',sub:'重い処理',kind:'job',x:790,y:165},
+        {id:'db',label:'database',sub:'RDB',kind:'db',x:1090,y:80},
+        {id:'store',label:'object storage',sub:'ファイル',kind:'db',x:1090,y:165},
+        {id:'search',label:'search',sub:'全文検索 (自前)',kind:'ai',x:1090,y:250,status:'remove'},
+        {id:'search-saas',label:'検索 SaaS',sub:'外のサービス',kind:'ext',x:1360,y:250,status:'new'}
+      ],
+      edges:[
+        ['user','lb'],
+        ['lb','web'],
+        ['web','api','/api/*'],
+        ['api','queue','enqueue'],
+        ['queue','worker','dequeue'],
+        {id:'api-db',from:'api',to:'db',pts:[{x:720,y:240},{x:1025,y:240},{x:1025,y:110}]},
+        ['worker','db'],
+        ['worker','store','書き込み'],
+        {id:'api-cache',from:'api',to:'cache',status:'new'},
+        {id:'worker-search',from:'worker',to:'search',label:'index',status:'remove'},
+        {id:'worker-saas',from:'worker',to:'search-saas',label:'index (API)',status:'new'},
+        {id:'api-search',from:'api',to:'search-saas',label:'query',status:'change',pts:[{x:575,y:360},{x:1445,y:360}]},
+        {id:'user-store',from:'user',to:'store',label:'署名付き URL',dashed:true,pts:[{x:125,y:15},{x:1320,y:15},{x:1320,y:195}]}
+      ]
+    }
+  }
+];
+
+// ---- Diagram data & schema ----
+// Diagram JSON can be embedded into <script id="diagram-data"> via scripts/build.sh (build.ps1),
+// or loaded directly in the browser when opened standalone (e.g. GitHub Pages).
+const DEFAULT_KINDS={
+  actor:{color:'#ffffff',dark:'#1e2734'},
+  entry:{color:'#f1f5f9',dark:'#243041'},
+  service:{color:'#e0eaff',dark:'#1e3157'},
+  job:{color:'#d5f2ee',dark:'#163d39'},
+  db:{color:'#fbf3dc',dark:'#3f3418',round:true},
+  ai:{color:'#ede4fd',dark:'#33285a'},
+  unused:{color:'#eceff3',dark:'#262b33'},
+  ext:{color:'#fde2e2',dark:'#4a2424'}
+};
+const STATUS_KEYS=['keep','new','change','remove'];
+const isStatus=s=>STATUS_KEYS.includes(s);
+const statusMap=()=>I18N[LANG].status;
+const statusName=s=>I18N[LANG].status[s]||s;
+const kindName=(key,k)=>k&&k.custom?k.name:(I18N[LANG].kinds[key]||k?.name||key);
+const W=170,H=60;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const isNum=v=>typeof v==='number'&&isFinite(v);
+const okColor=c=>typeof c==='string'&&/^[#\w(),.%\s-]+$/.test(c)&&!/url\s*\(/i.test(c);
+
+let STANDALONE=false;
+function readData(){
+  const t=document.getElementById('diagram-data').textContent.trim().replace(/^\uFEFF/,'');
+  if(!t||/^__(?:ARCH_DIAGRAM|PJP_DIAGRAM)_/.test(t)){
+    STANDALONE=true;
+    return clone(SAMPLES[0].data);
+  }
+  STANDALONE=false;
+  try{return JSON.parse(t)}catch(e){throw [T('errParse',e.message)]}
+}
+function makeKinds(raw){
+  const custom=!!(raw&&typeof raw==='object'&&Object.keys(raw).length);
+  const src=custom?raw:DEFAULT_KINDS, out={};
+  Object.entries(src).forEach(([k,v])=>{v=v||{};out[k]={name:custom?String(v.name??k):(I18N[LANG].kinds[k]||k),custom,v:'--k-'+k.replace(/[^A-Za-z0-9_-]/g,'_'),
+    color:okColor(v.color)?v.color:'#eef2f7',dark:okColor(v.dark)?v.dark:okColor(v.color)?v.color:'#2a3340',round:!!v.round}});
+  return out;
+}
+function kindsCss(kinds){
+  const decl=dark=>Object.values(kinds).map(k=>`${k.v}:${dark?k.dark:k.color}`).join(';');
+  return `:root{${decl(false)}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${decl(true)}}}:root[data-theme="dark"]{${decl(true)}}`;
+}
+function normItemLayers(raw,what,id,lIds,errs){
+  if(raw==null)return null;
+  if(!Array.isArray(raw)){errs.push(T('errItemLayersArr',what,id));return null}
+  const out=[],seen=new Set();
+  raw.forEach(x=>{const s=String(x??'');if(!s||seen.has(s))return;seen.add(s);
+    if(!lIds.has(s))errs.push(T('errItemLayerUnknown',what,id,s));
+    else out.push(s)});
+  return out.length?out:null;
+}
+function normalize(d,kinds){
+  const errs=[];
+  if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
+  if(!Array.isArray(d.nodes))throw [T('errNoNodes')];
+  if(d.layers!=null&&!Array.isArray(d.layers))errs.push(T('errLayersArr'));
+  const layers=(Array.isArray(d.layers)?d.layers:[]).map(l=>{
+    const o=l&&typeof l==='object'?l:{};
+    const r={id:String(o.id??''),label:String(o.label??o.id??'')};
+    if(o.color!=null&&o.color!==''){
+      if(!okColor(o.color))errs.push(T('errLayerColor',r.id,o.color));
+      else r.color=String(o.color);
+    }
+    return r;
+  });
+  const dup=(arr,what)=>{const seen=new Set();arr.forEach((o,i)=>{if(!o.id)errs.push(T('errNoId',what,i+1));else if(seen.has(o.id))errs.push(T('errDupId',what,o.id));seen.add(o.id)})};
+  dup(layers,T('whatLayers'));
+  const lIds=new Set(layers.map(l=>l.id));
+  const groups=(d.groups||[]).map(g=>({id:String(g.id??''),label:String(g.label??''),x:g.x,y:g.y,w:isNum(g.w)?g.w:400,h:isNum(g.h)?g.h:160,note:String(g.note??'')}));
+  const nodes=d.nodes.map(n=>{const id=String(n.id??'');const r={id,label:String(n.label??n.id??''),sub:String(n.sub??''),kind:String(n.kind??Object.keys(kinds)[0]),
+    x:n.x,y:n.y,w:isNum(n.w)?n.w:W,h:isNum(n.h)?n.h:H,group:n.group==null?null:String(n.group),
+    status:isStatus(n.status)?n.status:'keep',note:String(n.note??'')};
+    const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;return r});
+  const edges=(d.edges||[]).map((e,i)=>{const o=Array.isArray(e)?{from:e[0],to:e[1],label:e[2],dashed:e[3]}:(e||{});
+    const r={id:String(o.id??'e'+i),from:String(o.from??''),to:String(o.to??''),label:String(o.label??''),dashed:!!o.dashed,status:isStatus(o.status)?o.status:'keep',note:String(o.note??'')};
+    if(Array.isArray(o.pts)&&o.pts.every(p=>p&&isNum(p.x)&&isNum(p.y)))r.pts=o.pts.map(p=>({x:p.x,y:p.y}));
+    const ls=normItemLayers(o.layers,T('whatEdge'),r.id,lIds,errs);if(ls)r.layers=ls;return r});
+  dup(groups,T('whatGroups'));dup(nodes,T('whatNodes'));dup(edges,T('whatEdges'));
+  const gIds=new Set(groups.map(g=>g.id)),nIds=new Set(nodes.map(n=>n.id));
+  nodes.forEach(n=>{if(!kinds[n.kind])errs.push(T('errKindUnknown',n.id,n.kind,Object.keys(kinds).join(', ')));
+    if(n.group&&!gIds.has(n.group))errs.push(T('errGroupUnknown',n.id,n.group))});
+  edges.forEach(e=>{[e.from,e.to].forEach(id=>{if(!nIds.has(id))errs.push(T('errEdgeNode',e.id,e.from,e.to,id))})});
+  const hasPos=o=>isNum(o.x)&&isNum(o.y);
+  const layout=d.layout??([...nodes,...groups].every(hasPos)?'keep':'lr');
+  if(layout!=='lr'&&layout!=='keep')errs.push(T('errLayout',JSON.stringify(layout)));
+  if(layout==='keep')[...nodes,...groups].forEach(o=>{if(!hasPos(o))errs.push(T('errKeepPos',o.id))});
+  if(d.frame!=null&&!okFrame(d.frame))errs.push(T('errFrame',JSON.stringify(d.frame)));
+  if(errs.length)throw errs;
+  const st=layers.length?{groups,nodes,edges,layers}:{groups,nodes,edges};
+  if(layout==='lr'){
+    const byG=new Map(groups.map(g=>[g.id,g]));
+    layoutLR(st,{order:'array',member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
+  }
+  nodes.forEach(n=>delete n.group);
+  return st;
+}
+function containing(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;return st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0]||null}
+function layoutLR(st,opt={}){
+  const GAP=25,TOP=40,COLGAP=70,GW=W+60, byArr=opt.order==='array', member=opt.member||(n=>containing(n,st));
+  const gs=byArr?[...st.groups]:[...st.groups].sort((a,b)=>a.y-b.y||a.x-b.x), memb=new Map(gs.map(g=>[g.id,[]])), free=[];
+  st.nodes.forEach(n=>{const g=member(n);(g?memb.get(g.id):free).push(n)});
+  if(!byArr){free.sort((a,b)=>a.y-b.y||a.x-b.x);memb.forEach(a=>a.sort((a,b)=>a.x-b.x||a.y-b.y))}
+  const colH=a=>a.reduce((s,n)=>s+n.h+GAP,0)-GAP;
+  const gh=Math.max(120,...[...memb.values()].map(a=>TOP+colH(a)+25));
+  free.forEach((n,i)=>{n.x=40+i*(W+COLGAP);n.y=Math.round((20+gh/2-n.h/2)/5)*5});
+  const xg=40+free.length*(W+COLGAP);
+  gs.forEach((g,i)=>{g.x=xg+i*(GW+COLGAP);g.y=20;g.w=GW;g.h=gh;
+    let y=g.y+TOP;memb.get(g.id).forEach(n=>{n.x=g.x+30;n.y=y;y+=n.h+GAP})});
+  (st.edges||[]).forEach(e=>delete e.pts);
+  return st;
+}
+function fingerprint(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+function showLoadError(errs){
+  document.getElementById('app').hidden=true;
+  const box=document.createElement('div');box.id='load-error';
+  const h=document.createElement('h1');h.textContent=T('errTitle');
+  const ul=document.createElement('ul');
+  (Array.isArray(errs)?errs:[String(errs)]).forEach(m=>{const li=document.createElement('li');li.textContent=m;ul.appendChild(li)});
+  const p=document.createElement('p');p.textContent=T('errGuide');
+  box.append(h,ul,p);
+  document.body.appendChild(box);
+}
+function storageKeyFor(meta){return 'arch-diagram-editor:'+(meta.id||meta.title||'default')}
+function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+(meta.id||meta.title||'default')}
+
+let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='';
+const kindsStyleEl=document.createElement('style');
+kindsStyleEl.id='kinds-style';
+document.head.appendChild(kindsStyleEl);
+
+try{
+  DATA=readData();
+  KINDS=makeKinds(DATA.kinds);
+  INITIAL=normalize(DATA,KINDS);
+  if(STANDALONE&&SAMPLES[0].autoRoute)autoRouteEdges(INITIAL);
+}catch(e){showLoadError(e);throw new Error('Failed to load diagram JSON')}
+
+META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,
+  frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
+kindsStyleEl.textContent=kindsCss(KINDS);
+KEY=storageKeyFor(META);
+VIEW_KEY=KEY+':view';
+BASE=fingerprint(JSON.stringify(INITIAL));
+savedBase=BASE;
+function loadSavedState(){
+  S=null;savedBase=BASE;
+  for(const k of [KEY,legacyStorageKeyFor(META)]){
+    try{const raw=JSON.parse(localStorage.getItem(k));
+      if(raw&&raw.v===2&&raw.state&&Array.isArray(raw.state.nodes)){S=raw.state;savedBase=raw.base;break}}catch(e){}
+  }
+  if(!S)S=clone(INITIAL);
+  if(!Array.isArray(S.layers))S.layers=[];
+}
+loadSavedState();
+
+let view={x:0,y:0,k:1}, sel=null, connectMode=false, connectSrc=null, autoRoute=false, hist=[], seq=Date.now()%100000;
+const cv=document.getElementById('cv'), panel=document.getElementById('panel'), hint=document.getElementById('hint');
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:S}))}catch(e){}}
+function newId(p){const used=new Set([...S.nodes,...S.edges,...S.groups].map(o=>o.id));let id;do{id=p+(seq++)}while(used.has(id));return id}
+function push(){hist.push(JSON.stringify(S)); if(hist.length>200)hist.shift()}
+function undo(){if(!hist.length)return; S=JSON.parse(hist.pop()); if(!Array.isArray(S.layers))S.layers=[];
+  syncLayerView();
+  if(sel&&sel.t==='m')setNodes(new Set([...multi].filter(nodeById))); else if(sel&&!find(sel))sel=null; renderAll()}
+let multi=new Set();
+function selNodes(){return sel&&sel.t==='m'?multi:sel&&sel.t==='n'?new Set([sel.id]):new Set()}
+function setNodes(s){multi=s;sel=s.size>1?{t:'m'}:s.size===1?{t:'n',id:[...s][0]}:null}
+function marqRect(d){return{x:Math.min(d.sx,d.x),y:Math.min(d.sy,d.y),w:Math.abs(d.x-d.sx),h:Math.abs(d.y-d.sy)}}
+let spaceDown=false;
+function find(s){if(!s)return null;const arr=s.t==='n'?S.nodes:s.t==='e'?S.edges:S.groups;return arr.find(o=>o.id===s.id)}
+const nodeById=id=>S.nodes.find(n=>n.id===id);
+function cssv(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+
+function toWorld(ev){const r=cv.getBoundingClientRect();return {x:(ev.clientX-r.left)/view.k+view.x,y:(ev.clientY-r.top)/view.k+view.y}}
+function applyView(){const r=cv.getBoundingClientRect();cv.setAttribute('viewBox',`${view.x} ${view.y} ${r.width/view.k} ${r.height/view.k}`)}
+function fit(){
+  const xs=[],ys=[];[...S.nodes,...S.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
+  if(!xs.length){view={x:0,y:0,k:1};applyView();return}
+  const r=cv.getBoundingClientRect(),pad=40,minx=Math.min(...xs)-pad,miny=Math.min(...ys)-pad,w=Math.max(...xs)+pad-minx,h=Math.max(...ys)+pad-miny;
+  view.k=Math.min(r.width/w,r.height/h,1.4); view.x=minx-(r.width/view.k-w)/2; view.y=miny-(r.height/view.k-h)/2; applyView();
+}
+function border(n,px,py){const cx=n.x+n.w/2,cy=n.y+n.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return{x:cx,y:cy};
+  const s=Math.min(dx?(n.w/2)/Math.abs(dx):Infinity,dy?(n.h/2)/Math.abs(dy):Infinity);return{x:cx+dx*s,y:cy+dy*s}}
+function attachPort(n,q,hasPts){
+  if(hasPts){
+    const inY=q.y>=n.y&&q.y<=n.y+n.h, inX=q.x>=n.x&&q.x<=n.x+n.w;
+    if(inY&&q.x<n.x)return{x:n.x,y:q.y};
+    if(inY&&q.x>n.x+n.w)return{x:n.x+n.w,y:q.y};
+    if(inX&&q.y<n.y)return{x:q.x,y:n.y};
+    if(inX&&q.y>n.y+n.h)return{x:q.x,y:n.y+n.h};
+  }
+  return border(n,q.x,q.y);
+}
+function edgePoly(e,a,b,dragEnd){
+  const pts=e.pts||[], tA=pts[0], tB=pts[pts.length-1];
+  let p1,p2;
+  if(dragEnd&&dragEnd.end==='from'){p1={x:dragEnd.px,y:dragEnd.py};const q=tB||p1;p2=attachPort(b,q,!!tB)}
+  else if(dragEnd&&dragEnd.end==='to'){p2={x:dragEnd.px,y:dragEnd.py};const q=tA||p2;p1=attachPort(a,q,!!tA)}
+  else{const qa=tA||{x:b.x+b.w/2,y:b.y+b.h/2},qb=tB||{x:a.x+a.w/2,y:a.y+a.h/2};p1=attachPort(a,qa,!!tA);p2=attachPort(b,qb,!!tB)}
+  return [p1,...pts,p2];
+}
+function edgeLabelPos(poly){
+  if(poly.length<=2){const a=poly[0],b=poly[poly.length-1];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2-4}}
+  let ortho=true;
+  for(let i=0;i<poly.length-1;i++){
+    if(Math.abs(poly[i+1].x-poly[i].x)>0.5&&Math.abs(poly[i+1].y-poly[i].y)>0.5){ortho=false;break}
+  }
+  if(!ortho){const mi=Math.floor((poly.length-1)/2),a=poly[mi],b=poly[mi+1];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2-4}}
+  let best=0,bestScore=-1;
+  for(let i=0;i<poly.length-1;i++){
+    const a=poly[i],b=poly[i+1],dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),len=dx+dy,isH=dy<=0.5;
+    const endFactor=(poly.length>3&&(i===0||i===poly.length-2)&&len<40)?0.35:1;
+    const score=len*(isH?1.35:1)*endFactor;
+    if(score>bestScore){bestScore=score;best=i}
+  }
+  const a=poly[best],b=poly[best+1];
+  return{x:(a.x+b.x)/2,y:(a.y+b.y)/2-4};
+}
+function edgeLabelPositions(items,nodes){
+  const boxes=[], out=[];
+  const estW=s=>{let w=0;for(const ch of s)w+=ch.charCodeAt(0)>127?11.5:6.5;return Math.max(20,w)+8};
+  const hits=(x,y,w)=>{
+    const x0=x-w/2,x1=x+w/2,y0=y-11,y1=y+3;
+    let c=0;
+    for(let i=0;i<boxes.length;i++){const b=boxes[i];if(x1>b.x0&&x0<b.x1&&y1>b.y0&&y0<b.y1)c+=2}
+    for(let i=0;i<nodes.length;i++){const n=nodes[i];if(x1>n.x&&x0<n.x+n.w&&y1>n.y&&y0<n.y+n.h)c+=1}
+    return c;
+  };
+  items.forEach(({poly,lbl})=>{
+    if(!lbl){out.push(null);return}
+    const base=edgeLabelPos(poly), w=estW(lbl);
+    let best=base, bestHits=hits(base.x,base.y,w);
+    if(bestHits>0&&poly.length>2){
+      let ortho=true;
+      for(let i=0;i<poly.length-1;i++)if(Math.abs(poly[i+1].x-poly[i].x)>0.5&&Math.abs(poly[i+1].y-poly[i].y)>0.5){ortho=false;break}
+      if(ortho){
+        const segs=[];
+        for(let i=0;i<poly.length-1;i++){
+          const a=poly[i],b=poly[i+1],len=Math.abs(b.x-a.x)+Math.abs(b.y-a.y),isH=Math.abs(b.y-a.y)<=0.5;
+          if(len>=32)segs.push({a,b,score:len*(isH?1.35:1)});
+        }
+        segs.sort((p,q)=>q.score-p.score);
+        const ts=[0.5,0.35,0.65,0.25,0.75];
+        outer:for(let si=0;si<segs.length;si++){
+          const {a,b}=segs[si];
+          for(let ti=0;ti<ts.length;ti++){
+            const t=ts[ti], cx=a.x+(b.x-a.x)*t, cy=a.y+(b.y-a.y)*t-4;
+            const h=hits(cx,cy,w);
+            if(h<bestHits){bestHits=h;best={x:cx,y:cy};if(h===0)break outer}
+          }
+        }
+      }
+    }
+    boxes.push({x0:best.x-w/2,x1:best.x+w/2,y0:best.y-11,y1:best.y+3});
+    out.push(best);
+  });
+  return out;
+}
+
+// ---- PCB-style orthogonal auto-routing ----
+function autoRouteEdges(st){
+  const nodes=st.nodes||[], groups=st.groups||[], edges=st.edges||[];
+  if(!edges.length||!nodes.length)return st;
+  const nodeMap=new Map(nodes.map(n=>[n.id,n]));
+  const valid=[];
+  edges.forEach((e,idx)=>{
+    const a=nodeMap.get(e.from), b=nodeMap.get(e.to);
+    if(!a||!b)return;
+    if(a===b){
+      e.pts=[{x:Math.round(a.x+a.w+18),y:Math.round(a.y+a.h*0.35)},{x:Math.round(a.x+a.w+18),y:Math.round(a.y-18)},{x:Math.round(a.x+a.w*0.65),y:Math.round(a.y-18)}];
+      return;
+    }
+    valid.push({e,idx,a,b});
+  });
+  if(!valid.length)return st;
+
+  const BASE_PAD=12;
+  const pads=new Map(nodes.map(n=>[n.id,{L:BASE_PAD,R:BASE_PAD,T:BASE_PAD,B:BASE_PAD}]));
+  for(let i=0;i<nodes.length;i++){
+    const a=nodes[i], pa=pads.get(a.id);
+    for(let j=i+1;j<nodes.length;j++){
+      const b=nodes[j], pb=pads.get(b.id);
+      const ovY=Math.min(a.y+a.h,b.y+b.h)+BASE_PAD>Math.max(a.y,b.y)-BASE_PAD;
+      const ovX=Math.min(a.x+a.w,b.x+b.w)+BASE_PAD>Math.max(a.x,b.x)-BASE_PAD;
+      if(ovY){
+        const gR=b.x-(a.x+a.w), gL=a.x-(b.x+b.w);
+        if(gR<BASE_PAD*2+6&&gL<=0){
+          const p=gR<=0?0:gR<=4?Math.max(1,Math.floor(gR/2)):Math.max(2,Math.floor((gR-4)/2));
+          if(p<pa.R)pa.R=p; if(p<pb.L)pb.L=p;
+        }else if(gL<BASE_PAD*2+6&&gR<=0){
+          const p=gL<=0?0:gL<=4?Math.max(1,Math.floor(gL/2)):Math.max(2,Math.floor((gL-4)/2));
+          if(p<pa.L)pa.L=p; if(p<pb.R)pb.R=p;
+        }
+      }
+      if(ovX){
+        const gB=b.y-(a.y+a.h), gT=a.y-(b.y+b.h);
+        if(gB<BASE_PAD*2+6&&gT<=0){
+          const p=gB<=0?0:gB<=4?Math.max(1,Math.floor(gB/2)):Math.max(2,Math.floor((gB-4)/2));
+          if(p<pa.B)pa.B=p; if(p<pb.T)pb.T=p;
+        }else if(gT<BASE_PAD*2+6&&gB<=0){
+          const p=gT<=0?0:gT<=4?Math.max(1,Math.floor(gT/2)):Math.max(2,Math.floor((gT-4)/2));
+          if(p<pa.T)pa.T=p; if(p<pb.B)pb.B=p;
+        }
+      }
+    }
+  }
+  const obs=nodes.map(n=>{const p=pads.get(n.id);return{id:n.id,x0:n.x-p.L,y0:n.y-p.T,x1:n.x+n.w+p.R,y1:n.y+n.h+p.B,n}});
+
+  const pairBuckets=new Map();
+  valid.forEach(item=>{
+    const u=item.a.id<item.b.id?item.a.id:item.b.id, v=item.a.id<item.b.id?item.b.id:item.a.id, k=u+'\0'+v;
+    if(!pairBuckets.has(k))pairBuckets.set(k,[]);
+    pairBuckets.get(k).push(item);
+  });
+  pairBuckets.forEach(arr=>{
+    arr.sort((p,q)=>(p.a.id<p.b.id?0:1)-(q.a.id<q.b.id?0:1)||p.idx-q.idx);
+    arr.forEach((it,r)=>{it.pairRank=r});
+  });
+
+  function chooseSides(a,b){
+    const dxR=b.x-(a.x+a.w), dxL=a.x-(b.x+b.w), dyB=b.y-(a.y+a.h), dyT=a.y-(b.y+b.h);
+    if(dxR<=0&&dxL<=0&&(dyB>0||dyT>0)){
+      const loY=Math.min(a.y+a.h,b.y+b.h), hiY=Math.max(a.y,b.y);
+      const ovX0=Math.max(a.x,b.x), ovX1=Math.min(a.x+a.w,b.x+b.w);
+      const blocked=nodes.some(c=>c!==a&&c!==b&&c.y+c.h>loY&&c.y<hiY&&c.x+c.w>ovX0&&c.x<ovX1);
+      if(!blocked)return dyB>0?['B','T']:['T','B'];
+      const rightCnt=nodes.filter(c=>c!==a&&c!==b&&c.x>=Math.max(a.x+a.w,b.x+b.w)&&c.y+c.h>Math.min(a.y,b.y)&&c.y<Math.max(a.y+a.h,b.y+b.h)).length;
+      const leftCnt=nodes.filter(c=>c!==a&&c!==b&&c.x+c.w<=Math.min(a.x,b.x)&&c.y+c.h>Math.min(a.y,b.y)&&c.y<Math.max(a.y+a.h,b.y+b.h)).length;
+      if(rightCnt===0||leftCnt===0)return rightCnt===0?['R','R']:['L','L'];
+      const midIds=new Set(nodes.filter(c=>c!==a&&c!==b&&c.y+c.h>loY&&c.y<hiY&&c.x+c.w>ovX0&&c.x<ovX1).map(c=>c.id));
+      let rDeg=0, lDeg=0;
+      valid.forEach(it=>{
+        if(midIds.has(it.a.id)||midIds.has(it.b.id)){
+          const other=midIds.has(it.a.id)?it.b:it.a, self=midIds.has(it.a.id)?it.a:it.b;
+          if(other.x>=self.x+self.w)rDeg++;else if(other.x+other.w<=self.x)lDeg++;
+        }
+      });
+      if(rDeg!==lDeg)return rDeg<lDeg?['R','R']:['L','L'];
+      return rightCnt<=leftCnt?['R','R']:['L','L'];
+    }
+    if(dxR>0){
+      if(dyB>24&&dxR<20)return['B','L'];
+      if(dyT>24&&dxR<20)return['T','L'];
+      return['R','L'];
+    }
+    if(dxL>0){
+      if(dyB>24&&dxL<20)return['B','R'];
+      if(dyT>24&&dxL<20)return['T','R'];
+      return['L','R'];
+    }
+    const adx=(b.x+b.w/2)-(a.x+a.w/2), ady=(b.y+b.h/2)-(a.y+a.h/2);
+    return Math.abs(adx)>=Math.abs(ady)?(adx>=0?['R','L']:['L','R']):(ady>=0?['B','T']:['T','B']);
+  }
+
+  const sideSlots=new Map();
+  const slotOf=(nid,side)=>{const k=nid+'\0'+side;if(!sideSlots.has(k))sideSlots.set(k,[]);return sideSlots.get(k)};
+  valid.forEach(item=>{
+    const [sA,sB]=chooseSides(item.a,item.b);
+    item.sideA=sA; item.sideB=sB;
+    slotOf(item.a.id,sA).push({item,end:'A',self:item.a,other:item.b});
+    slotOf(item.b.id,sB).push({item,end:'B',self:item.b,other:item.a});
+  });
+
+  const sideMargin=(n,side)=>side==='L'||side==='R'?Math.min(12,Math.floor(n.h*0.22)):Math.min(20,Math.floor(n.w*0.2));
+  sideSlots.forEach((list,key)=>{
+    const side=key.slice(key.lastIndexOf('\0')+1);
+    const n=list[0].self, ncx=n.x+n.w/2, ncy=n.y+n.h/2;
+    const isV=side==='L'||side==='R';
+    list.sort((u,v)=>{
+      const ucx=u.other.x+u.other.w/2, ucy=u.other.y+u.other.h/2;
+      const vcx=v.other.x+v.other.w/2, vcy=v.other.y+v.other.h/2;
+      if(isV){
+        if(ucy!==vcy)return ucy-vcy;
+        const du=Math.abs(ucx-ncx), dv=Math.abs(vcx-ncx);
+        if(du!==dv)return(ucy<ncy?1:-1)*(du-dv);
+      }else{
+        if(ucx!==vcx)return ucx-vcx;
+        const du=Math.abs(ucy-ncy), dv=Math.abs(vcy-ncy);
+        if(du!==dv)return(ucx<ncx?1:-1)*(du-dv);
+      }
+      return u.item.pairRank-v.item.pairRank||u.item.idx-v.item.idx;
+    });
+    const m=sideMargin(n,side), len=isV?n.h:n.w, start=isV?n.y:n.x;
+    const usable=Math.max(0,len-m*2), cnt=list.length;
+    const maxStep=isV?18:28;
+    const step=cnt>1?Math.min(maxStep,usable/(cnt-1)):0;
+    const span=step*(cnt-1), base=start+len/2-span/2;
+    list.forEach((slot,k)=>{
+      const coord=Math.round(cnt===1?start+len/2:base+step*k);
+      const pin=side==='L'?{x:Math.round(n.x),y:coord}
+        :side==='R'?{x:Math.round(n.x+n.w),y:coord}
+        :side==='T'?{x:coord,y:Math.round(n.y)}
+        :{x:coord,y:Math.round(n.y+n.h)};
+      if(slot.end==='A')slot.item.pinA=pin;else slot.item.pinB=pin;
+    });
+  });
+
+  valid.forEach(item=>{
+    const cA=slotOf(item.a.id,item.sideA).length, cB=slotOf(item.b.id,item.sideB).length;
+    if((item.sideA==='R'&&item.sideB==='L')||(item.sideA==='L'&&item.sideB==='R')){
+      const mA=sideMargin(item.a,'L'), aLo=Math.round(item.a.y+mA), aHi=Math.round(item.a.y+item.a.h-mA);
+      const mB=sideMargin(item.b,'L'), bLo=Math.round(item.b.y+mB), bHi=Math.round(item.b.y+item.b.h-mB);
+      if(cA===1&&cB===1){
+        const lo=Math.max(aLo,bLo), hi=Math.min(aHi,bHi);
+        if(lo<=hi&&Math.abs(item.pinA.y-item.pinB.y)<=24){const y=Math.round(Math.max(lo,Math.min(hi,(item.pinA.y+item.pinB.y)/2)));item.pinA.y=y;item.pinB.y=y}
+      }else if(cA===1&&item.pinB.y>=aLo&&item.pinB.y<=aHi){item.pinA.y=item.pinB.y}
+      else if(cB===1&&item.pinA.y>=bLo&&item.pinA.y<=bHi){item.pinB.y=item.pinA.y}
+    }else if((item.sideA==='B'&&item.sideB==='T')||(item.sideA==='T'&&item.sideB==='B')){
+      const mA=sideMargin(item.a,'T'), aLo=Math.round(item.a.x+mA), aHi=Math.round(item.a.x+item.a.w-mA);
+      const mB=sideMargin(item.b,'T'), bLo=Math.round(item.b.x+mB), bHi=Math.round(item.b.x+item.b.w-mB);
+      if(cA===1&&cB===1){
+        const lo=Math.max(aLo,bLo), hi=Math.min(aHi,bHi);
+        if(lo<=hi&&Math.abs(item.pinA.x-item.pinB.x)<=24){const x=Math.round(Math.max(lo,Math.min(hi,(item.pinA.x+item.pinB.x)/2)));item.pinA.x=x;item.pinB.x=x}
+      }else if(cA===1&&item.pinB.x>=aLo&&item.pinB.x<=aHi){item.pinA.x=item.pinB.x}
+      else if(cB===1&&item.pinA.x>=bLo&&item.pinA.x<=bHi){item.pinB.x=item.pinA.x}
+    }
+  });
+
+  function stubOf(n,side,pin){
+    const p=pads.get(n.id), d=Math.max(p[side],p[side]===0?12:p[side]);
+    if(side==='L')return{x:Math.round(n.x-d),y:pin.y};
+    if(side==='R')return{x:Math.round(n.x+n.w+d),y:pin.y};
+    if(side==='T')return{x:pin.x,y:Math.round(n.y-d)};
+    return{x:pin.x,y:Math.round(n.y+n.h+d)};
+  }
+  valid.forEach(item=>{
+    item.stubA=stubOf(item.a,item.sideA,item.pinA);
+    item.stubB=stubOf(item.b,item.sideB,item.pinB);
+    item.dist=Math.abs(item.stubA.x-item.stubB.x)+Math.abs(item.stubA.y-item.stubB.y);
+  });
+
+  const xSet=new Set(), ySet=new Set();
+  const addX=v=>xSet.add(Math.round(v)), addY=v=>ySet.add(Math.round(v));
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  [...nodes,...groups].forEach(o=>{
+    if(o.x<minX)minX=o.x; if(o.x+o.w>maxX)maxX=o.x+o.w;
+    if(o.y<minY)minY=o.y; if(o.y+o.h>maxY)maxY=o.y+o.h;
+  });
+  [20,38,56,74].forEach(d=>{addX(minX-d);addX(maxX+d);addY(minY-d);addY(maxY+d)});
+  obs.forEach(r=>{addX(r.x0);addX(r.x1);addY(r.y0);addY(r.y1)});
+  groups.forEach(g=>{addY(g.y+34)});
+  const addChannelLanes=(intervals,addFn,inset=0)=>{
+    const sorted=[...intervals].sort((a,b)=>a[0]-b[0]);
+    const merged=[];
+    sorted.forEach(([s,e])=>{if(!merged.length||s>merged[merged.length-1][1])merged.push([s,e]);else merged[merged.length-1][1]=Math.max(merged[merged.length-1][1],e)});
+    const maxLanes=merged.length>10?3:5;
+    for(let i=0;i<merged.length-1;i++){
+      const lo=merged[i][1]+inset, hi=merged[i+1][0]-inset, gap=hi-lo;
+      if(gap<=2)continue;
+      addFn((lo+hi)/2);
+      if(gap>=24){
+        const k=Math.min(maxLanes,Math.floor(gap/12));
+        for(let j=1;j<=k;j++)addFn(lo+(gap*j)/(k+1));
+      }
+    }
+  };
+  addChannelLanes(obs.map(r=>[r.x0,r.x1]),addX,0);
+  addChannelLanes(obs.map(r=>[r.y0,r.y1]),addY,0);
+  if(groups.length>1){
+    addChannelLanes(groups.map(g=>[g.x,g.x+g.w]),addX,8);
+    addChannelLanes(groups.map(g=>[g.y,g.y+g.h]),addY,8);
+  }
+  const mustX=new Set(), mustY=new Set();
+  valid.forEach(item=>{
+    addX(item.stubA.x);addY(item.stubA.y);addX(item.stubB.x);addY(item.stubB.y);
+    mustX.add(item.stubA.x);mustY.add(item.stubA.y);mustX.add(item.stubB.x);mustY.add(item.stubB.y);
+  });
+  const pruneCoords=(set,must,limit)=>{
+    const arr=[...set].sort((a,b)=>a-b);
+    if(arr.length<=limit)return arr;
+    const out=[];
+    for(let i=0;i<arr.length;i++){
+      const v=arr[i];
+      if(must.has(v)||!out.length||v-out[out.length-1]>=6)out.push(v);
+    }
+    return out;
+  };
+  const xs=pruneCoords(xSet,mustX,130), ys=pruneCoords(ySet,mustY,110);
+  const nx=xs.length, ny=ys.length;
+  const xIdx=new Map(xs.map((v,i)=>[v,i])), yIdx=new Map(ys.map((v,i)=>[v,i]));
+
+  const hBlocked=new Uint8Array(ny*Math.max(1,nx-1)), vBlocked=new Uint8Array(Math.max(1,ny-1)*nx);
+  const hSoft=new Float32Array(ny*Math.max(1,nx-1)), vSoft=new Float32Array(Math.max(1,ny-1)*nx);
+  for(let iy=0;iy<ny;iy++){
+    const y=ys[iy];
+    for(let ix=0;ix<nx-1;ix++){
+      const x0=xs[ix], x1=xs[ix+1], hi=iy*(nx-1)+ix;
+      for(let k=0;k<obs.length;k++){
+        const r=obs[k];
+        if(y>r.y0&&y<r.y1&&x1>r.x0&&x0<r.x1){hBlocked[hi]=1;break}
+      }
+      let soft=0;
+      for(let k=0;k<groups.length;k++){
+        const g=groups[k];
+        if(x1>g.x-4&&x0<g.x+g.w+4){
+          if(Math.abs(y-g.y)<=4||Math.abs(y-(g.y+g.h))<=4)soft+=40;
+          else if(y>g.y&&y<=g.y+30)soft+=90;
+          else if(y>g.y+30&&y<g.y+g.h)soft+=4;
+        }
+      }
+      hSoft[hi]=soft;
+    }
+  }
+  for(let iy=0;iy<ny-1;iy++){
+    const y0=ys[iy], y1=ys[iy+1];
+    for(let ix=0;ix<nx;ix++){
+      const x=xs[ix], vi=iy*nx+ix;
+      for(let k=0;k<obs.length;k++){
+        const r=obs[k];
+        if(x>r.x0&&x<r.x1&&y1>r.y0&&y0<r.y1){vBlocked[vi]=1;break}
+      }
+      let soft=0;
+      for(let k=0;k<groups.length;k++){
+        const g=groups[k];
+        if(y1>g.y-4&&y0<g.y+g.h+4){
+          if(Math.abs(x-g.x)<=4||Math.abs(x-(g.x+g.w))<=4)soft+=45;
+          else if(x>g.x&&x<g.x+g.w){
+            if(y0<g.y+30&&y1>g.y)soft+=70;
+            soft+=20;
+          }
+        }
+      }
+      vSoft[vi]=soft;
+    }
+  }
+
+  const stubOcc=new Uint16Array(nx*ny);
+  valid.forEach(item=>{
+    item.ixA=xIdx.get(item.stubA.x); item.iyA=yIdx.get(item.stubA.y);
+    item.ixB=xIdx.get(item.stubB.x); item.iyB=yIdx.get(item.stubB.y);
+    stubOcc[item.iyA*nx+item.ixA]++; stubOcc[item.iyB*nx+item.ixB]++;
+  });
+
+  const hUsed=new Uint16Array(ny*Math.max(1,nx-1)), vUsed=new Uint16Array(Math.max(1,ny-1)*nx);
+  const nodeUsed=new Uint8Array(nx*ny);
+  const totalStates=nx*ny*2;
+  const gScore=new Float64Array(totalStates), parent=new Int32Array(totalStates), closed=new Uint8Array(totalStates);
+  const heapS=[], heapF=[];
+  const heapPush=(s,f)=>{
+    let i=heapS.length; heapS.push(s); heapF.push(f);
+    while(i>0){const p=(i-1)>>1;if(heapF[p]<=f)break;heapS[i]=heapS[p];heapF[i]=heapF[p];i=p}
+    heapS[i]=s; heapF[i]=f;
+  };
+  const heapPop=()=>{
+    const top=heapS[0], lastS=heapS.pop(), lastF=heapF.pop();
+    if(heapS.length){
+      let i=0, n=heapS.length;
+      while(true){
+        let l=i*2+1, r=l+1, m=i;
+        if(l<n&&heapF[l]<lastF)m=l;
+        if(r<n&&heapF[r]<(m===i?lastF:heapF[m]))m=r;
+        if(m===i)break;
+        heapS[i]=heapS[m]; heapF[i]=heapF[m]; i=m;
+      }
+      heapS[i]=lastS; heapF[i]=lastF;
+    }
+    return top;
+  };
+
+  const BEND_COST=60, OVERLAP_COST=5000, CROSS_COST=180, CORNER_COST=700, STUB_COST=3000, BLOCKED_COST=50000;
+  function runAstar(item,allowBlocked){
+    const {ixA,iyA,ixB,iyB,sideA,sideB}=item;
+    const dirA=(sideA==='L'||sideA==='R')?0:1, dirB=(sideB==='L'||sideB==='R')?0:1;
+    const gx=xs[ixB], gy=ys[iyB];
+    const vStart=iyA*nx+ixA, vGoal=iyB*nx+ixB;
+    const s0=(vStart<<1)|dirA;
+    if(vStart===vGoal)return[{x:xs[ixA],y:ys[iyA]}];
+    gScore.fill(Infinity); parent.fill(-1); closed.fill(0);
+    heapS.length=0; heapF.length=0;
+    gScore[s0]=0;
+    heapPush(s0,Math.abs(xs[ixA]-gx)+Math.abs(ys[iyA]-gy));
+    const forbidX=sideA==='R'?-1:sideA==='L'?1:0;
+    const forbidY=sideA==='B'?-1:sideA==='T'?1:0;
+    let bestGoal=-1, bestGoalCost=Infinity;
+
+    while(heapS.length){
+      const fCur=heapF[0], s=heapPop();
+      if(fCur>=bestGoalCost)break;
+      if(closed[s])continue;
+      closed[s]=1;
+      const gCur=gScore[s], v=s>>1, dir=s&1;
+      if(v===vGoal){
+        const total=gCur+(dir===dirB?0:BEND_COST);
+        if(total<bestGoalCost){bestGoalCost=total;bestGoal=s}
+        continue;
+      }
+      const ix=v%nx, iy=(v-ix)/nx, isStart=v===vStart;
+      for(let d=0;d<4;d++){
+        const dx=d===0?1:d===1?-1:0, dy=d===2?1:d===3?-1:0, ndir=d<2?0:1;
+        if(isStart&&dx===forbidX&&dy===forbidY)continue;
+        const nix=ix+dx, niy=iy+dy;
+        if(nix<0||nix>=nx||niy<0||niy>=ny)continue;
+        const nv=niy*nx+nix, ns=(nv<<1)|ndir;
+        if(closed[ns])continue;
+        let blocked=0, used=0, soft=0, len=0;
+        if(ndir===0){
+          const ei=iy*(nx-1)+(dx>0?ix:nix);
+          blocked=hBlocked[ei]; used=hUsed[ei]; soft=hSoft[ei]; len=Math.abs(xs[nix]-xs[ix]);
+        }else{
+          const ei=(dy>0?iy:niy)*nx+ix;
+          blocked=vBlocked[ei]; used=vUsed[ei]; soft=vSoft[ei]; len=Math.abs(ys[niy]-ys[iy]);
+        }
+        if(blocked&&!allowBlocked)continue;
+        let cost=len+soft;
+        if(ndir!==dir)cost+=BEND_COST;
+        if(blocked)cost+=BLOCKED_COST+len*40;
+        if(used)cost+=OVERLAP_COST*used+len*15;
+        if(nv!==vGoal){
+          const nu=nodeUsed[nv];
+          if(nu===3)cost+=CORNER_COST;
+          else if((ndir===0&&(nu&2))||(ndir===1&&(nu&1)))cost+=CROSS_COST;
+          if(stubOcc[nv]>0)cost+=STUB_COST;
+        }
+        const ng=gCur+cost;
+        if(ng<gScore[ns]){
+          gScore[ns]=ng; parent[ns]=s;
+          const h=Math.abs(xs[nix]-gx)+Math.abs(ys[niy]-gy);
+          heapPush(ns,ng+h);
+        }
+      }
+    }
+    if(bestGoal<0)return null;
+    const rev=[];
+    for(let cur=bestGoal;cur>=0;cur=parent[cur]){
+      const v=cur>>1, ix=v%nx, iy=(v-ix)/nx;
+      rev.push({ix,iy,x:xs[ix],y:ys[iy]});
+      if(cur===s0)break;
+    }
+    rev.reverse();
+    return rev;
+  }
+
+  const order=[...valid].sort((a,b)=>a.dist-b.dist||a.idx-b.idx);
+  order.forEach(item=>{
+    let path=runAstar(item,false);
+    if(!path)path=runAstar(item,true);
+    if(!path){
+      const sa=item.stubA, sb=item.stubB;
+      item.rawPts=[item.pinA,sa,{x:sb.x,y:sa.y},sb,item.pinB];
+      return;
+    }
+    for(let i=0;i<path.length-1;i++){
+      const p=path[i], q=path[i+1];
+      if(p.iy===q.iy){
+        const lo=Math.min(p.ix,q.ix), hi=Math.max(p.ix,q.ix);
+        for(let k=lo;k<hi;k++){
+          hUsed[p.iy*(nx-1)+k]++;
+          nodeUsed[p.iy*nx+k]|=1; nodeUsed[p.iy*nx+k+1]|=1;
+        }
+      }else{
+        const lo=Math.min(p.iy,q.iy), hi=Math.max(p.iy,q.iy);
+        for(let k=lo;k<hi;k++){
+          vUsed[k*nx+p.ix]++;
+          nodeUsed[k*nx+p.ix]|=2; nodeUsed[(k+1)*nx+p.ix]|=2;
+        }
+      }
+    }
+    item.rawPts=[item.pinA,...path.map(p=>({x:p.x,y:p.y})),item.pinB];
+  });
+
+  function simplifyPoly(pts){
+    const clean=[];
+    pts.forEach(p=>{
+      const q={x:Math.round(p.x),y:Math.round(p.y)};
+      if(!clean.length||clean[clean.length-1].x!==q.x||clean[clean.length-1].y!==q.y)clean.push(q);
+    });
+    const out=[];
+    for(let i=0;i<clean.length;i++){
+      if(out.length>=2){
+        const a=out[out.length-2], b=out[out.length-1], c=clean[i];
+        if((a.x===b.x&&b.x===c.x)||(a.y===b.y&&b.y===c.y)){out[out.length-1]=c;continue}
+      }
+      out.push(clean[i]);
+    }
+    return out;
+  }
+  valid.forEach(item=>{item.poly=simplifyPoly(item.rawPts)});
+
+  function separateBus(axis){
+    const isV=axis==='V', targetGap=isV?12:16, thresh=isV?11:15;
+    for(let pass=0;pass<3;pass++){
+      const segs=[];
+      valid.forEach((item,ei)=>{
+        const p=item.poly;
+        for(let i=1;i<=p.length-3;i++){
+          const a=p[i], b=p[i+1];
+          if(isV&&a.x===b.x&&a.y!==b.y){
+            segs.push({ei,i,coord:a.x,lo:Math.min(a.y,b.y),hi:Math.max(a.y,b.y),p});
+          }else if(!isV&&a.y===b.y&&a.x!==b.x){
+            segs.push({ei,i,coord:a.y,lo:Math.min(a.x,b.x),hi:Math.max(a.x,b.x),p});
+          }
+        }
+      });
+      const seen=new Uint8Array(segs.length);
+      let movedAny=false;
+      for(let i=0;i<segs.length;i++){
+        if(seen[i])continue;
+        const grp=[segs[i]]; seen[i]=1;
+        for(let q=0;q<grp.length;q++){
+          const s=grp[q];
+          for(let j=0;j<segs.length;j++){
+            if(seen[j])continue;
+            const t=segs[j];
+            if(Math.abs(t.coord-s.coord)<thresh&&Math.min(s.hi,t.hi)>Math.max(s.lo,t.lo)){
+              seen[j]=1; grp.push(t);
+            }
+          }
+        }
+        if(grp.length<2)continue;
+        const c0=Math.round(grp.reduce((a,s)=>a+s.coord,0)/grp.length);
+        const gLo=Math.min(...grp.map(s=>s.lo)), gHi=Math.max(...grp.map(s=>s.hi));
+        let minFree=c0-80, maxFree=c0+80;
+        nodes.forEach(n=>{
+          const pad=4;
+          if(isV){
+            if(n.y+n.h+pad>gLo&&n.y-pad<gHi){
+              if(n.x+n.w+pad<=c0)minFree=Math.max(minFree,n.x+n.w+pad);
+              if(n.x-pad>=c0)maxFree=Math.min(maxFree,n.x-pad);
+            }
+          }else{
+            if(n.x+n.w+pad>gLo&&n.x-pad<gHi){
+              if(n.y+n.h+pad<=c0)minFree=Math.max(minFree,n.y+n.h+pad);
+              if(n.y-pad>=c0)maxFree=Math.min(maxFree,n.y-pad);
+            }
+          }
+        });
+        if(maxFree-minFree<4)continue;
+        const dirScore=s=>{
+          const a=s.p[s.i], b=s.p[s.i+1], prev=s.p[s.i-1], next=s.p[s.i+2];
+          const d1=isV?Math.sign(prev.x-a.x):Math.sign(prev.y-a.y);
+          const d2=isV?Math.sign(next.x-b.x):Math.sign(next.y-b.y);
+          return (d1+d2)*1000+(isV?(a.y-b.y>0?s.lo:-s.hi):(a.x-b.x>0?s.lo:-s.hi))*0.01;
+        };
+        grp.sort((a,b)=>dirScore(a)-dirScore(b)||a.ei-b.ei);
+        const gap=Math.min(targetGap,(maxFree-minFree)/(grp.length-1));
+        const span=gap*(grp.length-1);
+        let start=c0-span/2;
+        if(start<minFree)start=minFree;
+        if(start+span>maxFree)start=maxFree-span;
+        grp.forEach((s,k)=>{
+          const nc=Math.round(start+gap*k);
+          if(nc!==s.coord)movedAny=true;
+          if(isV){s.p[s.i].x=nc;s.p[s.i+1].x=nc}else{s.p[s.i].y=nc;s.p[s.i+1].y=nc}
+        });
+      }
+      if(!movedAny)break;
+    }
+  }
+  separateBus('V');
+  separateBus('H');
+  separateBus('V');
+
+  valid.forEach(item=>{
+    const poly=simplifyPoly(item.poly);
+    const inner=poly.slice(1,-1);
+    if(inner.length){
+      item.e.pts=inner;
+    }else{
+      const p1=poly[0], p2=poly[poly.length-1];
+      const ba=border(item.a,item.b.x+item.b.w/2,item.b.y+item.b.h/2);
+      const bb=border(item.b,item.a.x+item.a.w/2,item.a.y+item.a.h/2);
+      if(Math.abs(p1.x-ba.x)<0.5&&Math.abs(p1.y-ba.y)<0.5&&Math.abs(p2.x-bb.x)<0.5&&Math.abs(p2.y-bb.y)<0.5){
+        delete item.e.pts;
+      }else{
+        item.e.pts=[{x:Math.round((p1.x+p2.x)/2),y:Math.round((p1.y+p2.y)/2)}];
+      }
+    }
+  });
+  return st;
+}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function bendsOf(ids){return S.edges.filter(e=>e.pts&&e.pts.length&&ids.has(e.from)&&ids.has(e.to)).map(e=>({e,orig:clone(e.pts)}))}
+function shiftBends(list,dx,dy){list.forEach(b=>{b.e.pts=b.orig.map(p=>({x:p.x+dx,y:p.y+dy}))})}
+
+function render(){
+  cv.innerHTML='';
+  const vis=computeVisibility(S,S.layers.length?layerView:null);
+  const defs=el('defs',{},cv);
+  [['arr','--edge'],['arrSel','--accent'],['arrNew','--s-new'],['arrChg','--s-change'],['arrRm','--s-remove'],['arrRel','--rel']].forEach(([id,v])=>{
+    const m=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},defs);
+    el('path',{d:'M0,0 L10,5 L0,10 z',fill:cssv(v)},m)});
+  const lMark=new Map();
+  const layerMarker=col=>{if(!col)return null;if(!lMark.has(col)){const id='arrL'+lMark.size;lMark.set(col,id);
+    const m=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},defs);
+    el('path',{d:'M0,0 L10,5 L0,10 z',fill:col},m)}return lMark.get(col)};
+  const lMap=new Map((S.layers||[]).map(l=>[l.id,l]));
+  const gL=el('g',{},cv), eL=el('g',{},cv), nL=el('g',{},cv), handles=[], SN=selNodes();
+  S.groups.forEach(g=>{
+    const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
+    const G=el('g',{class:'grp'+(sel&&sel.t==='g'&&sel.id===g.id?' sel':'')+(gv==='dim'?' lv-dim':'')},gL);
+    el('rect',{class:'gbody',x:g.x,y:g.y,width:g.w,height:g.h,rx:10},G);
+    el('rect',{class:'ghead','data-g':g.id,x:g.x,y:g.y,width:g.w,height:28,rx:10},G);
+    const t=el('text',{x:g.x+10,y:g.y+18},G);t.textContent=g.label;
+    el('rect',{class:'rz',x:g.x+g.w-10,y:g.y+g.h-10,width:10,height:10,rx:2,'data-rz':g.id},G);
+  });
+  const eItems=[];
+  S.edges.forEach(e=>{
+    const ev=vis.edges.get(e.id)||'normal';if(ev==='hide')return;
+    const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;
+    const dragEnd=drag&&drag.kind==='end'&&drag.o===e?drag:null;
+    const poly=edgePoly(e,a,b,dragEnd), lbl=(e.label||'')+(e.note?' 💬':'');
+    eItems.push({e,poly,lbl,ev});
+  });
+  const visNodes=S.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
+  const eLblPos=edgeLabelPositions(eItems,visNodes);
+  eItems.forEach(({e,poly,lbl,ev},idx)=>{
+    const isSel=sel&&sel.t==='e'&&sel.id===e.id;
+    const isRel=ev!=='dim'&&(SN.has(e.from)||SN.has(e.to));
+    const p1=poly[0], p2=poly[poly.length-1];
+    const G=el('g',{class:`edge st-${e.status}`+(e.dashed?' dash':'')+(isSel?' sel':'')+(isRel?' rel':'')+(ev==='dim'?' lv-dim':''),'data-e':e.id},eL);
+    const d='M'+poly.map(q=>`${q.x},${q.y}`).join(' L');
+    const lCol=!isSel&&!isRel?layerColorOf(S,e,vis.lv):null;
+    const mk=isSel?'arrSel':isRel?'arrRel':{new:'arrNew',change:'arrChg',remove:'arrRm'}[e.status]||(lCol?layerMarker(lCol):'arr');
+    const lp={class:'ln',d,'marker-end':`url(#${mk})`};if(lCol)lp.style=`stroke:${lCol}`;
+    el('path',lp,G); el('path',{class:'hit',d},G);
+    if(lbl){const pos=eLblPos[idx],t=el('text',{x:pos.x,y:pos.y,'text-anchor':'middle'},G);t.textContent=lbl}
+    if(isSel)handles.push([e.id,p1,p2,e.pts||[]]);
+  });
+  const hL=el('g',{},cv);
+  handles.forEach(([id,p1,p2,pts])=>{
+    pts.forEach((p,i)=>el('rect',{class:'bh','data-bend':i,'data-eid':id,x:p.x-5,y:p.y-5,width:10,height:10,rx:2},hL));
+    [['from',p1],['to',p2]].forEach(([end,p])=>el('circle',{class:'eh','data-end':end,'data-eid':id,cx:p.x,cy:p.y,r:7},hL))});
+  if(drag&&drag.kind==='marq'){const r=marqRect(drag);el('rect',{class:'marq',x:r.x,y:r.y,width:r.w,height:r.h},cv)}
+  const bdMap=I18N[LANG].badge, ctxTxt=T('ctxTag');
+  S.nodes.forEach(n=>{
+    const nv=vis.nodes.get(n.id)||'normal';if(nv==='hide')return;
+    let cls=`node st-${n.status}`;if(SN.has(n.id))cls+=' sel';if(connectSrc===n.id||(drag&&drag.kind==='end'&&drag.hover===n.id))cls+=' src';
+    if(nv==='dim')cls+=' lv-dim';else if(nv==='context')cls+=' lv-context';
+    const G=el('g',{class:cls,'data-n':n.id,style:'cursor:move'},nL);
+    const rx=KINDS[n.kind]?.round?18:8;
+    if(nv==='context')el('rect',{class:'ctx-halo',x:n.x-3,y:n.y-3,width:n.w+6,height:n.h+6,rx:rx+2},G);
+    el('rect',{class:'body',x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:cssv((KINDS[n.kind]||Object.values(KINDS)[0]).v)},G);
+    const lines=(n.sub||'').split('\n').filter(Boolean), total=1+lines.length, cy=n.y+n.h/2-(total-1)*8;
+    const t=el('text',{x:n.x+n.w/2,y:cy+4,'text-anchor':'middle','font-weight':700},G);t.textContent=n.label;
+    lines.forEach((l,i)=>{const s=el('text',{class:'sub',x:n.x+n.w/2,y:cy+4+16*(i+1),'text-anchor':'middle'},G);s.textContent=l});
+    const badge={new:[bdMap.new,'--s-new'],change:[bdMap.change,'--s-change'],remove:[bdMap.remove,'--s-remove']}[n.status];
+    if(badge){el('circle',{cx:n.x+n.w-2,cy:n.y+2,r:9,fill:cssv(badge[1])},G);const b=el('text',{class:'badge',x:n.x+n.w-2,y:n.y+6,'text-anchor':'middle'},G);b.textContent=badge[0]}
+    if(n.note){const m=el('text',{x:n.x+6,y:n.y+14,'font-size':11},G);m.textContent='💬'}
+    if(n.layers&&n.layers.length){n.layers.forEach((lid,i)=>{const l=lMap.get(lid);
+      el('circle',{cx:n.x+10+i*10,cy:n.y+n.h-9,r:3.5,fill:(l&&l.color)||cssv('--muted'),stroke:cssv('--panel'),'stroke-width':1,'pointer-events':'none'},G)})}
+    if(nv==='context'){el('rect',{class:'ctx-tag',x:n.x+n.w-31,y:n.y+n.h-11,width:28,height:14,rx:4},G);
+      const ct=el('text',{class:'ctx-tag-t',x:n.x+n.w-17,y:n.y+n.h-1,'text-anchor':'middle'},G);ct.textContent=ctxTxt}
+  });
+  applyView(); save();
+  hint.textContent=connectMode?(connectSrc?T('hintConnectDst'):T('hintConnectSrc')):T('hintIdle');
+  document.getElementById('bConnect').classList.toggle('on',connectMode); cv.classList.toggle('connecting',connectMode);
+  document.getElementById('bAutoRoute').classList.toggle('on',autoRoute);
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function optStatus(cur){return Object.entries(statusMap()).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${esc(v)}</option>`).join('')}
+function optKinds(cur){return Object.entries(KINDS).map(([k,v])=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(kindName(k,v))}</option>`).join('')}
+function renderPanel(){
+  if(sel&&sel.t==='m'){
+    panel.innerHTML=`<h2>${esc(T('multiTitle',multi.size))}</h2>
+    <label>${esc(T('bulkStatus'))}</label><select data-bulk="status"><option value="">—</option>${optStatus('')}</select>
+    <label>${esc(T('bulkKind'))}</label><select data-bulk="kind"><option value="">—</option>${optKinds('')}</select>
+    ${bulkLayerCheckHtml()}
+    <div class="row"><button data-act="wrap">${esc(T('actWrap'))}</button><button data-act="dup">${esc(T('actBulkDup'))}</button><button data-act="del">${esc(T('actBulkDel'))}</button></div>
+    <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('multiHint'))}</div>${legend()}`;
+    applyBulkLayerIndeterminate();return}
+  const o=find(sel);
+  if(!o){panel.innerHTML=`<h2>${esc(T('helpTitle'))}</h2><div style="color:var(--muted);line-height:1.7">${T('helpHtml')}</div>${legend()}`;return}
+  if(sel.t==='n'){
+    panel.innerHTML=`<h2>${esc(T('nodeTitle'))}</h2>
+    <label>${esc(T('fLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
+    <label>${esc(T('fSub'))}</label><textarea data-f="sub">${esc(o.sub)}</textarea>
+    <label>${esc(T('fKind'))}</label><select data-f="kind">${optKinds(o.kind)}</select>
+    <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
+    ${layerCheckHtml(o.layers)}
+    <label>${esc(T('fNoteNode'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    <div class="row"><button data-act="connectFrom">${esc(T('actConnectFrom'))}</button><button data-act="dup">${esc(T('actDup'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
+  }else if(sel.t==='e'){
+    const a=nodeById(o.from),b=nodeById(o.to);
+    panel.innerHTML=`<h2>${esc(T('edgeTitle',a?.label||'',b?.label||''))}</h2>
+    <label>${esc(T('fEdgeLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
+    <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
+    <label><input type="checkbox" data-f="dashed"${o.dashed?' checked':''}> ${esc(T('fDashed'))}</label>
+    ${layerCheckHtml(o.layers)}
+    <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('edgeHint'))}</div>
+    ${(o.pts&&o.pts.length)?`<div class="row"><button data-act="straight">${esc(T('actStraight'))}</button></div>`:''}
+    <div class="row"><button data-act="rev">${esc(T('actRev'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
+  }else{
+    panel.innerHTML=`<h2>${esc(T('groupTitle'))}</h2>
+    <label>${esc(T('fLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
+    <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    <div class="row"><button data-act="dup">${esc(T('actGroupDup'))}</button><button data-act="del">${esc(T('actGroupDel'))}</button></div>
+    <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('groupHint'))}</div>${legend()}`;
+  }
+}
+function legend(){
+  const ctxNote=S.layers&&S.layers.length?`<br><span class="sw" style="border:2px dashed var(--ctx);background:var(--ctx-bg)"></span>${esc(T('legendCtx'))}`:'';
+  const st=statusMap();
+  return `<div class="legend">${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}
+  <br><span class="sw" style="border:2px solid var(--s-new)"></span>${esc(st.new)} <span class="sw" style="border:2px solid var(--s-change)"></span>${esc(st.change)} <span class="sw" style="border:2px dashed var(--s-remove)"></span>${esc(st.remove)}${ctxNote}
+  </div>`;
+}
+function updateTitle(){
+  const base=T('appTitle');
+  document.title=META.title?`${META.title} — ${base}`:base;
+  document.getElementById('appTitle').textContent=META.title?`${base} — ${META.title}`:base;
+}
+function updateSampleSelect(){
+  const s=document.getElementById('sSample');
+  const curSample=SAMPLES.find(x=>x.data.id===META.id)?.id||'';
+  const names=I18N[LANG].samples;
+  s.innerHTML=`<option value="">${esc(T('samplePlaceholder'))}</option>`
+    +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===curSample?' selected':''}>${esc(names[x.id]||x.data.title)}</option>`).join('');
+  s.title=T('sampleTip');
+}
+function applyChromeLang(){
+  document.documentElement.lang=LANG;
+  updateTitle();
+  const btns=[
+    ['bAdd','bAdd','bAddTip'],['bGroup','bGroup','bGroupTip'],['bConnect','bConnect','bConnectTip'],
+    ['bDup','bDup','bDupTip'],['bDel','bDel','bDelTip'],['bUndo','bUndo','bUndoTip'],
+    ['bFit','bFit','bFitTip'],['bLR','bLR','bLRTip'],['bRoute','bRoute','bRouteTip'],
+    ['bAutoRoute','bAutoRoute','bAutoRouteTip'],['bDiff','bDiff','bDiffTip'],['bImg','bImg','bImgTip'],
+    ['bJson','bJson','bJsonTip'],['bLoad','bLoad','bLoadTip'],['bReset','bReset','bResetTip'],
+    ['bLang','bLang','bLangTip']
+  ];
+  btns.forEach(([id,tk,tip])=>{const b=document.getElementById(id);b.textContent=T(tk);b.title=T(tip)});
+  document.getElementById('bLang').dataset.lang=LANG;
+  document.getElementById('bLayer').title=T('bLayerTip');
+  updateSampleSelect();
+  document.getElementById('nRestart').textContent=T('nRestart');
+  document.getElementById('nKeep').textContent=T('nKeep');
+  if(!notice.hidden)document.getElementById('noticeText').textContent=T('noticeStale');
+  document.getElementById('mFileBtn').textContent=T('mFileBtn');
+  if(!document.getElementById('mFile').files?.length)document.getElementById('mFileName').textContent=T('mFileNone');
+  document.getElementById('mModeNew').textContent=T('mModeNew');
+  document.getElementById('mModeReplace').textContent=T('mModeReplace');
+  document.getElementById('mPrivacy').textContent=T('mPrivacy');
+  document.getElementById('mDownload').textContent=T('modalDownload');
+  document.getElementById('mClose').textContent=T('modalClose');
+  document.getElementById('imgTitle').textContent=T('imgTitle');
+  document.getElementById('imgPreview').alt=T('imgPreviewAlt');
+  document.getElementById('imgScaleLabel').textContent=T('imgScaleLabel');
+  [...document.getElementById('imgScale').options].forEach(o=>{o.textContent=T('imgScaleOpt',o.value)});
+  document.getElementById('imgSvg').textContent=T('imgSvg');
+  document.getElementById('imgPng').textContent=T('imgPng');
+  document.getElementById('imgClose').textContent=T('imgClose');
+  document.getElementById('lmTitle').textContent=T('lmTitle');
+  document.getElementById('lmNewColor').title=T('lmColorTip');
+  document.getElementById('lmNewLabel').placeholder=T('lmNewLabelPh');
+  document.getElementById('lmNewId').placeholder=T('lmNewIdPh');
+  document.getElementById('lmAddBtn').textContent=T('lmAdd');
+  document.getElementById('lmNote').textContent=T('lmNote');
+  document.getElementById('lmClose').textContent=T('modalClose');
+  document.getElementById('dropTitle').textContent=T('dropTitle');
+  document.getElementById('dropSub').textContent=T('dropSub');
+}
+function setLang(next){
+  if(next!=='ja'&&next!=='en')return;
+  LANG=next;
+  try{localStorage.setItem(LANG_KEY,LANG)}catch(e){}
+  Object.entries(KINDS).forEach(([k,v])=>{if(!v.custom)v.name=I18N[LANG].kinds[k]||k});
+  applyChromeLang();
+  renderAll();
+  if(layerModal.style.display==='flex')renderLayerModal();
+  if(imgModal.style.display==='flex')openImage();
+  if(modal.style.display==='flex'){
+    if(mMode==='load'){document.getElementById('mTitle').textContent=T('modalLoadTitle');mOk.textContent=T('modalLoad')}
+    else if(mMode==='diff'){document.getElementById('mTitle').textContent=T('modalDiffTitle');mText.value=diffText();mOk.textContent=T('modalCopy')}
+    else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mOk.textContent=T('modalCopy')}
+  }
+}
+function renderAll(){render();renderPanel();renderLayerBar()}
+
+let fieldSnap=null;
+panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(S):null});
+function pushFieldSnap(){if(fieldSnap){hist.push(fieldSnap);if(hist.length>200)hist.shift();fieldSnap=null}}
+panel.addEventListener('input',e=>{const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;render()});
+panel.addEventListener('change',e=>{const b=e.target.dataset.bulk;
+  if(b){if(!e.target.value)return;push();multi.forEach(id=>{const n=nodeById(id);if(n)n[b]=e.target.value});render();return}
+  if(e.target.dataset.layer){toggleItemLayer(find(sel),e.target.dataset.layer,e.target.checked);return}
+  if(e.target.dataset.bulkLayer){toggleBulkLayer(e.target.dataset.bulkLayer);return}
+  const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;render()});
+panel.addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const o=find(sel);
+  if(a==='del')delSel();
+  if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)autoRouteEdges(S);renderAll()}
+  if(a==='dup')duplicate();
+  if(a==='wrap')wrapGroup();
+  if(a==='straight'){push();delete o.pts;renderAll()}
+  if(a==='connectFrom'){connectMode=true;connectSrc=o.id;render()}
+});
+function duplicate(){
+  let ids=[...selNodes()], groups=[], dx=30, dy=30;
+  if(sel&&sel.t==='g'){const g=S.groups.find(x=>x.id===sel.id);if(!g)return;
+    const inG=o=>{const cx=o.x+o.w/2,cy=o.y+o.h/2;return cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h};
+    ids=S.nodes.filter(inG).map(n=>n.id);
+    groups=[g,...S.groups.filter(o=>o!==g&&o.x>=g.x&&o.y>=g.y&&o.x+o.w<=g.x+g.w&&o.y+o.h<=g.y+g.h)];
+    const right=Math.max(...S.groups.map(o=>o.x+o.w),...S.nodes.map(n=>n.x+n.w));
+    dx=right+70-g.x; dy=0;}
+  if(!ids.length&&!groups.length)return;
+  push();
+  const map={};
+  ids.forEach(id=>{const n=nodeById(id),c={...clone(n),id:newId('n'),x:n.x+dx,y:n.y+dy,status:'new'};map[id]=c.id;S.nodes.push(c)});
+  S.edges.filter(e=>map[e.from]&&map[e.to]).forEach(e=>{const c={...clone(e),id:newId('e'),from:map[e.from],to:map[e.to],status:'new'};
+    if(c.pts)c.pts=c.pts.map(q=>({x:q.x+dx,y:q.y+dy}));S.edges.push(c)});
+  let gsel=null;
+  groups.forEach((o,i)=>{const c={...clone(o),id:newId('g'),x:o.x+dx,y:o.y+dy,label:i===0?o.label+T('copySuffix'):o.label};S.groups.push(c);if(i===0)gsel=c.id});
+  if(gsel)sel={t:'g',id:gsel};else setNodes(new Set(Object.values(map)));
+  if(autoRoute)autoRouteEdges(S);
+  renderAll(); if(gsel)fit();
+}
+function delSel(){
+  if(sel&&sel.t==='m'){push();S.nodes=S.nodes.filter(n=>!multi.has(n.id));S.edges=S.edges.filter(e=>!multi.has(e.from)&&!multi.has(e.to));if(autoRoute)autoRouteEdges(S);multi=new Set();sel=null;renderAll();return}
+  const o=find(sel);if(!o)return;push();
+  if(sel.t==='n'){S.nodes=S.nodes.filter(n=>n.id!==o.id);S.edges=S.edges.filter(e=>e.from!==o.id&&e.to!==o.id)}
+  else if(sel.t==='e')S.edges=S.edges.filter(e=>e.id!==o.id);else S.groups=S.groups.filter(g=>g.id!==o.id);
+  if(autoRoute)autoRouteEdges(S);
+  sel=null;renderAll()}
+function addNode(x,y){push();const n={id:newId('n'),label:T('newNode'),sub:'',kind:KINDS.service?'service':Object.keys(KINDS)[0],x:x-W/2,y:y-H/2,w:W,h:H,status:'new',note:''};
+  const solo=soloLayerId();if(solo)n.layers=[solo];
+  S.nodes.push(n);if(autoRoute)autoRouteEdges(S);sel={t:'n',id:n.id};renderAll();
+  const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}}
+function center(){const r=cv.getBoundingClientRect();return{x:view.x+r.width/view.k/2,y:view.y+r.height/view.k/2}}
+
+let drag=null;
+cv.addEventListener('pointerdown',ev=>{
+  const p=toWorld(ev),t=ev.target, ng=t.closest('[data-n]'), eg=t.closest('[data-e]'), rz=t.dataset.rz, gg=t.closest('[data-g]');
+  try{cv.setPointerCapture(ev.pointerId)}catch(e){}
+  if(ev.button===1||ev.button===2||spaceDown){ev.preventDefault();drag={kind:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};cv.classList.add('panning');return}
+  if(ev.button!==0)return;
+  const now=performance.now(), isDbl=now-lastDown.t<400&&Math.hypot(ev.clientX-lastDown.x,ev.clientY-lastDown.y)<6;
+  lastDown=isDbl?{t:0,x:0,y:0}:{t:now,x:ev.clientX,y:ev.clientY};
+  if(isDbl&&!connectMode){onDbl(t,p);return}
+  const additive=ev.shiftKey||ev.ctrlKey||ev.metaKey;
+  if(t.dataset.bend!==undefined){const e=S.edges.find(x=>x.id===t.dataset.eid);push();drag={kind:'bend',o:e,i:+t.dataset.bend,moved:false};return}
+  if(t.dataset.end){const e=S.edges.find(x=>x.id===t.dataset.eid);push();drag={kind:'end',o:e,end:t.dataset.end,px:p.x,py:p.y,hover:null};render();return}
+  if(ng){const id=ng.dataset.n;
+    const vis=computeVisibility(S,S.layers.length?layerView:null), nv=vis.nodes.get(id);if(nv==='dim'||nv==='hide')return;
+    if(connectMode){ if(!connectSrc){connectSrc=id;render()} else if(connectSrc!==id){push();const e={id:newId('e'),from:connectSrc,to:id,label:'',dashed:false,status:'new',note:''};const solo=soloLayerId();if(solo)e.layers=[solo];S.edges.push(e);if(autoRoute)autoRouteEdges(S);connectSrc=null;connectMode=false;sel={t:'e',id:e.id};renderAll()} return }
+    const cur=selNodes();
+    if(additive){const s=new Set(cur);s.has(id)?s.delete(id):s.add(id);setNodes(s);renderAll();return}
+    const wasIn=cur.has(id)&&cur.size>1;
+    if(!cur.has(id))setNodes(new Set([id]));
+    push();
+    const mv=selNodes();
+    drag={kind:'node',items:[...mv].map(i=>{const n=nodeById(i);return{n,dx:p.x-n.x,dy:p.y-n.y,ox:n.x,oy:n.y}}),bends:bendsOf(mv),moved:false,clickId:wasIn?id:null,anchor:id};
+    renderAll();return}
+  if(eg){const vis=computeVisibility(S,S.layers.length?layerView:null), ev2=vis.edges.get(eg.dataset.e);if(ev2==='dim'||ev2==='hide')return;sel={t:'e',id:eg.dataset.e};renderAll();return}
+  if(rz){const g=S.groups.find(x=>x.id===rz);push();drag={kind:'rz',o:g,sx:p.x,sy:p.y,w:g.w,h:g.h,moved:false};return}
+  if(gg){const g=S.groups.find(x=>x.id===gg.dataset.g);sel={t:'g',id:g.id};push();
+    const inside=S.nodes.filter(n=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;return cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h}).map(n=>({n,ox:n.x-g.x,oy:n.y-g.y}));
+    drag={kind:'grp',o:g,dx:p.x-g.x,dy:p.y-g.y,gx:g.x,gy:g.y,inside,bends:bendsOf(new Set(inside.map(i=>i.n.id))),moved:false};renderAll();return}
+  if(connectMode){connectMode=false;connectSrc=null}
+  const base=additive?new Set(selNodes()):new Set();
+  if(!additive)sel=null;
+  drag={kind:'marq',sx:p.x,sy:p.y,x:p.x,y:p.y,base};renderAll();
+});
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev),snap=v=>Math.round(v/5)*5;
+  if(drag.kind==='node'){
+    const a=drag.items.find(i=>i.n.id===drag.anchor)||drag.items[0],mx=snap(p.x-a.dx)-a.ox,my=snap(p.y-a.dy)-a.oy;
+    drag.items.forEach(i=>{i.n.x=i.ox+mx;i.n.y=i.oy+my});shiftBends(drag.bends,mx,my);drag.moved=true;render()}
+  else if(drag.kind==='bend'){drag.o.pts[drag.i]={x:snap(p.x),y:snap(p.y)};drag.moved=true;render()}
+  else if(drag.kind==='marq'){drag.x=p.x;drag.y=p.y;const r=marqRect(drag),s=new Set(drag.base),vis=computeVisibility(S,S.layers.length?layerView:null);
+    if(r.w>3||r.h>3)S.nodes.forEach(n=>{const nv=vis.nodes.get(n.id);if(nv==='dim'||nv==='hide')return;if(n.x<r.x+r.w&&n.x+n.w>r.x&&n.y<r.y+r.h&&n.y+n.h>r.y)s.add(n.id)});
+    setNodes(s);render()}
+  else if(drag.kind==='grp'){const g=drag.o;g.x=snap(p.x-drag.dx);g.y=snap(p.y-drag.dy);drag.inside.forEach(i=>{i.n.x=g.x+i.ox;i.n.y=g.y+i.oy});shiftBends(drag.bends,g.x-drag.gx,g.y-drag.gy);drag.moved=true;render()}
+  else if(drag.kind==='rz'){drag.o.w=Math.max(120,snap(drag.w+p.x-drag.sx));drag.o.h=Math.max(60,snap(drag.h+p.y-drag.sy));drag.moved=true;render()}
+  else if(drag.kind==='end'){drag.px=p.x;drag.py=p.y;const n=nodeAt(p);drag.hover=n?n.id:null;render()}
+  else if(drag.kind==='pan'){view.x=drag.vx-(ev.clientX-drag.sx)/view.k;view.y=drag.vy-(ev.clientY-drag.sy)/view.k;applyView()}
+});
+function nodeAt(p){const vis=computeVisibility(S,S.layers.length?layerView:null);for(let i=S.nodes.length-1;i>=0;i--){const n=S.nodes[i],nv=vis.nodes.get(n.id);if(nv==='dim'||nv==='hide')continue;if(p.x>=n.x&&p.x<=n.x+n.w&&p.y>=n.y&&p.y<=n.y+n.h)return n}return null}
+cv.addEventListener('pointerup',()=>{
+  cv.classList.remove('panning');
+  if(drag&&drag.kind==='node'&&!drag.moved){hist.pop();
+    if(drag.clickId){setNodes(new Set([drag.clickId]));drag=null;renderAll();return}}
+  if(drag&&drag.kind==='marq'){drag=null;renderAll();return}
+  if(drag&&drag.kind==='bend'&&!drag.moved)hist.pop();
+  if(drag&&(drag.kind==='grp'||drag.kind==='rz')&&!drag.moved)hist.pop();
+  if(drag&&drag.kind==='end'){const e=drag.o,other=drag.end==='from'?e.to:e.from,h=drag.hover;
+    if(h&&h!==other&&h!==e[drag.end]){e[drag.end]=h;if(autoRoute)autoRouteEdges(S);drag=null;renderAll();save();return}
+    hist.pop();drag=null;render();save();return}
+  const needRoute=autoRoute&&drag&&drag.moved&&(drag.kind==='node'||drag.kind==='grp'||drag.kind==='rz');
+  drag=null;
+  if(needRoute){autoRouteEdges(S);render()}
+  save()});
+function onDbl(t,p){
+  if(t.closest('[data-n]')){const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}return}
+  if(t.dataset.bend!==undefined){const e=S.edges.find(x=>x.id===t.dataset.eid);push();e.pts.splice(+t.dataset.bend,1);if(!e.pts.length)delete e.pts;renderAll();return}
+  const eg=t.closest('[data-e]');
+  if(eg){const e=S.edges.find(x=>x.id===eg.dataset.e);if(!(sel&&sel.t==='e'&&sel.id===e.id))return;
+    const poly=edgePoly(e,nodeById(e.from),nodeById(e.to),null);let bi=0,bd=Infinity;
+    for(let i=0;i<poly.length-1;i++){const d=segDist(p,poly[i],poly[i+1]);if(d<bd){bd=d;bi=i}}
+    push();e.pts=e.pts||[];e.pts.splice(bi,0,{x:Math.round(p.x),y:Math.round(p.y)});renderAll();return}
+  addNode(p.x,p.y)}
+let lastDown={t:0,x:0,y:0};
+cv.addEventListener('wheel',ev=>{ev.preventDefault();const p=toWorld(ev),f=Math.exp(-ev.deltaY*0.0015),k=Math.min(3,Math.max(0.25,view.k*f));
+  const r=cv.getBoundingClientRect();view.k=k;view.x=p.x-(ev.clientX-r.left)/k;view.y=p.y-(ev.clientY-r.top)/k;applyView()},{passive:false});
+window.addEventListener('resize',applyView);
+document.addEventListener('keyup',ev=>{if(ev.key===' ')spaceDown=false});
+window.addEventListener('blur',()=>{spaceDown=false});
+document.addEventListener('keydown',ev=>{const inField=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'&&!inField){ev.preventDefault();undo();return}
+  if(inField)return;
+  if(ev.key===' '){ev.preventDefault();spaceDown=true;return}
+  if(ev.key==='Delete'||ev.key==='Backspace'){delSel()}
+  if(ev.key==='Escape'){connectMode=false;connectSrc=null;closeModal();closeImage();closeLayerModal();if(sel&&(sel.t==='m'||sel.t==='n'))setNodes(new Set());renderAll()}
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='d'){ev.preventDefault();duplicate();return}
+  if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  const k=ev.key.toLowerCase();
+  if(k==='e'||k==='c'){connectMode=!connectMode;connectSrc=null;render()}
+  if(k==='g'){if(selNodes().size)wrapGroup();else{const c=mouseWorld||center();addGroup(c.x,c.y)}}
+});
+
+// ---- Diff Markdown ----
+function groupOf(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;const g=st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0];return g?g.label:T('diffOutGroup')}
+function nm(st,id){const n=st.nodes.find(n=>n.id===id);return n?n.label:id}
+function diffText(){
+  const I=INITIAL,out=[],sec=(t,a)=>{if(a.length)out.push(`### ${t}`,...a,'')}, sep=T('diffSep');
+  const iN=Object.fromEntries(I.nodes.map(n=>[n.id,n])),cN=Object.fromEntries(S.nodes.map(n=>[n.id,n]));
+  const note=o=>o.note?T('diffNote')+o.note.replace(/\n/g,' / '):'';
+  const sub=n=>n.sub?` (${n.sub.replace(/\n/g,' / ')})`:'';
+  const lName=(st,ls)=>ls&&ls.length?ls.map(id=>(st.layers||[]).find(l=>l.id===id)?.label||id).join(', '):T('diffBaseLayer');
+  const sameL=(a,b)=>{const x=a||[],y=b||[];return x.length===y.length&&x.every((v,i)=>v===y[i])};
+  const iL=Object.fromEntries((I.layers||[]).map(l=>[l.id,l])),cL=Object.fromEntries((S.layers||[]).map(l=>[l.id,l]));
+  const ls=[...(S.layers||[]).filter(l=>!iL[l.id]).map(l=>`- ${T('diffAdded')}**${l.label}** (${l.id})${l.color?` [${l.color}]`:''}`),
+    ...(I.layers||[]).filter(l=>!cL[l.id]).map(l=>`- ${T('diffDeleted')}${l.label} (${l.id})`),
+    ...(S.layers||[]).filter(l=>iL[l.id]&&(iL[l.id].label!==l.label||(iL[l.id].color||'')!==(l.color||''))).map(l=>{
+      const o=iL[l.id],d=[];if(o.label!==l.label)d.push(T('diffNameChg',o.label,l.label));
+      if((o.color||'')!==(l.color||''))d.push(T('diffColorChg',o.color,l.color));return `- ${o.label} (${l.id}): ${d.join(sep)}`})];
+  sec(T('diffSecLayers'),ls);
+  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${note(n)}`));
+  sec(T('diffSecDelN'),I.nodes.filter(n=>!cN[n.id]).map(n=>`- ${n.label}`));
+  sec(T('diffSecMarkN'),S.nodes.filter(n=>iN[n.id]&&n.status!=='keep').map(n=>`- [${statusName(n.status)}] **${n.label}**${note(n)}`));
+  const ch=[];S.nodes.filter(n=>iN[n.id]).forEach(n=>{const o=iN[n.id],d=[];
+    if(o.label!==n.label)d.push(T('diffNameChg',o.label,n.label));if(o.sub!==n.sub)d.push(T('diffSubChg',o.sub,n.sub));
+    if(o.kind!==n.kind)d.push(T('diffKindChg',kindName(o.kind,KINDS[o.kind]),kindName(n.kind,KINDS[n.kind])));
+    const g0=groupOf(o,I),g1=groupOf(n,S);if(g0!==g1)d.push(T('diffPlaceChg',g0,g1));
+    if(!sameL(o.layers,n.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,n.layers)));
+    if(d.length)ch.push(`- **${n.label}**: ${d.join(sep)}${n.status==='keep'?note(n):''}`);
+    else if(n.status==='keep'&&n.note)ch.push(`- **${n.label}**${note(n)}`)});
+  sec(T('diffSecChgN'),ch);
+  const iE={},cE={};I.edges.forEach(e=>iE[e.id]=e);S.edges.forEach(e=>cE[e.id]=e);
+  const es=(st,e)=>`${nm(st,e.from)} → ${nm(st,e.to)}${e.label?` (${e.label})`:''}`;
+  sec(T('diffSecAddE'),S.edges.filter(e=>!iE[e.id]).map(e=>`- ${es(S,e)}${e.dashed?T('diffDashed'):''}${e.layers&&e.layers.length?` [${T('diffLayer')}${lName(S,e.layers)}]`:''}${note(e)}`));
+  sec(T('diffSecDelE'),I.edges.filter(e=>!cE[e.id]).map(e=>`- ${es(I,e)}`));
+  const ec=[];S.edges.filter(e=>iE[e.id]).forEach(e=>{const o=iE[e.id],d=[];
+    if(o.from!==e.from||o.to!==e.to)d.push(T('diffEndChg',es(I,o),es(S,e)));if(o.label!==e.label)d.push(T('diffLabelChg',o.label,e.label));
+    if(o.dashed!==e.dashed)d.push(e.dashed?T('diffToDash'):T('diffToSolid'));if(e.status!=='keep')d.push(T('diffStatus',statusName(e.status)));
+    if(!sameL(o.layers,e.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,e.layers)));
+    if(d.length||e.note)ec.push(`- ${es(S,e)}: ${d.join(sep)}${note(e)}`)});
+  sec(T('diffSecChgE'),ec);
+  const iG=Object.fromEntries(I.groups.map(g=>[g.id,g])),cG=Object.fromEntries(S.groups.map(g=>[g.id,g]));
+  const gs=[...S.groups.filter(g=>!iG[g.id]).map(g=>`- ${T('diffAdded')}**${g.label}**${note(g)}`),...I.groups.filter(g=>!cG[g.id]).map(g=>`- ${T('diffDeleted')}${g.label}`),
+    ...S.groups.filter(g=>iG[g.id]&&(iG[g.id].label!==g.label||g.note)).map(g=>`- ${iG[g.id].label}${iG[g.id].label!==g.label?` → "${g.label}"`:''}${note(g)}`)];
+  sec(T('diffSecGroups'),gs);
+  const memb=S.groups.map(g=>`- ${g.label}: ${S.nodes.filter(n=>groupOf(n,S)===g.label).map(n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:'')).join(sep)||T('diffEmptyGroup')}`);
+  if(!out.length)return T('diffNone');
+  const src=sourceText();
+  return [T('diffHeader'),'',`${T('diffBase')}${META.title||T('diffNoTitle')}${src?` (${src})`:''}`,'',...out,T('diffSecAfter'),...memb].join('\n');
+}
+function sourceText(){const s=META.source;if(typeof s==='string')return s;if(!s||typeof s!=='object')return '';
+  let t=[s.repo,s.commit&&'@ '+s.commit].filter(Boolean).join(' ');
+  const f=Array.isArray(s.files)?s.files.join(', '):s.files;if(f)t+=(t?' — ':'')+f;if(s.note)t+=(t?' — ':'')+s.note;return t}
+function exportData(){const o={id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
+  if(META.frame)o.frame=META.frame;
+  if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
+  if(S.layers&&S.layers.length)o.layers=S.layers;
+  return {...o,layout:'keep',groups:S.groups,nodes:S.nodes,edges:S.edges}}
+
+// ---- Load Document (new diagram or replace current state) ----
+function loadDocument(rawData,opt={}){
+  const mode=opt.mode||'new';
+  if(mode==='replace'){
+    const st=normalize(rawData,KINDS);
+    push();
+    S=st;
+    if(!Array.isArray(S.layers))S.layers=[];
+    syncLayerView();
+    sel=null;multi=new Set();
+    renderAll();fit();
+    return;
+  }
+  const newKinds=makeKinds(rawData.kinds);
+  const newInitial=normalize(rawData,newKinds);
+  if(opt.autoRoute)autoRouteEdges(newInitial);
+  DATA=rawData;
+  KINDS=newKinds;
+  INITIAL=newInitial;
+  META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,
+    frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
+  kindsStyleEl.textContent=kindsCss(KINDS);
+  KEY=storageKeyFor(META);
+  VIEW_KEY=KEY+':view';
+  BASE=fingerprint(JSON.stringify(INITIAL));
+  hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
+  layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
+  if(opt.restoreSaved){
+    loadSavedState();
+    loadLayerView();
+    if(savedBase!==BASE){document.getElementById('noticeText').textContent=T('noticeStale');notice.hidden=false}
+    else notice.hidden=true;
+  }else{
+    S=clone(INITIAL);
+    if(!Array.isArray(S.layers))S.layers=[];
+    savedBase=BASE;
+    notice.hidden=true;
+  }
+  updateTitle();
+  updateSampleSelect();
+  renderAll();
+  fit();
+}
+function loadSample(sampleId){
+  const item=SAMPLES.find(x=>x.id===sampleId);
+  if(!item)return false;
+  loadDocument(clone(item.data),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false});
+  return true;
+}
+
+// ---- Export Image (SVG / PNG) ----
+function okFrame(f){return !!f&&typeof f==='object'&&!Array.isArray(f)&&isNum(f.x)&&isNum(f.y)&&isNum(f.w)&&isNum(f.h)&&f.w>0&&f.h>0}
+function contentBox(st){
+  const xs=[],ys=[];[...st.nodes,...st.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
+  st.edges.forEach(e=>(e.pts||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
+  if(!xs.length)return{x:0,y:0,w:400,h:300};
+  const P=30,x=Math.floor(Math.min(...xs)-P),y=Math.floor(Math.min(...ys)-P);
+  return{x,y,w:Math.ceil(Math.max(...xs)+P)-x,h:Math.ceil(Math.max(...ys)+P)-y};
+}
+const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff'};
+const IMG_FONT='"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif';
+function imageSvg(st,fr,opt){
+  const C=LIGHT,xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const tag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xe(v)}"`).join('')}`+(body==null?'/>':`>${body}</${t}>`);
+  const stColor=s=>({new:C.new,change:C.change,remove:C.remove})[s];
+  const imgLang=(opt&&(opt.lang==='ja'||opt.lang==='en'))?opt.lang:LANG;
+  const bdMap=I18N[imgLang].badge, ctxTxt=I18N[imgLang].ctxTag;
+  const vis=computeVisibility(st,normalizeVisOpt(st,opt));
+  const lMap=new Map((st.layers||[]).map(l=>[l.id,l]));
+  const nb=id=>st.nodes.find(n=>n.id===id), o=[];
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${fr.w}" height="${fr.h}" viewBox="${fr.x} ${fr.y} ${fr.w} ${fr.h}" font-family="${xe(IMG_FONT)}" font-size="13">`);
+  const mk={keep:'a-keep',new:'a-new',change:'a-change',remove:'a-remove'};
+  const lColors=new Map();
+  st.edges.forEach(e=>{if((vis.edges.get(e.id)||'normal')==='hide')return;
+    const lc=layerColorOf(st,e,vis.lv);if(lc&&!lColors.has(lc))lColors.set(lc,'a-l'+lColors.size)});
+  const mks=[...Object.entries(mk).map(([s,id])=>tag('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},
+    tag('path',{d:'M0,0 L10,5 L0,10 z',fill:stColor(s)||C.edge}))),
+    ...[...lColors.entries()].map(([col,id])=>tag('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},
+    tag('path',{d:'M0,0 L10,5 L0,10 z',fill:col})))];
+  o.push('<defs>'+mks.join('')+'</defs>');
+  o.push(tag('rect',{x:fr.x,y:fr.y,width:fr.w,height:fr.h,fill:'#ffffff'}));
+  st.groups.forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
+    const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:{class:'grp'};
+    o.push(tag('g',ga,
+    tag('rect',{x:g.x,y:g.y,width:g.w,height:g.h,rx:10,fill:C.group,stroke:C.groupline,'stroke-dasharray':'4 3'})+
+    tag('rect',{x:g.x,y:g.y,width:g.w,height:28,rx:10,fill:C.groupline,'fill-opacity':0.14})+
+    tag('text',{x:g.x+10,y:g.y+18,fill:C.muted,'font-size':12,'font-weight':700},xe(g.label))))});
+  const imgEdges=[];
+  st.edges.forEach(e=>{const ev=vis.edges.get(e.id)||'normal';if(ev==='hide')return;
+    const a=nb(e.from),b=nb(e.to);if(!a||!b)return;
+    imgEdges.push({e,poly:edgePoly(e,a,b,null),lbl:e.label||'',ev})});
+  const imgVisNodes=st.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
+  const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes);
+  imgEdges.forEach(({e,poly,lbl,ev},idx)=>{const s=e.status,lCol=layerColorOf(st,e,vis.lv);
+    const stroke=stColor(s)||lCol||C.edge;
+    const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;
+    const la={d:'M'+poly.map(q=>`${q.x},${q.y}`).join(' L'),fill:'none',stroke,'stroke-width':s==='new'||s==='change'?2.2:1.5,'marker-end':`url(#${mId})`};
+    if(s==='remove'){la['stroke-dasharray']='3 4';la.opacity=0.7}else if(e.dashed)la['stroke-dasharray']='6 4';
+    let body=tag('path',la);
+    if(lbl){const pos=imgLblPos[idx];body+=tag('text',{x:pos.x,y:pos.y,'text-anchor':'middle',fill:C.muted,'font-size':11,stroke:'#ffffff','stroke-width':4,'paint-order':'stroke'},xe(lbl))}
+    const ea=ev==='dim'?{class:'edge lv-dim','data-e':e.id,opacity:0.12}:{class:'edge','data-e':e.id};
+    o.push(tag('g',ea,body))});
+  st.nodes.forEach(n=>{const nv=vis.nodes.get(n.id)||'normal';if(nv==='hide')return;
+    const k=KINDS[n.kind]||Object.values(KINDS)[0],s=n.status,rx=k.round?18:8;
+    let body='';
+    if(nv==='context')body+=tag('rect',{class:'ctx-halo',x:n.x-3,y:n.y-3,width:n.w+6,height:n.h+6,rx:rx+2,fill:'none',stroke:C.ctx,'stroke-width':1.2,'stroke-dasharray':'4 3',opacity:0.65});
+    const ra={x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:k.color,stroke:stColor(s)||(nv==='context'?C.ctx:C.groupline),'stroke-width':s!=='keep'?2.5:nv==='context'?1.8:1.2};
+    if(s==='remove')ra['stroke-dasharray']='6 4';else if(nv==='context')ra['stroke-dasharray']='4 3';
+    body+=tag('rect',ra);
+    const lines=(n.sub||'').split('\n').filter(Boolean),cy=n.y+n.h/2-lines.length*8;
+    body+=tag('text',{x:n.x+n.w/2,y:cy+4,'text-anchor':'middle','font-weight':700,fill:C.ink},xe(n.label));
+    lines.forEach((l,i)=>{body+=tag('text',{x:n.x+n.w/2,y:cy+4+16*(i+1),'text-anchor':'middle',fill:C.muted,'font-size':11},xe(l))});
+    const badge=bdMap[s];
+    if(badge)body+=tag('circle',{cx:n.x+n.w-2,cy:n.y+2,r:9,fill:stColor(s)})+tag('text',{x:n.x+n.w-2,y:n.y+6,'text-anchor':'middle',fill:'#ffffff','font-size':10,'font-weight':700},xe(badge));
+    if(n.layers&&n.layers.length){n.layers.forEach((lid,i)=>{const l=lMap.get(lid);
+      body+=tag('circle',{cx:n.x+10+i*10,cy:n.y+n.h-9,r:3.5,fill:(l&&l.color)||C.muted,stroke:'#ffffff','stroke-width':1})})}
+    if(nv==='context'){body+=tag('rect',{class:'ctx-tag',x:n.x+n.w-31,y:n.y+n.h-11,width:28,height:14,rx:4,fill:C.ctxBg,stroke:C.ctx,'stroke-width':1})+
+      tag('text',{class:'ctx-tag-t',x:n.x+n.w-17,y:n.y+n.h-1,'text-anchor':'middle',fill:C.ctx,'font-size':9,'font-weight':700},xe(ctxTxt))}
+    const na={class:'node'+(nv==='dim'?' lv-dim':nv==='context'?' lv-context':''),'data-n':n.id};
+    if(nv==='dim')na.opacity=0.12;else if(s==='remove')na.opacity=0.5;else if(nv==='context')na.opacity=0.88;
+    o.push(tag('g',na,body))});
+  o.push('</svg>');
+  return o.join('\n')+'\n';
+}
+function pngSize(fr,scale){return{w:Math.round(fr.w*scale),h:Math.round(fr.h*scale)}}
+function svgToCanvas(svg,w,h){return new Promise((res,rej)=>{const img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);res(c)};
+  img.onerror=()=>rej(new Error(T('imgSvgErr')));
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+function withFrame(d,fr){const o={};let put=false;
+  Object.keys(d).forEach(k=>{if(k==='frame')return;if(!put&&!['id','title','source'].includes(k)){o.frame=fr;put=true}o[k]=d[k]});
+  if(!put)o.frame=fr;return o}
+function prettyJson(o){return '{\n'+Object.entries(o).map(([k,v])=>'  '+JSON.stringify(k)+': '+
+  (Array.isArray(v)&&v.length?'[\n'+v.map(e=>'    '+JSON.stringify(e)).join(',\n')+'\n  ]':JSON.stringify(v))).join(',\n')+'\n}\n'}
+const imgModal=document.getElementById('imgModal');let imgCur=null;
+function fileBase(){return (META.id||META.title||'diagram').replace(/[\\/:*?"<>|\s]+/g,'_')}
+function openImage(){const fr=META.frame||contentBox(S),svg=imageSvg(S,fr,S.layers.length?layerView:null);imgCur={fr,svg};
+  document.getElementById('imgPreview').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  const f=`x ${fr.x}, y ${fr.y}, ${fr.w} × ${fr.h}`, lNote=layerSummaryText();
+  document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(lNote?' '+lNote:'');
+  imgModal.style.display='flex'}
+function closeImage(){imgModal.style.display='none'}
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+document.getElementById('imgSvg').onclick=()=>download(fileBase()+'.svg',new Blob([imgCur.svg],{type:'image/svg+xml'}));
+document.getElementById('imgPng').onclick=async()=>{const z=pngSize(imgCur.fr,+document.getElementById('imgScale').value);
+  try{const c=await svgToCanvas(imgCur.svg,z.w,z.h);c.toBlob(b=>download(fileBase()+'.png',b),'image/png')}catch(e){alert(e.message)}};
+document.getElementById('imgClose').onclick=closeImage;
+imgModal.addEventListener('click',e=>{if(e.target===imgModal)closeImage()});
+document.getElementById('bImg').onclick=openImage;
+
+// ---- Text Modal (Diff / Export JSON / Load JSON) ----
+const modal=document.getElementById('modal'),mText=document.getElementById('mText'),mOk=document.getElementById('mOk'),
+  mLoadBar=document.getElementById('mLoadBar'),mDownload=document.getElementById('mDownload'),
+  mFile=document.getElementById('mFile'),mFileName=document.getElementById('mFileName');
+let mMode='diff';
+function openModal(title,text,mode){
+  document.getElementById('mTitle').textContent=title;
+  mText.value=text;
+  mMode=mode;
+  mLoadBar.hidden=mode!=='load';
+  mDownload.hidden=mode!=='json';
+  if(mode==='load'){
+    mFile.value='';
+    mFileName.textContent=T('mFileNone');
+    const rNew=mLoadBar.querySelector('input[name="loadMode"][value="new"]');
+    if(rNew)rNew.checked=true;
+  }
+  mOk.textContent=mode==='load'?T('modalLoad'):T('modalCopy');
+  modal.style.display='flex';
+  mText.focus();
+  if(mode!=='load')mText.select();
+}
+function closeModal(){modal.style.display='none'}
+document.getElementById('mFileBtn').onclick=()=>mFile.click();
+mFile.addEventListener('change',async()=>{
+  const f=mFile.files&&mFile.files[0];
+  if(!f)return;
+  mFileName.textContent=f.name;
+  try{mText.value=await f.text();mOk.focus()}catch(e){alert(T('loadFail')+(e&&e.message||e))}
+});
+mDownload.onclick=()=>{
+  const text=mText.value||(JSON.stringify(exportData(),null,2)+'\n');
+  download(fileBase()+'.json',new Blob([text.endsWith('\n')?text:text+'\n'],{type:'application/json'}));
+};
+mOk.onclick=async()=>{
+  if(mMode==='load'){
+    const mode=mLoadBar.querySelector('input[name="loadMode"]:checked')?.value||'new';
+    try{
+      const parsed=JSON.parse(mText.value.replace(/^\uFEFF/,''));
+      loadDocument(parsed,{mode,restoreSaved:false});
+      closeModal();
+    }catch(e){alert(T('loadFail')+(Array.isArray(e)?e.join('\n'):e.message));}
+    return;
+  }
+  try{await navigator.clipboard.writeText(mText.value);mOk.textContent=T('modalCopied')}catch(e){mText.select();document.execCommand('copy');mOk.textContent=T('modalCopied')}
+};
+document.getElementById('mClose').onclick=closeModal;
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
+
+// ---- Drag & Drop (.json anywhere on window) ----
+const dropOverlay=document.getElementById('dropOverlay');
+let dragDepth=0;
+const hasFiles=ev=>!!(ev.dataTransfer&&ev.dataTransfer.types&&Array.from(ev.dataTransfer.types).includes('Files'));
+window.addEventListener('dragenter',ev=>{if(!hasFiles(ev))return;ev.preventDefault();dragDepth++;dropOverlay.hidden=false});
+window.addEventListener('dragover',ev=>{if(!hasFiles(ev))return;ev.preventDefault();ev.dataTransfer.dropEffect='copy'});
+window.addEventListener('dragleave',ev=>{if(!hasFiles(ev))return;dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0)dropOverlay.hidden=true});
+window.addEventListener('drop',async ev=>{
+  if(!hasFiles(ev))return;
+  ev.preventDefault();
+  dragDepth=0;dropOverlay.hidden=true;
+  const f=ev.dataTransfer.files&&ev.dataTransfer.files[0];
+  if(!f)return;
+  try{
+    const txt=(await f.text()).replace(/^\uFEFF/,'');
+    const parsed=JSON.parse(txt);
+    loadDocument(parsed,{mode:'new',restoreSaved:false});
+    closeModal();
+  }catch(e){alert(T('loadFail')+(Array.isArray(e)?e.join('\n'):e.message))}
+});
+
+document.getElementById('bAdd').onclick=()=>{const c=center();addNode(c.x,c.y)};
+function addGroup(x,y){push();const g={id:newId('g'),label:T('newGroup'),x:Math.round(x-200),y:Math.round(y-80),w:400,h:160,note:''};S.groups.push(g);sel={t:'g',id:g.id};renderAll()}
+function wrapGroup(){const ns=[...selNodes()].map(nodeById).filter(Boolean);if(!ns.length)return;push();
+  const PAD=30,TOP=40,x0=Math.min(...ns.map(n=>n.x))-PAD,y0=Math.min(...ns.map(n=>n.y))-TOP,
+    x1=Math.max(...ns.map(n=>n.x+n.w))+PAD,y1=Math.max(...ns.map(n=>n.y+n.h))+25;
+  const g={id:newId('g'),label:T('newGroup'),x:x0,y:y0,w:x1-x0,h:y1-y0,note:''};S.groups.push(g);sel={t:'g',id:g.id};renderAll();
+  const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}}
+document.getElementById('bGroup').onclick=()=>{if(selNodes().size)wrapGroup();else{const c=center();addGroup(c.x,c.y)}};
+let mouseWorld=null;
+cv.addEventListener('pointermove',ev=>{mouseWorld=toWorld(ev)});
+cv.addEventListener('pointerleave',()=>{mouseWorld=null});
+document.getElementById('bConnect').onclick=()=>{connectMode=!connectMode;connectSrc=null;render()};
+document.getElementById('bDel').onclick=delSel;
+document.getElementById('bDup').onclick=duplicate;
+document.getElementById('bUndo').onclick=undo;
+document.getElementById('bFit').onclick=fit;
+document.getElementById('bLR').onclick=()=>{push();layoutLR(S);renderAll();fit()};
+document.getElementById('bRoute').onclick=()=>{push();autoRouteEdges(S);renderAll()};
+document.getElementById('bAutoRoute').onclick=()=>{autoRoute=!autoRoute;render()};
+document.getElementById('bDiff').onclick=()=>openModal(T('modalDiffTitle'),diffText(),'diff');
+document.getElementById('bJson').onclick=()=>openModal(T('modalJsonTitle'),JSON.stringify(exportData(),null,1),'json');
+document.getElementById('bLoad').onclick=()=>openModal(T('modalLoadTitle'),'','load');
+document.getElementById('bReset').onclick=()=>{if(!confirm(T('resetConfirm')))return;push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;renderAll();fit()};
+document.getElementById('bLang').onclick=()=>setLang(LANG==='ja'?'en':'ja');
+document.getElementById('sSample').addEventListener('change',e=>{if(e.target.value)loadSample(e.target.value)});
+
+const notice=document.getElementById('notice');
+function closeNotice(){notice.hidden=true;savedBase=BASE;save()}
+if(savedBase!==BASE){document.getElementById('noticeText').textContent=T('noticeStale');notice.hidden=false}
+document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit()};
+document.getElementById('nKeep').onclick=closeNotice;
+
+// ---- Layer management ----
+const LAYER_PALETTE=['#2563eb','#16a34a','#ea580c','#9333ea','#dc2626','#0891b2','#db2777','#ca8a04'];
+const layerBar=document.getElementById('layerBar'), layerModal=document.getElementById('layerModal'), layerList=document.getElementById('layerList');
+let layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
+function loadLayerView(){
+  try{const raw=JSON.parse(localStorage.getItem(VIEW_KEY));
+    if(raw&&typeof raw==='object'){
+      layerView.all=raw.all!==false;
+      layerView.active=new Set(Array.isArray(raw.active)?raw.active.map(String):[]);
+      layerView.showBase=raw.showBase!==false;
+      layerView.hiddenMode=raw.hiddenMode==='hide'?'hide':'dim';
+      layerView.barOpen=typeof raw.barOpen==='boolean'?raw.barOpen:null;
+    }}catch(e){}
+  syncLayerView();
+}
+function saveLayerView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({all:layerView.all,active:[...layerView.active],showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen}))}catch(e){}}
+function syncLayerView(){
+  const ids=new Set((S.layers||[]).map(l=>l.id));
+  layerView.active=new Set([...layerView.active].filter(id=>ids.has(id)));
+  if(!ids.size)layerView.all=true;
+  else if(!layerView.all&&!layerView.showBase&&!layerView.active.size)layerView.all=true;
+}
+function normalizeVisOpt(st,opt){
+  if(!opt||opt.all===true)return null;
+  const active=opt.active instanceof Set?opt.active:new Set(opt.layers||opt.active||[]);
+  const showBase=opt.base!==undefined?!!opt.base:opt.showBase!==undefined?!!opt.showBase:true;
+  const hiddenMode=(opt.hidden||opt.hiddenMode)==='hide'?'hide':'dim';
+  return {all:false,active,showBase,hiddenMode};
+}
+function computeVisibility(st,lv){
+  const nodes=new Map(),edges=new Map(),groups=new Map();
+  if(!lv||lv.all){
+    st.nodes.forEach(n=>nodes.set(n.id,'normal'));
+    st.edges.forEach(e=>edges.set(e.id,'normal'));
+    st.groups.forEach(g=>groups.set(g.id,'normal'));
+    return {nodes,edges,groups,lv:null};
+  }
+  const active=lv.active instanceof Set?lv.active:new Set(lv.active||[]);
+  const showBase=lv.showBase!==false;
+  const hidden=lv.hiddenMode==='hide'?'hide':'dim';
+  const match=o=>{const ls=o.layers||[];return ls.length?ls.some(id=>active.has(id)):showBase};
+  const endpoints=new Set();
+  st.edges.forEach(e=>{const v=match(e)?'normal':hidden;edges.set(e.id,v);if(v==='normal'){endpoints.add(e.from);endpoints.add(e.to)}});
+  st.nodes.forEach(n=>{nodes.set(n.id,match(n)?'normal':endpoints.has(n.id)?'context':hidden)});
+  st.groups.forEach(g=>{
+    const inside=st.nodes.filter(n=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;return cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h});
+    if(!inside.length){groups.set(g.id,showBase?'normal':hidden);return}
+    const vs=inside.map(n=>nodes.get(n.id));
+    if(vs.some(v=>v==='normal'||v==='context'))groups.set(g.id,'normal');
+    else if(vs.every(v=>v==='hide'))groups.set(g.id,'hide');
+    else groups.set(g.id,'dim');
+  });
+  return {nodes,edges,groups,lv:{all:false,active,showBase,hiddenMode:hidden}};
+}
+function layerColorOf(st,e,lv){
+  if(e.status!=='keep'||!e.layers||!e.layers.length)return null;
+  const byId=new Map((st.layers||[]).map(l=>[l.id,l]));
+  if(lv&&!lv.all&&lv.active&&lv.active.size){
+    for(const id of e.layers){const l=byId.get(id);if(lv.active.has(id)&&l&&l.color)return l.color}
+  }
+  for(const id of e.layers){const l=byId.get(id);if(l&&l.color)return l.color}
+  return null;
+}
+function soloLayerId(){return !layerView.all&&!layerView.showBase&&layerView.active.size===1?[...layerView.active][0]:null}
+function pruneSelection(){
+  if(!sel||!S.layers.length||layerView.all)return;
+  const vis=computeVisibility(S,layerView);
+  const okN=id=>{const v=vis.nodes.get(id);return v==='normal'||v==='context'};
+  if(sel.t==='m')setNodes(new Set([...multi].filter(okN)));
+  else if(sel.t==='n'&&!okN(sel.id))sel=null;
+  else if(sel.t==='e'&&vis.edges.get(sel.id)!=='normal')sel=null;
+  else if(sel.t==='g'&&vis.groups.get(sel.id)!=='normal')sel=null;
+}
+function setAllLayers(){layerView.all=true;layerView.active=new Set();layerView.showBase=true;saveLayerView();renderAll()}
+function toggleBaseLayer(){
+  if(layerView.all){layerView.all=false;layerView.active=new Set();layerView.showBase=true}
+  else{layerView.showBase=!layerView.showBase;if(!layerView.showBase&&!layerView.active.size)layerView.all=true}
+  pruneSelection();saveLayerView();renderAll();
+}
+function toggleLayer(id){
+  if(layerView.all){layerView.all=false;layerView.active=new Set([id]);layerView.showBase=false}
+  else{if(layerView.active.has(id))layerView.active.delete(id);else layerView.active.add(id);
+    if(!layerView.active.size&&!layerView.showBase)layerView.all=true}
+  pruneSelection();saveLayerView();renderAll();
+}
+function soloLayer(id){
+  layerView.all=false;layerView.active=new Set([id]);layerView.showBase=false;
+  pruneSelection();saveLayerView();renderAll();
+}
+function setHiddenMode(m){layerView.hiddenMode=m==='hide'?'hide':'dim';pruneSelection();saveLayerView();renderAll()}
+function layerSummaryText(){
+  if(!S.layers||!S.layers.length)return '';
+  if(layerView.all)return T('layerSumAll');
+  const names=[...layerView.active].map(id=>S.layers.find(l=>l.id===id)?.label||id);
+  const parts=names.length?names.join(LANG==='ja'?'・':', '):T('layerNone');
+  return T('layerSumPart',parts,layerView.showBase,layerView.hiddenMode==='hide');
+}
+function renderLayerBar(){
+  const ls=S.layers||[], show=layerView.barOpen!==null?layerView.barOpen:ls.length>0;
+  layerBar.hidden=!show;
+  const btn=document.getElementById('bLayer');
+  btn.classList.toggle('on',show||!layerView.all);
+  btn.textContent=!show&&!layerView.all?T('bLayerFiltered'):T('bLayer');
+  if(!show)return;
+  if(!ls.length){
+    layerBar.innerHTML=`<span class="lb-title">${esc(T('lbTitle'))}</span><span style="color:var(--muted)">${esc(T('lbEmpty'))}</span><button id="bLayerMgr" class="on">${esc(T('lbAddFirst'))}</button>`;
+    return;
+  }
+  const baseCnt=S.nodes.filter(n=>!n.layers||!n.layers.length).length+S.edges.filter(e=>!e.layers||!e.layers.length).length;
+  const chips=ls.map(l=>{
+    const cnt=S.nodes.filter(n=>(n.layers||[]).includes(l.id)).length+S.edges.filter(e=>(e.layers||[]).includes(l.id)).length;
+    const on=!layerView.all&&layerView.active.has(l.id);
+    return `<button data-lv-id="${esc(l.id)}" class="${on?'on':''}" title="${esc(T('lbChipTip'))}"><span class="ldot" style="background:${esc(l.color||'var(--muted)')}"></span>${esc(l.label)} <span class="lcnt">${cnt}</span></button>`;
+  }).join('');
+  layerBar.innerHTML=`<span class="lb-title">${esc(T('lbTitle'))}</span>`
+    +`<button data-lv="all" class="${layerView.all?'on':''}">${esc(T('lbAll'))}</button>`
+    +`<button data-lv="base" class="${!layerView.all&&layerView.showBase?'on':''}" title="${esc(T('lbBaseTip'))}">${esc(T('lbBase'))} <span class="lcnt">${baseCnt}</span></button>`
+    +chips+'<span class="sep"></span>'
+    +`<span class="lb-seg" title="${esc(T('lbHiddenTip'))}"><button data-hm="dim" class="${layerView.hiddenMode==='dim'?'on':''}">${esc(T('lbDim'))}</button><button data-hm="hide" class="${layerView.hiddenMode==='hide'?'on':''}">${esc(T('lbHide'))}</button></span>`
+    +`<span class="sep"></span><button id="bLayerMgr">${esc(T('lbMgr'))}</button>`;
+}
+let lastLayerClick={id:'',t:0};
+layerBar.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.id==='bLayerMgr'){openLayerModal();return}
+  if(b.dataset.lv==='all'){setAllLayers();return}
+  if(b.dataset.lv==='base'){toggleBaseLayer();return}
+  if(b.dataset.hm){setHiddenMode(b.dataset.hm);return}
+  if(b.dataset.lvId){
+    const id=b.dataset.lvId, now=performance.now();
+    if(ev.altKey||(lastLayerClick.id===id&&now-lastLayerClick.t<350)){lastLayerClick={id:'',t:0};soloLayer(id);return}
+    lastLayerClick={id,t:now};toggleLayer(id);
+  }
+});
+layerBar.addEventListener('dblclick',ev=>{
+  const b=ev.target.closest('button[data-lv-id]');if(!b)return;
+  lastLayerClick={id:'',t:0};soloLayer(b.dataset.lvId);
+});
+document.getElementById('bLayer').onclick=()=>{
+  const cur=layerView.barOpen!==null?layerView.barOpen:(S.layers||[]).length>0;
+  layerView.barOpen=!cur;saveLayerView();renderLayerBar();
+};
+function layerCheckHtml(cur){
+  if(!S.layers||!S.layers.length)return '';
+  const set=new Set(cur||[]);
+  return `<label>${esc(T('lChkLabel'))}</label><div class="lchk-list">`+S.layers.map(l=>
+    `<label class="lchk"><input type="checkbox" data-layer="${esc(l.id)}"${set.has(l.id)?' checked':''}><span class="ldot" style="background:${esc(l.color||'var(--muted)')}"></span>${esc(l.label)}</label>`
+  ).join('')+'</div>';
+}
+function bulkLayerCheckHtml(){
+  if(!S.layers||!S.layers.length)return '';
+  const ns=[...multi].map(nodeById).filter(Boolean);
+  return `<label>${esc(T('lBulkLabel'))}</label><div class="lchk-list">`+S.layers.map(l=>{
+    const hit=ns.filter(n=>(n.layers||[]).includes(l.id)).length;
+    return `<label class="lchk"><input type="checkbox" data-bulk-layer="${esc(l.id)}"${hit===ns.length&&ns.length?' checked':''}><span class="ldot" style="background:${esc(l.color||'var(--muted)')}"></span>${esc(l.label)}</label>`;
+  }).join('')+'</div>';
+}
+function applyBulkLayerIndeterminate(){
+  if(!S.layers||!S.layers.length||!(sel&&sel.t==='m'))return;
+  const ns=[...multi].map(nodeById).filter(Boolean);
+  S.layers.forEach(l=>{const hit=ns.filter(n=>(n.layers||[]).includes(l.id)).length;
+    const inp=panel.querySelector(`input[data-bulk-layer="${CSS.escape(l.id)}"]`);
+    if(inp&&hit>0&&hit<ns.length)inp.indeterminate=true});
+}
+function toggleItemLayer(o,lid,on){
+  if(!o)return;
+  push();
+  const next=(o.layers||[]).filter(x=>x!==lid);
+  if(on)next.push(lid);
+  if(next.length)o.layers=next;else delete o.layers;
+  renderAll();
+}
+function toggleBulkLayer(lid){
+  const ns=[...multi].map(nodeById).filter(Boolean);if(!ns.length)return;
+  const allHave=ns.every(n=>(n.layers||[]).includes(lid));
+  push();
+  ns.forEach(n=>{
+    const next=(n.layers||[]).filter(x=>x!==lid);
+    if(!allHave)next.push(lid);
+    if(next.length)n.layers=next;else delete n.layers;
+  });
+  renderAll();
+}
+function nextLayerId(label){
+  const used=new Set((S.layers||[]).map(l=>l.id));
+  const slug=String(label||'').trim().toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'');
+  if(slug&&!used.has(slug))return slug;
+  let i=1;while(used.has('layer-'+i))i++;return 'layer-'+i;
+}
+function addLayer(label,id,color){
+  const nm=String(label||'').trim();if(!nm)return null;
+  const used=new Set((S.layers||[]).map(l=>l.id));
+  let lid=String(id||'').trim()||nextLayerId(nm);
+  if(used.has(lid))return null;
+  push();
+  const item={id:lid,label:nm};
+  if(color&&okColor(color))item.color=String(color);
+  S.layers.push(item);
+  renderAll();return item;
+}
+function renameLayer(id,label){
+  const l=(S.layers||[]).find(x=>x.id===id), nm=String(label||'').trim();
+  if(!l||!nm||l.label===nm)return false;
+  push();l.label=nm;renderAll();return true;
+}
+function recolorLayer(id,color){
+  const l=(S.layers||[]).find(x=>x.id===id);
+  if(!l||!okColor(color)||l.color===color)return false;
+  push();l.color=String(color);renderAll();return true;
+}
+function deleteLayer(id){
+  const i=(S.layers||[]).findIndex(x=>x.id===id);if(i<0)return false;
+  push();
+  S.layers.splice(i,1);
+  [...S.nodes,...S.edges].forEach(o=>{if(!o.layers)return;o.layers=o.layers.filter(x=>x!==id);if(!o.layers.length)delete o.layers});
+  syncLayerView();pruneSelection();saveLayerView();renderAll();return true;
+}
+function renderLayerModal(){
+  if(!(S.layers||[]).length){layerList.innerHTML=`<div style="color:var(--muted);font-size:12px">${esc(T('lmEmpty'))}</div>`}
+  else{
+    layerList.innerHTML=S.layers.map(l=>{
+      const cnt=S.nodes.filter(n=>(n.layers||[]).includes(l.id)).length+S.edges.filter(e=>(e.layers||[]).includes(l.id)).length;
+      const col=l.color&&/^#[0-9a-fA-F]{6}$/.test(l.color)?l.color:'#64748b';
+      return `<div class="lm-row" data-lm-id="${esc(l.id)}"><input type="color" data-lm="color" value="${col}" title="${esc(T('lmColorTip'))}"><input type="text" data-lm="label" value="${esc(l.label)}"><span class="lm-id" title="${esc(l.id)}">${esc(l.id)} (${cnt})</span><button data-lm="del">${esc(T('lmDel'))}</button></div>`;
+    }).join('');
+  }
+  document.getElementById('lmNewColor').value=LAYER_PALETTE[(S.layers||[]).length%LAYER_PALETTE.length];
+}
+function openLayerModal(){renderLayerModal();layerModal.style.display='flex';document.getElementById('lmNewLabel').focus()}
+function closeLayerModal(){layerModal.style.display='none'}
+layerList.addEventListener('change',ev=>{
+  const row=ev.target.closest('[data-lm-id]');if(!row)return;
+  const id=row.dataset.lmId;
+  if(ev.target.dataset.lm==='label'){renameLayer(id,ev.target.value);renderLayerModal()}
+  else if(ev.target.dataset.lm==='color'){recolorLayer(id,ev.target.value)}
+});
+layerList.addEventListener('click',ev=>{
+  if(ev.target.dataset.lm!=='del')return;
+  const row=ev.target.closest('[data-lm-id]');if(!row)return;
+  deleteLayer(row.dataset.lmId);renderLayerModal();
+});
+document.getElementById('lmAddBtn').onclick=()=>{
+  const lEl=document.getElementById('lmNewLabel'), iEl=document.getElementById('lmNewId'), cEl=document.getElementById('lmNewColor');
+  const nm=lEl.value.trim(), id=iEl.value.trim();
+  if(!nm){lEl.focus();return}
+  if(id&&(S.layers||[]).some(l=>l.id===id)){alert(T('lmDupId',id));iEl.focus();return}
+  addLayer(nm,id,cEl.value);lEl.value='';iEl.value='';renderLayerModal();lEl.focus();
+};
+document.getElementById('lmNewLabel').addEventListener('keydown',ev=>{if(ev.key==='Enter')document.getElementById('lmAddBtn').click()});
+document.getElementById('lmClose').onclick=closeLayerModal;
+layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal()});
+
+loadLayerView();
+applyChromeLang();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+renderAll();requestAnimationFrame(fit);
+</script>
+<script>
+// Headless export entrypoint for scripts/export.sh and scripts/export.ps1:
+//   file://…/<diagram>.html#pjp-export;scale=2[;frame=x,y,w,h][;layers=a,b][;base=0|1][;hidden=dim|hide][;lang=ja|en][;measure]
+// Also accepts #arch-export with identical parameters.
+(()=>{
+  const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
+  const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});
+  const lines=[],b64=s=>{const u=new TextEncoder().encode(s);let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(t)};
+  const done=()=>{const pre=document.createElement('pre');pre.id='pjp-export';pre.textContent=lines.join('\n')+'\ndone\n';document.body.appendChild(pre)};
+  const fail=m=>{lines.push('error '+b64(m));done()};
+  if(!INITIAL){fail([...document.querySelectorAll('#load-error li')].map(li=>li.textContent).join('\n')||'Failed to load diagram JSON');return}
+  try{
+    const box=contentBox(INITIAL);lines.push(`box ${box.x} ${box.y} ${box.w} ${box.h}`);
+    if(opt.measure){done();return}
+    let fr=META.frame||box;
+    if(opt.frame){const v=String(opt.frame).split(',').map(Number);fr={x:v[0],y:v[1],w:v[2],h:v[3]};
+      if(v.length!==4||!okFrame(fr))throw new Error('Invalid frame: '+opt.frame);
+      const same=META.frame&&['x','y','w','h'].every(k=>META.frame[k]===fr[k]);
+      lines.push('json '+(same?'-':b64(prettyJson(withFrame(DATA,fr)))))}
+    const scale=opt.scale==null?2:Number(opt.scale);if(!(scale>0&&scale<=8))throw new Error('Invalid scale: '+opt.scale);
+    const expLang=(opt.lang==='ja'||opt.lang==='en')?opt.lang:(hasJapanese(INITIAL)?'ja':'en');
+    let visOpt={all:true,lang:expLang};
+    if(opt.hidden!==undefined&&opt.hidden!=='dim'&&opt.hidden!=='hide')throw new Error('hidden must be dim or hide: '+opt.hidden);
+    if(opt.layers!==undefined||opt.base!==undefined){
+      const defs=new Set((INITIAL.layers||[]).map(l=>l.id));
+      let active;
+      if(opt.layers!==undefined){
+        const ids=String(opt.layers).split(',').filter(Boolean);
+        ids.forEach(id=>{if(!defs.has(id))throw new Error(`Layer "${id}" is not in layers (defined: ${[...defs].join(', ')||'none'})`)});
+        active=new Set(ids);
+      }else{active=defs}
+      const showBase=opt.base==='0'?false:true;
+      const hiddenMode=opt.hidden||'dim';
+      visOpt={all:false,active,showBase,hiddenMode,lang:expLang};
+    }
+    const svg=imageSvg(INITIAL,fr,visOpt),z=pngSize(fr,scale);
+    lines.push(`frame ${fr.x} ${fr.y} ${fr.w} ${fr.h}`,`size ${z.w} ${z.h}`,'svg '+b64(svg));
+    svgToCanvas(svg,z.w,z.h).then(c=>{lines.push('png '+c.toDataURL('image/png').split(',')[1]);done()},e=>fail(e.message));
+  }catch(e){fail(String(e&&e.message||e))}
+})();
+</script>
+</body>
+</html>

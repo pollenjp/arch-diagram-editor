@@ -1,0 +1,39 @@
+{
+  "id": "example-webapp-after",
+  "title": "架空の Web アプリ (変えた後)",
+  "source": { "repo": "example/webapp", "note": "検索を外のサービスに移し、キャッシュを足す案" },
+  "layout": "keep",
+  "groups": [
+    { "id": "g-web", "label": "Web 層", "x": 460, "y": 40, "w": 230, "h": 345 },
+    { "id": "g-async", "label": "非同期の処理", "x": 760, "y": 40, "w": 230, "h": 345 },
+    { "id": "g-data", "label": "データ", "x": 1060, "y": 40, "w": 230, "h": 345 }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "x": 40, "y": 160, "w": 170, "h": 44 },
+    { "id": "lb", "label": "ロードバランサ", "sub": "TLS 終端", "kind": "entry", "x": 250, "y": 150 },
+    { "id": "web", "label": "web", "sub": "SPA の配信", "kind": "service", "x": 490, "y": 80 },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "x": 490, "y": 165 },
+    { "id": "cache", "label": "cache", "sub": "セッション・読み取り", "kind": "db", "x": 490, "y": 250, "status": "new" },
+    { "id": "queue", "label": "queue", "sub": "ジョブの受け渡し", "kind": "job", "x": 790, "y": 80 },
+    { "id": "worker", "label": "worker", "sub": "重い処理", "kind": "job", "x": 790, "y": 165 },
+    { "id": "db", "label": "database", "sub": "RDB", "kind": "db", "x": 1090, "y": 80 },
+    { "id": "store", "label": "object storage", "sub": "ファイル", "kind": "db", "x": 1090, "y": 165 },
+    { "id": "search", "label": "search", "sub": "全文検索 (自前)", "kind": "ai", "x": 1090, "y": 250, "status": "remove" },
+    { "id": "search-saas", "label": "検索 SaaS", "sub": "外のサービス", "kind": "ext", "x": 1360, "y": 250, "status": "new" }
+  ],
+  "edges": [
+    ["user", "lb"],
+    ["lb", "web"],
+    ["web", "api", "/api/*"],
+    ["api", "queue", "enqueue"],
+    ["queue", "worker", "dequeue"],
+    { "id": "api-db", "from": "api", "to": "db", "pts": [{ "x": 720, "y": 240 }, { "x": 1025, "y": 240 }, { "x": 1025, "y": 110 }] },
+    ["worker", "db"],
+    ["worker", "store", "書き込み"],
+    { "id": "api-cache", "from": "api", "to": "cache", "status": "new" },
+    { "id": "worker-search", "from": "worker", "to": "search", "label": "index", "status": "remove" },
+    { "id": "worker-saas", "from": "worker", "to": "search-saas", "label": "index (API)", "status": "new" },
+    { "id": "api-search", "from": "api", "to": "search-saas", "label": "query", "status": "change", "pts": [{ "x": 575, "y": 360 }, { "x": 1445, "y": 360 }] },
+    { "id": "user-store", "from": "user", "to": "store", "label": "署名付き URL", "dashed": true, "pts": [{ "x": 125, "y": 15 }, { "x": 1320, "y": 15 }, { "x": 1320, "y": 195 }] }
+  ]
+}

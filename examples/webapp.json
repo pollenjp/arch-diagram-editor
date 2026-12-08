@@ -1,0 +1,38 @@
+{
+  "id": "example-webapp",
+  "title": "架空の Web アプリ",
+  "source": {
+    "repo": "example/webapp",
+    "commit": "0123abc",
+    "files": ["docs/architecture.md", "compose.yaml"]
+  },
+  "groups": [
+    { "id": "g-web", "label": "Web 層" },
+    { "id": "g-async", "label": "非同期の処理" },
+    { "id": "g-data", "label": "データ" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
+    { "id": "lb", "label": "ロードバランサ", "sub": "TLS 終端", "kind": "entry" },
+    { "id": "web", "label": "web", "sub": "SPA の配信", "kind": "service", "group": "g-web" },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-web" },
+    { "id": "queue", "label": "queue", "sub": "ジョブの受け渡し", "kind": "job", "group": "g-async" },
+    { "id": "worker", "label": "worker", "sub": "重い処理", "kind": "job", "group": "g-async" },
+    { "id": "db", "label": "database", "sub": "RDB", "kind": "db", "group": "g-data" },
+    { "id": "store", "label": "object storage", "sub": "ファイル", "kind": "db", "group": "g-data" },
+    { "id": "search", "label": "search", "sub": "全文検索", "kind": "ai", "group": "g-data" }
+  ],
+  "edges": [
+    ["user", "lb"],
+    ["lb", "web"],
+    ["web", "api", "/api/*"],
+    ["api", "queue", "enqueue"],
+    ["queue", "worker", "dequeue"],
+    ["api", "db"],
+    ["worker", "db"],
+    ["worker", "store", "書き込み"],
+    ["worker", "search", "index"],
+    ["api", "search", "query"],
+    ["user", "store", "署名付き URL", true]
+  ]
+}

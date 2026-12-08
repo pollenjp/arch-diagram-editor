@@ -1,0 +1,142 @@
+# Diagram JSON Format
+
+日本語版は [json-format.ja.md](json-format.ja.md) にあります。
+
+Examples live in [`examples/`](../examples/):
+- `ecommerce-layers.json` — 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges)
+- `webapp-layers.json` — 3-layer Web App
+- `webapp.json` — Basic Web App (`layout: "lr"`)
+- `webapp-before.json` / `webapp-after.json` — Before/after pair with fixed coordinates (`layout: "keep"`)
+
+```json
+{
+  "id": "example-webapp",
+  "title": "Sample Web App",
+  "source": {
+    "repo": "example/webapp",
+    "commit": "0123abc",
+    "files": ["docs/architecture.md", "compose.yaml"]
+  },
+  "layers": [
+    { "id": "flow", "label": "Data Flow", "color": "#2563eb" }
+  ],
+  "groups": [
+    { "id": "g-web", "label": "Web Tier" },
+    { "id": "g-data", "label": "Data Tier" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "Browser", "kind": "actor", "h": 44 },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-web" },
+    { "id": "db", "label": "database", "sub": "RDB", "kind": "db", "group": "g-data" }
+  ],
+  "edges": [
+    ["user", "api", "HTTPS"],
+    { "id": "e1", "from": "api", "to": "db", "label": "SQL", "layers": ["flow"] }
+  ]
+}
+```
+
+## Top-Level Fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `id` | Recommended | Browser `localStorage` key suffix (`arch-diagram-editor:<id>`). Falls back to `title`, then `default`. |
+| `title` | Recommended | Displayed in page title, header, and Export Diff heading. |
+| `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
+| `kinds` | Optional | Replaces the 8 built-in node kinds (see [Kinds](#kinds)). |
+| `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
+| `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`). Defaults to auto bounding box with 30px padding. |
+| `layout` | Optional | `"lr"` (auto left-to-right column layout) or `"keep"` (use explicit coordinates). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
+| `groups` | Optional | Group containers (see [Groups](#groups)). |
+| `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
+| `edges` | Optional | Directed connections (see [Edges](#edges)). |
+
+## Groups
+
+| Field | Description |
+| --- | --- |
+| `id` | **Required.** Must be unique. |
+| `label` | Header bar label. |
+| `x`, `y`, `w`, `h` | Coordinates and dimensions (required when `layout: "keep"`). |
+| `note` | Optional note included in Export Diff. |
+
+## Nodes
+
+| Field | Description |
+| --- | --- |
+| `id` | **Required.** Must be unique. Referenced by edge `from` and `to`. |
+| `label` | Display title (defaults to `id`). |
+| `sub` | Subtitle text (supports `\n` line breaks). |
+| `kind` | Key in `kinds` (defaults to first kind). Unknown kinds fail validation. |
+| `group` | Group `id` used during `"lr"` auto-layout. After layout, membership is determined geometrically by node center. |
+| `x`, `y` | Coordinates (required when `layout: "keep"`). |
+| `w`, `h` | Dimensions (defaults to `170` × `60`). |
+| `status` | Change marker: `"keep"` (default), `"new"`, `"change"`, or `"remove"`. |
+| `layers` | Optional array of layer `id`s (e.g. `["auth", "api"]`). Omitted or empty means "Base" (shared). |
+| `note` | Optional rationale or memo. |
+
+## Edges
+
+An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
+
+```json
+{
+  "id": "e-flow-1",
+  "from": "web",
+  "to": "api",
+  "label": "1. Submit",
+  "dashed": false,
+  "status": "keep",
+  "layers": ["flow"],
+  "note": "",
+  "pts": [{ "x": 360, "y": 140 }, { "x": 420, "y": 140 }]
+}
+```
+
+- `from` / `to`: Must reference existing node `id`s.
+- `id`: Defaults to `e<index>`. Used by Export Diff to match edges.
+- `dashed`: Renders as a dashed line for indirect or optional flows.
+- `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
+
+## Layers
+
+```json
+"layers": [
+  { "id": "auth", "label": "Auth & RBAC", "color": "#9333ea" },
+  { "id": "flow", "label": "Order Flow", "color": "#2563eb" }
+]
+```
+
+- `id`: **Required.** Unique identifier referenced by node/edge `layers` and `--layers`.
+- `label`: Display name in layer bar, inspector panel, and Export Diff.
+- `color`: Optional CSS color applied to `keep` edges, arrowheads, and node indicator dots.
+
+When filtering layers, nodes not belonging to the active layer that are endpoints of an active edge are automatically highlighted as **Endpoint (`END` / `端点`)** context nodes so the diagram remains readable.
+
+## Kinds
+
+```json
+"kinds": {
+  "svc": { "name": "Service", "color": "#e0eaff", "dark": "#1e3157" },
+  "store": { "name": "Storage", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
+}
+```
+
+Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db` (`round: true`), `ai`, `unused`, `ext`.
+
+## Frame & Aligned Exports
+
+Setting the same `frame` across before/after diagrams ensures identical coordinates land on identical pixels in SVG and PNG exports:
+
+- PNG dimensions are `round(w * scale)` × `round(h * scale)`.
+- `scripts/export.sh --align before.json after.json` computes the union bounding box across all inputs and writes the shared `frame` back to each JSON.
+
+## Validation
+
+When loading embedded or user-supplied JSON, the editor validates:
+- Valid JSON object with a `nodes` array
+- Non-empty, unique `id`s across `layers`, `groups`, `nodes`, and `edges`
+- Known `kind`, `group`, `from`/`to`, and `layers` references
+- Valid CSS color values for layer `color`
+- Valid `layout` (`"lr"` or `"keep"`) and coordinates when `layout: "keep"`
+- Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)

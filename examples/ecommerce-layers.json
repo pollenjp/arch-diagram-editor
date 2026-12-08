@@ -1,0 +1,59 @@
+{
+  "id": "example-ecommerce-layers",
+  "title": "E-Commerce Platform (4 Layers)",
+  "source": {
+    "repo": "example/ecommerce",
+    "files": ["docs/architecture.md", "compose.yaml"],
+    "note": "Sample architecture showcasing PCB-style auto-routing and 4-layer views"
+  },
+  "layers": [
+    { "id": "auth", "label": "Auth & RBAC", "color": "#9333ea" },
+    { "id": "flow", "label": "Order Flow", "color": "#2563eb" },
+    { "id": "api", "label": "API Calls", "color": "#ea580c" },
+    { "id": "obs", "label": "Observability & Audit", "color": "#16a34a" }
+  ],
+  "groups": [
+    { "id": "g-edge", "label": "Edge & Gateway" },
+    { "id": "g-core", "label": "Core Services" },
+    { "id": "g-async", "label": "Async & Workers" },
+    { "id": "g-data", "label": "Data & External" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "Browser / App", "kind": "actor", "h": 48 },
+    { "id": "cdn", "label": "CDN / WAF", "sub": "Edge Cache", "kind": "entry", "group": "g-edge" },
+    { "id": "gw", "label": "API Gateway", "sub": "TLS / Rate Limit", "kind": "entry", "group": "g-edge", "layers": ["auth", "api"] },
+    { "id": "web", "label": "Storefront", "sub": "SSR / SPA", "kind": "service", "group": "g-core" },
+    { "id": "order", "label": "Order API", "sub": "Checkout / Cart", "kind": "service", "group": "g-core", "layers": ["auth", "flow", "api"] },
+    { "id": "catalog", "label": "Catalog API", "sub": "Products / Search", "kind": "service", "group": "g-core", "layers": ["api"] },
+    { "id": "idp", "label": "IdP / OAuth", "sub": "OIDC / RBAC", "kind": "ext", "group": "g-core", "layers": ["auth"] },
+    { "id": "queue", "label": "Order Queue", "sub": "Event Bus", "kind": "job", "group": "g-async", "layers": ["flow"] },
+    { "id": "worker", "label": "Fulfillment Worker", "sub": "Stock / Email", "kind": "job", "group": "g-async", "layers": ["flow", "obs"] },
+    { "id": "db", "label": "Primary DB", "sub": "Orders / Users", "kind": "db", "group": "g-data" },
+    { "id": "cache", "label": "Cache / Search", "sub": "Redis / Index", "kind": "ai", "group": "g-data", "layers": ["api"] },
+    { "id": "pay", "label": "Payment API", "sub": "External PSP", "kind": "ext", "group": "g-data", "layers": ["api", "flow"] },
+    { "id": "siem", "label": "Logs & Metrics", "sub": "SIEM / Traces", "kind": "unused", "group": "g-data", "layers": ["obs"] }
+  ],
+  "edges": [
+    { "id": "e-c1", "from": "user", "to": "cdn", "label": "HTTPS" },
+    { "id": "e-c2", "from": "cdn", "to": "web", "label": "Static / SSR" },
+    { "id": "e-auth-1", "from": "cdn", "to": "gw", "label": "API / Auth", "layers": ["auth", "api"] },
+    { "id": "e-auth-2", "from": "gw", "to": "idp", "label": "OIDC / Token", "layers": ["auth"] },
+    { "id": "e-auth-3", "from": "order", "to": "idp", "label": "RBAC Check", "layers": ["auth"] },
+    { "id": "e-auth-4", "from": "user", "to": "idp", "label": "SSO Login", "dashed": true, "layers": ["auth"] },
+    { "id": "e-flow-1", "from": "web", "to": "order", "label": "1. Submit Order", "layers": ["flow", "api"] },
+    { "id": "e-flow-2", "from": "order", "to": "pay", "label": "2. Authorize", "layers": ["flow", "api"] },
+    { "id": "e-flow-3", "from": "order", "to": "db", "label": "3. Save Order", "layers": ["flow"] },
+    { "id": "e-flow-4", "from": "order", "to": "queue", "label": "4. Publish Event", "layers": ["flow"] },
+    { "id": "e-flow-5", "from": "queue", "to": "worker", "label": "5. Consume", "layers": ["flow"] },
+    { "id": "e-flow-6", "from": "worker", "to": "db", "label": "6. Update Status", "layers": ["flow"] },
+    { "id": "e-api-1", "from": "gw", "to": "order", "label": "/v1/orders", "layers": ["api"] },
+    { "id": "e-api-2", "from": "gw", "to": "catalog", "label": "/v1/items", "layers": ["api"] },
+    { "id": "e-api-3", "from": "web", "to": "catalog", "label": "Search / List", "layers": ["api"] },
+    { "id": "e-api-4", "from": "catalog", "to": "cache", "label": "Read / Query", "layers": ["api"] },
+    { "id": "e-api-5", "from": "catalog", "to": "db", "label": "Sync Read", "layers": ["api"] },
+    { "id": "e-obs-1", "from": "gw", "to": "siem", "label": "Access Log", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-2", "from": "order", "to": "siem", "label": "Audit Trail", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-3", "from": "worker", "to": "siem", "label": "Job Metrics", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-4", "from": "idp", "to": "siem", "label": "Auth Events", "dashed": true, "layers": ["obs", "auth"] }
+  ]
+}

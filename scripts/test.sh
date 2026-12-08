@@ -1,0 +1,297 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+#
+# Full test suite for arch-diagram-editor:
+# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone)
+# - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
+# - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
+# - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
+#
+#   scripts/test.sh
+#   ARCH_DIAGRAM_KEEP=1 scripts/test.sh
+set -eu -o pipefail
+
+repo_dir=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." &>/dev/null && pwd -P)
+flake_dir="${repo_dir}/nix"
+
+have() { command -v "$1" &>/dev/null; }
+
+browser=${ARCH_DIAGRAM_BROWSER:-}
+if [[ -z ${browser} ]]; then
+  for b in chromium chromium-browser google-chrome; do
+    if have "${b}"; then
+      browser=${b}
+      break
+    fi
+  done
+fi
+
+if [[ -z ${browser} ]]; then
+  if [[ -z ${ARCH_DIAGRAM_TEST_REEXEC:-} ]] && have nix && [[ -d ${flake_dir} ]]; then
+    export ARCH_DIAGRAM_TEST_REEXEC=1
+    exec nix develop "path:${flake_dir}" --command "$0" "$@"
+  fi
+  echo "Chromium not found. With nix installed, this script re-execs into nix/ devShell." >&2
+  exit 1
+fi
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/arch-diagram-test.XXXXXX")
+if [[ -z ${ARCH_DIAGRAM_KEEP:-} ]]; then
+  trap 'rm -rf -- "${work}"' EXIT
+fi
+
+build=${repo_dir}/scripts/build.sh
+fixtures=${repo_dir}/scripts/fixtures
+test_js=$(<"${repo_dir}/scripts/editor-test.js")
+failed=0
+
+inject() {
+  local page=$1 suite=$2 pre=${3:-} html head_part tail_part
+  html=$(<"${page}")
+  if [[ -n ${pre} ]]; then
+    head_part=${html%%<head>*}
+    tail_part=${html#*<head>}
+    html="${head_part}<head><script>${pre}</script>${tail_part}"
+  fi
+  head_part=${html%</body>*}
+  tail_part=${html##*</body>}
+  printf '%s<script>window.ARCH_TEST=%s</script><script>%s</script></body>%s\n' \
+    "${head_part}" "'${suite}'" "${test_js}" "${tail_part}" >"${page}"
+}
+
+run_page() {
+  local suite_name=$1 page=$2 query=${3:-} dump result url
+  dump=${work}/${suite_name}.dom.html
+  url="file://${page}${query}"
+  "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
+    --user-data-dir="${work}/profile-${suite_name}" --window-size=1400,900 --virtual-time-budget=20000 \
+    --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
+  result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
+    | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
+  echo "## ${suite_name}"
+  if [[ -z ${result} ]]; then
+    echo "not ok - ${suite_name}: missing #test-result (${dump} and ${work}/${suite_name}.stderr)"
+    failed=$((failed + 1))
+    return
+  fi
+  printf '%s\n' "${result}" | grep -v '^$' | grep -v '^# done$' || true
+  if grep -q '^not ok' <<<"${result}"; then
+    failed=$((failed + $(grep -c '^not ok' <<<"${result}")))
+  fi
+  if ! grep -q '^# done$' <<<"${result}"; then
+    echo "not ok - ${suite_name}: missing # done marker"
+    failed=$((failed + 1))
+  fi
+}
+
+# 1. Core interaction + auto-routing (webapp.json)
+"${build}" "${repo_dir}/examples/webapp.json" "${work}/interact.html" >/dev/null
+inject "${work}/interact.html" interact
+run_page interact "${work}/interact.html" "?lang=ja"
+
+# 2. Special characters, custom kinds, frame, layout rules (tricky.json)
+"${build}" "${fixtures}/tricky.json" "${work}/tricky.html" >/dev/null
+inject "${work}/tricky.html" tricky
+run_page tricky "${work}/tricky.html" "?lang=ja"
+
+# 3. Stale localStorage detection
+"${build}" "${repo_dir}/examples/webapp.json" "${work}/stale.html" >/dev/null
+inject "${work}/stale.html" stale "localStorage.setItem('arch-diagram-editor:example-webapp',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'only',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[]}}))"
+run_page stale "${work}/stale.html" "?lang=ja"
+
+# 4. Broken embedded JSON
+"${build}" "${fixtures}/broken.json" "${work}/broken.html" >/dev/null
+inject "${work}/broken.html" broken
+run_page broken "${work}/broken.html" "?lang=ja"
+
+# 5. Layer management + auto-routing integration (webapp-layers.json)
+"${build}" "${repo_dir}/examples/webapp-layers.json" "${work}/layers.html" >/dev/null
+inject "${work}/layers.html" layers
+run_page layers "${work}/layers.html" "?lang=ja"
+
+# 6. Standalone mode (unembedded index.html): default sample, i18n, samples, Load JSON, Download JSON
+cp "${repo_dir}/index.html" "${work}/standalone.html"
+inject "${work}/standalone.html" standalone
+run_page standalone "${work}/standalone.html" "?lang=en"
+
+# 7. Headless export CLI tests
+echo "## export"
+check() {
+  local label=$1
+  shift
+  if "$@" >/dev/null 2>&1; then
+    echo "ok - ${label}"
+  else
+    echo "not ok - ${label}"
+    failed=$((failed + 1))
+  fi
+}
+
+exp=${work}/export
+mkdir -p "${exp}/sh" "${exp}/ps1"
+cp "${repo_dir}/examples/webapp-before.json" "${repo_dir}/examples/webapp-after.json" "${exp}/sh/"
+cp "${repo_dir}/examples/webapp-before.json" "${repo_dir}/examples/webapp-after.json" "${exp}/ps1/"
+"${build}" "${exp}/sh/webapp-before.json" >/dev/null
+
+export_flags=(--align --compare --out "${exp}/sh/out")
+if have magick; then
+  export_flags+=(--gif)
+fi
+check "export.sh --align --compare runs" \
+  "${repo_dir}/scripts/export.sh" "${export_flags[@]}" "${exp}/sh/webapp-before.json" "${exp}/sh/webapp-after.json"
+
+frame='"frame": {"x":10,"y":-15,"w":1550,"h":430},'
+pngcmp=${repo_dir}/scripts/pngcmp.py
+before_png=${exp}/sh/out/webapp-before.png
+after_png=${exp}/sh/out/webapp-after.png
+both_have_line() { grep -qxF "  $1" "$2" && grep -qxF "  $1" "$3"; }
+png_wh() { od -An -tx1 -j16 -N8 "$1" | tr -d ' \n'; }
+same_size() { [[ $(png_wh "$1") == "$(png_wh "$2")" && $(png_wh "$1") == "$3" ]]; }
+same_px() { python3 "${pngcmp}" "${before_png}" "${after_png}" "$@"; }
+differ_px() { ! same_px "$@"; }
+inked_px() {
+  local captured
+  captured=$(python3 "${pngcmp}" "${before_png}" "${before_png}" "$@")
+  grep -q '^inked [1-9]' <<<"${captured}"
+}
+svg_plain() { ! grep -q 'var(' "$1" && grep -qF "$2" "$1"; }
+count_pngs() { [[ $(grep -o 'data:image/png;base64' "$1" | wc -l) == "$2" ]]; }
+realign_keeps() {
+  local log
+  log=$("${repo_dir}/scripts/export.sh" --align --out "${exp}/sh/out2" "${exp}/sh/webapp-before.json" "${exp}/sh/webapp-after.json")
+  [[ ${log} != *"updated frame"* ]] && cmp -s "${exp}/sh/webapp-before.json" "${exp}/before.aligned.json"
+}
+broken_stops() {
+  ! "${repo_dir}/scripts/export.sh" --out "${exp}/broken" "${fixtures}/broken.json" 2>"${exp}/broken.err" \
+    && grep -q 'nope' "${exp}/broken.err"
+}
+
+check "--align writes union bounding frame to both JSONs" \
+  both_have_line "${frame}" "${exp}/sh/webapp-before.json" "${exp}/sh/webapp-after.json"
+check "--align rebuilds adjacent HTML with updated frame" grep -qF "${frame%,}" "${exp}/sh/webapp-before.html"
+check "Both PNGs have identical dimensions (3100x860 at 2x)" same_size "${before_png}" "${after_png}" 00000c1c0000035c
+check "Unchanged node (database) matches pixel-for-pixel" same_px 2166 196 328 108
+check "Unchanged node (browser) matches pixel-for-pixel" same_px 66 356 328 76
+check "Changed node (search) differs in pixels" differ_px 2166 536 328 108
+check "Compared region contains non-white pixels" inked_px 2166 196 328 108
+check "SVG has no CSS var() and uses frame viewBox" svg_plain "${exp}/sh/out/webapp-after.svg" 'viewBox="10 -15 1550 430"'
+check "compare.html embeds 2 PNGs" count_pngs "${exp}/sh/out/compare.html" 2
+if have magick; then
+  gif_frames() {
+    local head6 frames
+    head6=$(head -c 6 "$1")
+    frames=$(magick identify "$1" | wc -l)
+    [[ ${head6} == GIF89a && ${frames} == "$2" ]]
+  }
+  check "--gif produces 2-frame GIF" gif_frames "${exp}/sh/out/compare.gif" 2
+else
+  echo "# ImageMagick not available; skipping --gif check"
+fi
+cp "${exp}/sh/webapp-before.json" "${exp}/before.aligned.json"
+check "Re-running --align does not rewrite already aligned JSON" realign_keeps
+check "Diagram without frame exports using auto bounding box" "${repo_dir}/scripts/export.sh" --out "${exp}/lr" "${repo_dir}/examples/webapp.json"
+check "Broken JSON stops with validation error" broken_stops
+
+layers_json=${repo_dir}/examples/webapp-layers.json
+check "export.sh --layers flow --no-base --hidden dim runs" \
+  "${repo_dir}/scripts/export.sh" --layers flow --no-base --hidden dim --out "${exp}/sh/layers-dim" "${layers_json}"
+check "export.sh --layers flow --no-base --hidden hide runs" \
+  "${repo_dir}/scripts/export.sh" --layers flow --no-base --hidden hide --out "${exp}/sh/layers-hide" "${layers_json}"
+check "export.sh --lang en exports English endpoint tag (END)" \
+  "${repo_dir}/scripts/export.sh" --layers flow --no-base --hidden dim --lang en --out "${exp}/sh/layers-en" "${layers_json}"
+layers_dim_ok() { grep -q 'lv-context' "$1" && grep -q 'lv-dim' "$1" && grep -q '>端点</text>' "$1"; }
+layers_en_ok() { grep -q 'lv-context' "$1" && grep -q '>END</text>' "$1"; }
+layers_hide_ok() { grep -q 'lv-context' "$1" && ! grep -q 'data-n="idp"' "$1"; }
+check "Layer dim SVG includes lv-context, lv-dim, and 端点 tag" layers_dim_ok "${exp}/sh/layers-dim/webapp-layers.svg"
+check "Layer dim SVG with --lang en includes END tag" layers_en_ok "${exp}/sh/layers-en/webapp-layers.svg"
+check "Layer hide SVG omits hidden node (idp)" layers_hide_ok "${exp}/sh/layers-hide/webapp-layers.svg"
+bad_layer_stops() {
+  ! "${repo_dir}/scripts/export.sh" --layers nope --out "${exp}/bad-layer" "${layers_json}" 2>"${exp}/bad-layer.err" \
+    && grep -q 'nope' "${exp}/bad-layer.err"
+}
+check "Unknown --layers stops with error" bad_layer_stops
+
+if have pwsh; then
+  check "export.ps1 -Align -Compare runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/ps1/out" -Align -Compare -Browser "${browser}" "${exp}/ps1/webapp-before.json" "${exp}/ps1/webapp-after.json"
+  for f in webapp-before.json webapp-after.json out/webapp-before.svg out/webapp-after.svg out/webapp-before.png out/webapp-after.png out/compare.html; do
+    check "export.ps1 matches export.sh (${f})" cmp -s "${exp}/sh/${f}" "${exp}/ps1/${f}"
+  done
+  check "export.ps1 -Layers flow -NoBase -Hidden dim runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/ps1/layers-dim" -Layers flow -NoBase -Hidden dim -Browser "${browser}" "${layers_json}"
+  for ext in svg png; do
+    check "export.ps1 matches export.sh layer output (webapp-layers.${ext})" \
+      cmp -s "${exp}/sh/layers-dim/webapp-layers.${ext}" "${exp}/ps1/layers-dim/webapp-layers.${ext}"
+  done
+
+  real_browser=$(command -v "${browser}")
+  fake_browser() {
+    printf '#!/usr/bin/env bash\nREAL=%q\n( %s ) &\nexit 0\n' "${real_browser}" "$2" >"${exp}/$1"
+    chmod +x "${exp}/$1"
+  }
+  # shellcheck disable=SC2016 # Expanded inside the child subshell, not here.
+  fake_browser late.sh 'sleep 2; exec "$REAL" "$@"'
+  # shellcheck disable=SC2016
+  fake_browser linger.sh '"$REAL" "$@"; exec sleep 20'
+  fake_browser silent.sh 'exec sleep 20'
+  ps1_export() {
+    local b_bin=$1 target_dir=$2
+    shift 2
+    pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" -Out "${target_dir}" -Browser "${exp}/${b_bin}" "$@" \
+      "${exp}/ps1/webapp-after.json"
+  }
+  same_as_sh() { ps1_export "$1" "${exp}/$1.out" && cmp -s "${exp}/sh/out/webapp-after.png" "${exp}/$1.out/webapp-after.png"; }
+  times_out() {
+    ! ps1_export silent.sh "${exp}/silent.out" -TimeoutSec 3 2>"${exp}/silent.err" \
+      && grep -q 'timed out after 3 seconds' "${exp}/silent.err"
+  }
+  check "export.ps1 waits for detached child browser output" same_as_sh late.sh
+  check "export.ps1 finishes once </html> arrives even if child lingers" same_as_sh linger.sh
+  check "export.ps1 reports timeout cleanly" times_out
+else
+  echo "# pwsh not available; skipping export.ps1 parity checks"
+fi
+
+# 8. build.sh / build.ps1 checks
+echo "## build"
+if "${build}" "${work}/no-such.json" "${work}/x.html" 2>/dev/null; then
+  echo "not ok - missing JSON did not fail"
+  failed=$((failed + 1))
+else
+  echo "ok - missing JSON fails"
+fi
+printf '{"id":"bom"}\r\n\r\n' >"${work}/crlf.json"
+printf '\xEF\xBB\xBF{"id":"bom"}\r\n' >"${work}/bom.json"
+"${build}" "${work}/crlf.json" "${work}/crlf.html" >/dev/null
+"${build}" "${work}/bom.json" "${work}/bom.html" >/dev/null
+if cmp -s "${work}/crlf.html" "${work}/bom.html"; then
+  echo "ok - trailing CRLF and leading UTF-8 BOM are stripped identically"
+else
+  echo "not ok - trailing CRLF and leading BOM produced different output"
+  failed=$((failed + 1))
+fi
+
+if have pwsh; then
+  for f in "${repo_dir}/examples/webapp.json" "${fixtures}/tricky.json" "${work}/crlf.json" "${work}/bom.json"; do
+    base=$(basename -- "${f}" .json)
+    "${build}" "${f}" "${work}/${base}.sh.html" >/dev/null
+    pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/build.ps1" "${f}" "${work}/${base}.ps1.html" >/dev/null
+    if cmp -s "${work}/${base}.sh.html" "${work}/${base}.ps1.html"; then
+      echo "ok - build.ps1 matches build.sh (${base})"
+    else
+      echo "not ok - build.ps1 differs from build.sh (${base})"
+      failed=$((failed + 1))
+    fi
+  done
+else
+  echo "# pwsh not available; skipping build.ps1 parity checks"
+fi
+
+if [[ -n ${ARCH_DIAGRAM_KEEP:-} ]]; then
+  echo "# artifacts kept at: ${work}"
+fi
+if ((failed > 0)); then
+  echo "# failed: ${failed}"
+  exit 1
+fi
+echo "# all tests passed"

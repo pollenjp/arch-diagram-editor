@@ -1,0 +1,24 @@
+{
+  "id": "tricky-test",
+  "title": "題に </script> と & を含む図",
+  "source": "手で書いた図 (テスト用)",
+  "frame": { "x": -20, "y": 0, "w": 900, "h": 500 },
+  "kinds": {
+    "svc": { "name": "サービス (差し替え)", "color": "#ddeeff", "dark": "#223344" },
+    "store": { "name": "保管 (差し替え)", "color": "#ffeedd", "round": true }
+  },
+  "groups": [
+    { "id": "ga", "label": "A 群" },
+    { "id": "gb", "label": "B 群 <b>太字にならない</b>" }
+  ],
+  "nodes": [
+    { "id": "a1", "label": "</script><b>x</b>", "kind": "svc", "group": "ga" },
+    { "id": "a2", "label": "a2", "kind": "svc", "group": "ga" },
+    { "id": "b1", "label": "b1", "sub": "1 行目\n2 行目", "kind": "store", "group": "gb" },
+    { "id": "free", "label": "外", "kind": "svc" }
+  ],
+  "edges": [
+    { "from": "a1", "to": "b1", "label": "<!-- 注釈 -->" },
+    ["free", "a1"]
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "example-webapp-layers",
+  "title": "架空の Web アプリ (レイヤー見本)",
+  "source": {
+    "repo": "example/webapp",
+    "commit": "0123abc",
+    "files": ["docs/architecture.md", "compose.yaml"]
+  },
+  "layers": [
+    { "id": "auth", "label": "権限・認証", "color": "#9333ea" },
+    { "id": "flow", "label": "データの流れ", "color": "#2563eb" },
+    { "id": "api", "label": "API 呼び出し", "color": "#ea580c" }
+  ],
+  "groups": [
+    { "id": "g-web", "label": "Web 層" },
+    { "id": "g-async", "label": "非同期の処理" },
+    { "id": "g-data", "label": "データ・外部" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
+    { "id": "lb", "label": "ロードバランサ", "sub": "TLS 終端", "kind": "entry" },
+    { "id": "web", "label": "web", "sub": "SPA の配信", "kind": "service", "group": "g-web" },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-web", "layers": ["auth", "api"] },
+    { "id": "idp", "label": "IdP / OAuth", "sub": "認証基盤", "kind": "ext", "group": "g-web", "layers": ["auth"] },
+    { "id": "queue", "label": "queue", "sub": "ジョブキュー", "kind": "job", "group": "g-async", "layers": ["flow"] },
+    { "id": "worker", "label": "worker", "sub": "非同期ワーカー", "kind": "job", "group": "g-async", "layers": ["flow"] },
+    { "id": "db", "label": "database", "sub": "RDB", "kind": "db", "group": "g-data" },
+    { "id": "store", "label": "object storage", "sub": "ファイル保管", "kind": "db", "group": "g-data", "layers": ["flow"] },
+    { "id": "extapi", "label": "決済 API", "sub": "外部 REST", "kind": "ai", "group": "g-data", "layers": ["api"] }
+  ],
+  "edges": [
+    ["user", "lb", "HTTPS"],
+    ["lb", "web"],
+    { "id": "e-auth-1", "from": "lb", "to": "idp", "label": "OIDC 認証", "layers": ["auth"] },
+    { "id": "e-auth-2", "from": "api", "to": "idp", "label": "JWT 検証", "layers": ["auth", "api"] },
+    { "id": "e-flow-1", "from": "web", "to": "api", "label": "1. 投稿送信", "layers": ["flow", "api"] },
+    { "id": "e-flow-2", "from": "api", "to": "queue", "label": "2. ジョブ登録", "layers": ["flow"] },
+    { "id": "e-flow-3", "from": "queue", "to": "worker", "label": "3. 取得", "layers": ["flow"] },
+    { "id": "e-flow-4", "from": "worker", "to": "store", "label": "4. 保存", "layers": ["flow"] },
+    { "id": "e-flow-5", "from": "worker", "to": "db", "label": "5. 完了記録", "layers": ["flow"] },
+    { "id": "e-api-1", "from": "api", "to": "extapi", "label": "POST /charge", "layers": ["api"] }
+  ]
+}
