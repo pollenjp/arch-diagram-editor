@@ -1,0 +1,120 @@
+# arch-diagram-editor
+
+English: [README.md](README.md)
+
+**ライブデモ:** **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)**
+
+回路基板風の直交自動配線とマルチレイヤー管理を備えた、外部依存ゼロ・1 ファイル構成のインタラクティブ構成図エディタです。Web アプリを開いて手元の `.json` を読み込むだけで（ファイル選択・ドラッグ＆ドロップ・貼り付け対応）、ブラウザ上でノード配置やレイヤーを対話的に編集し、変更点 Markdown・JSON・SVG・PNG を出力できます。
+
+> **すべてブラウザ内で完結します。** 読み込んだ JSON や編集内容が外部サーバーへ送信されることは一切ありません。
+
+![ブラウザ内で完結する構成図エディタ arch-diagram-editor の動作イメージ。手元の JSON から 4 レイヤー構成の EC プラットフォーム図を読み込み、回路基板風の直交自動配線で整えたあと、Order Flow レイヤーを単独表示して対象外ノードを薄くし、接続先の共通ノードに「端点」タグを自動強調して全体表示へ戻る流れ。](docs/images/readme-hero.ja.svg)
+
+## 主な機能
+
+- **1 ファイル完結・外部依存ゼロ** — エディタ本体は [`index.html`](index.html) 1 ファイルのみ（純 Vanilla HTML/CSS/JS）。GitHub Pages・ローカルの `file://`・JSON 埋め込み HTML のいずれでもそのまま動作します。
+- **手元の JSON の読み込み・保存** — **「JSON を読む」**（ファイル選択・貼り付け）またはキャンバスへの **ドラッグ＆ドロップ** で `.json` を読み込めます。「新しい図として開く」（メタ情報・カスタム `kinds`・差分基準も切替）と「現在の図を上書き」（元の図を維持・`Ctrl+Z` 可）を切り替え可能。**「JSON を出す」** からコピーまたは `.json` 保存できます。
+- **回路基板 (PCB) 風の直交自動配線** — **「配線を整える」**（および **「自動配線」** トグル）で、ノード辺へのピン分散・障害物回避の直交グリッド A* 探索・平行バス分離を自動実行し、箱を貫通しない読みやすい配線に整えます。
+- **マルチレイヤー管理** — 権限・データの流れ・API 呼び出し・監視など複数の観点でノードやエッジを色分け管理できます。単独表示・重ね表示・共通要素の切替・「薄く表示 / 完全に隠す」に対応し、表示中エッジの接続先ノードは **「端点」** として自動強調されます。
+- **直感的な編集操作** — ノード移動（5px スナップ）・グループ移動（帯のドラッグで中の箱ごと移動）・範囲選択・`Shift`+クリック複数選択・線の接続（`E`）・グループ作成/囲み（`G`）・線端の付け替え・ダブルクリックでの関節追加/削除・複製（`Ctrl+D`）・元に戻す（`Ctrl+Z`）に対応。
+- **変更点 Markdown & SVG / PNG 書き出し** — 元の図との差分を会話に貼れる Markdown で出力する **「変更点を出す」**、白背景のクリーンな SVG/PNG を保存する **「画像を出す」**（同一 `frame` での before/after 画素一致対応）を備えています。
+- **日英切替対応 (EN / JA)** — `?lang=ja|en`・保存済み設定・ブラウザ言語から自動判定し、ヘッダーのボタンで即座に日英を切り替えられます。
+- **見本ギャラリー内蔵** — ヘッダーの **「見本を選ぶ…」** から 5 種類の見本図（既定は 13 ノード・4 グループ・21 エッジ・4 レイヤーの EC プラットフォーム）をワンクリックで切り替えられます。
+
+## 使い方
+
+### ブラウザですぐ使う (推奨)
+
+1. **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)** を開きます（ローカルに clone した `index.html` を直接開いても動作します）。
+2. **「JSON を読む」** を押すか、手元の `.json` ファイルを画面へドラッグ＆ドロップします。
+3. キャンバス上で対話的に編集します:
+   - 箱やグループの帯をドラッグして移動。空いた所のダブルクリックでノードを追加。
+   - **「配線を整える」** で線を直交配線に整列。
+   - レイヤーバーのチップをクリックして観点を絞り込み（ダブルクリック / `Alt`+クリックで単独表示）。
+4. **「JSON を出す」**（コピー / `.json` 保存）、**「変更点を出す」**（Markdown）、**「画像を出す」**（SVG / PNG）で成果物を出力します。
+
+### クエリパラメータ
+
+- `?lang=ja` / `?lang=en` — 初期表示の UI 言語を指定します。
+
+## 図の JSON 形式
+
+詳しいスキーマとバリデーション規約は [docs/json-format.ja.md](docs/json-format.ja.md)、具体例は [`examples/`](examples/) を参照してください。
+
+最小例:
+
+```json
+{
+  "id": "my-service",
+  "title": "サンプル Web サービス",
+  "layers": [
+    { "id": "flow", "label": "リクエストの流れ", "color": "#2563eb" }
+  ],
+  "groups": [
+    { "id": "g-app", "label": "アプリ層" },
+    { "id": "g-data", "label": "データ層" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
+    { "id": "api", "label": "API", "sub": "REST", "kind": "service", "group": "g-app" },
+    { "id": "db", "label": "Database", "sub": "PostgreSQL", "kind": "db", "group": "g-data" }
+  ],
+  "edges": [
+    { "from": "user", "to": "api", "label": "HTTPS", "layers": ["flow"] },
+    { "from": "api", "to": "db", "label": "SQL", "layers": ["flow"] }
+  ]
+}
+```
+
+## ローカル CLI ツール (任意)
+
+図の JSON を 1 ファイル HTML に埋め込んで配布したり、ヘッドレスブラウザで SVG/PNG や before/after 比較 HTML を一括書き出しすることもできます。
+
+### 1 ファイル HTML を組む
+
+```sh
+# Linux / macOS
+./scripts/build.sh examples/ecommerce-layers.json out.html
+```
+
+```powershell
+# Windows (PowerShell 5.1 / 7)
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-layers.json out.html
+```
+
+### ヘッドレスで SVG / PNG / 比較 HTML / GIF を書き出す
+
+```sh
+# SVG と 2 倍 PNG を書き出す
+./scripts/export.sh --out dist examples/ecommerce-layers.json
+
+# 特定レイヤーを薄表示 (dim) で書き出す
+./scripts/export.sh --layers flow --no-base --hidden dim --out dist examples/ecommerce-layers.json
+
+# before / after の枠を揃えて compare.html と compare.gif を生成する
+./scripts/export.sh --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
+```
+
+```powershell
+# Windows (Edge / Chrome を使用。export.sh と同一バイト列を出力)
+powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Align -Compare -Out dist examples/webapp-before.json examples/webapp-after.json
+```
+
+`PATH` に Chromium が無くても、[Nix](https://nixos.org/) があれば `scripts/export.sh` と `scripts/test.sh` は [`nix/`](nix/) の devShell (`nix develop path:./nix`) へ自動で入り直します。
+
+## 開発・テスト
+
+```sh
+# 単体テスト (PowerShell スクリプトの UTF-8 BOM・見本 JSON の検証)
+python3 -m unittest discover -s scripts -v
+
+# README 用の動く SVG が生成スクリプトと一致するか確認
+python3 docs/images/make_readme_svgs.py --check
+
+# ヘッドレス Chromium・CLI 互換・書き出しの全自動テスト
+./scripts/test.sh
+```
+
+## ライセンス
+
+MIT License — [LICENSE](LICENSE) を参照してください。

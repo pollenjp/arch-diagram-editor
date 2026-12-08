@@ -1,0 +1,9 @@
+{
+  "id": "broken-test",
+  "frame": { "x": 0, "y": 0, "w": -5 },
+  "nodes": [
+    { "id": "a", "kind": "service" },
+    { "id": "a", "kind": "nope" }
+  ],
+  "edges": [["a", "zz"]]
+}

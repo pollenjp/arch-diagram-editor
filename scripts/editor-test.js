@@ -1,0 +1,669 @@
+// Headless Chromium test suite for arch-diagram-editor.
+// Injected before </body> by scripts/test.sh and executed with --dump-dom.
+(() => {
+  const out = [];
+  const ok = (name, cond, detail) => out.push((cond ? 'ok' : 'not ok') + ' - ' + name + (cond ? '' : ' :: ' + (detail ?? '')));
+  const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  const uncaught = [];
+  window.addEventListener('error', e => uncaught.push(e.message + (e.error && e.error.stack ? ' @ ' + e.error.stack.split('\n')[1] : '')));
+  const finish = () => {
+    if (window.ARCH_TEST !== 'broken') eq('No uncaught exceptions', uncaught, []);
+    const pre = document.createElement('pre');
+    pre.id = 'test-result';
+    pre.textContent = out.join('\n') + '\n# done\n';
+    document.body.appendChild(pre);
+  };
+
+  // ---- Interaction helpers ----
+  const toClient = (wx, wy) => { const r = cv.getBoundingClientRect(); return { x: (wx - view.x) * view.k + r.left, y: (wy - view.y) * view.k + r.top }; };
+  const centerOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  function fire(type, p, o = {}) {
+    const t = type === 'pointerdown' ? document.elementFromPoint(p.x, p.y) : cv;
+    t.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+      button: type === 'pointermove' ? -1 : (o.button ?? 0), buttons: type === 'pointerup' || o.hover ? 0 : 1,
+      shiftKey: !!o.shift, ctrlKey: !!o.ctrl,
+    }));
+    return t;
+  }
+  const fresh = () => { lastDown = { t: 0, x: 0, y: 0 }; };
+  const press = (p, o) => { fire('pointerdown', p, o); fire('pointerup', p, o); };
+  function dragTo(a, b, o) {
+    fire('pointerdown', a, o);
+    for (let i = 1; i <= 5; i++) fire('pointermove', { x: a.x + (b.x - a.x) * i / 5, y: a.y + (b.y - a.y) * i / 5 }, o);
+    fire('pointerup', b, o);
+  }
+  const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ctrlKey: !!o.ctrl, shiftKey: !!o.shift }));
+  const blur = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); };
+  const esc = () => { blur(); key('Escape'); fresh(); };
+  const nodeAtC = id => { const n = nodeById(id); return toClient(n.x + n.w / 2, n.y + n.h / 2); };
+  function emptyPoint() {
+    const r = cv.getBoundingClientRect();
+    for (let y = r.top + 20; y < r.bottom - 10; y += 15) for (let x = r.left + 20; x < r.right - 10; x += 15) if (document.elementFromPoint(x, y) === cv) return { x, y };
+    return null;
+  }
+  const inside = (n, g) => { const cx = n.x + n.w / 2, cy = n.y + n.h / 2; return cx > g.x && cx < g.x + g.w && cy > g.y && cy < g.y + g.h; };
+  const throwsWith = (name, fn, part) => {
+    try { fn(); ok(name, false, 'did not throw'); } catch (e) { const msg = [].concat(e).join(' / '); ok(name, msg.includes(part), msg); }
+  };
+  const checkOrthoAndNoPen = (st) => {
+    let nonOrtho = 0, pen = 0;
+    st.edges.forEach(e => {
+      const a = st.nodes.find(n => n.id === e.from), b = st.nodes.find(n => n.id === e.to);
+      const poly = edgePoly(e, a, b, null);
+      for (let i = 0; i < poly.length - 1; i++) {
+        const p1 = poly[i], p2 = poly[i + 1], dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y);
+        if (dx > 0.5 && dy > 0.5) nonOrtho++;
+        const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x), y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
+        st.nodes.forEach(n => {
+          if (dy <= 0.5 && p1.y > n.y + 0.5 && p1.y < n.y + n.h - 0.5 && x1 > n.x + 0.5 && x0 < n.x + n.w - 0.5) pen++;
+          if (dx <= 0.5 && p1.x > n.x + 0.5 && p1.x < n.x + n.w - 0.5 && y1 > n.y + 0.5 && y0 < n.y + n.h - 0.5) pen++;
+        });
+      }
+    });
+    return { nonOrtho, pen };
+  };
+
+  // ---- Test suites ----
+  function interact() {
+    setLang('ja');
+    eq('見本: 箱の数', document.querySelectorAll('[data-n]').length, INITIAL.nodes.length);
+    eq('見本: グループの数', document.querySelectorAll('.grp').length, 3);
+    eq('見本: 線の数', document.querySelectorAll('.edge').length, 11);
+    eq('保存のキーは図の id から作る', KEY, 'arch-diagram-editor:example-webapp');
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    ok('保存の形は {v:2, base, state}', saved && saved.v === 2 && saved.base === BASE && saved.state.nodes.length === INITIAL.nodes.length, JSON.stringify(saved)?.slice(0, 120));
+    eq('元の図のままなら変更点は無い', diffText(), '元の図から変更はありません。');
+    const g = id => S.groups.find(x => x.id === id);
+    ok('グループは JSON の順に左→右', g('g-web').x < g('g-async').x && g('g-async').x < g('g-data').x, S.groups.map(x => x.x).join(','));
+    ok('箱は group のグループの中', inside(nodeById('api'), g('g-web')) && inside(nodeById('worker'), g('g-async')) && inside(nodeById('search'), g('g-data')));
+    ok('グループの中は JSON の順に上→下', nodeById('web').y < nodeById('api').y);
+    ok('グループの外の箱はグループより左', nodeById('lb').x + nodeById('lb').w < g('g-web').x);
+
+    // Node drag (5px snap) & Ctrl+Z
+    fresh();
+    const api0 = { ...nodeById('api') }, c = nodeAtC('api');
+    dragTo(c, { x: c.x + 57, y: c.y + 23 });
+    const api1 = nodeById('api');
+    ok('箱をドラッグで動かせる', api1.x !== api0.x && api1.y !== api0.y, `${api0.x},${api0.y} → ${api1.x},${api1.y}`);
+    ok('動かした位置は 5px に揃う', api1.x % 5 === 0 && api1.y % 5 === 0, `${api1.x},${api1.y}`);
+    key('z', { ctrl: true });
+    eq('Ctrl+Z で戻る', [nodeById('api').x, nodeById('api').y], [api0.x, api0.y]);
+
+    // Double click on node focuses label input without adding a node
+    esc();
+    const n0 = S.nodes.length, cw = nodeAtC('web');
+    press(cw); press(cw);
+    eq('箱の上の 2 回押しで箱が増えない', S.nodes.length, n0);
+    eq('箱の上の 2 回押しで名前の欄に入る', document.activeElement && document.activeElement.dataset.f, 'label');
+
+    // Double click empty canvas adds node; Delete removes it
+    esc();
+    const pe = emptyPoint();
+    ok('空いた所が見つかる', !!pe);
+    press(pe); press(pe);
+    eq('空いた所の 2 回押しで箱が 1 つ増える', S.nodes.length, n0 + 1);
+    eq('足した箱の印は「新しく足す」', S.nodes[S.nodes.length - 1].status, 'new');
+    blur(); key('Delete');
+    eq('Delete で選んだ箱を消す', S.nodes.length, n0);
+
+    // Selecting node highlights connected edges
+    esc();
+    press(nodeAtC('api'));
+    eq('選んだ箱は sel', document.querySelector('[data-n="api"]').classList.contains('sel'), true);
+    eq('つながる線を全部強調する', document.querySelectorAll('.edge.rel').length, S.edges.filter(e => e.from === 'api' || e.to === 'api').length);
+
+    // Edge selection, bend add/remove, endpoint reconnect
+    esc();
+    const pick = S.edges.map(e => { const poly = edgePoly(e, nodeById(e.from), nodeById(e.to), null); const a = poly[0], b = poly[1]; return { e, p: toClient((a.x + b.x) / 2, (a.y + b.y) / 2) }; })
+      .find(({ e, p }) => document.elementFromPoint(p.x, p.y)?.closest('[data-e]')?.dataset.e === e.id);
+    ok('押せる線が見つかる', !!pick);
+    const E = pick.e;
+    press(pick.p);
+    eq('線を押すと選べる', sel, { t: 'e', id: E.id });
+    eq('選んだ線の両端に丸が出る', document.querySelectorAll('circle.eh').length, 2);
+    fresh(); press(pick.p); press(pick.p);
+    eq('線の上の 2 回押しで関節ができる', (S.edges.find(e => e.id === E.id).pts || []).length, 1);
+    const bh = document.querySelector('rect.bh');
+    ok('関節の四角が出る', !!bh);
+    const pb = centerOf(bh);
+    fresh(); press(pb); press(pb);
+    eq('関節の 2 回押しで外れる', S.edges.find(e => e.id === E.id).pts, undefined);
+
+    fresh(); press(pick.p);
+    const other = S.nodes.find(n => n.id !== E.from && n.id !== E.to).id, toWas = E.to;
+    dragTo(centerOf(document.querySelector('circle.eh[data-end="to"]')), nodeAtC(other));
+    eq('線の先を別の箱へ付け替えられる', S.edges.find(e => e.id === E.id).to, other);
+    key('z', { ctrl: true });
+    eq('付け替えも Ctrl+Z で戻る', S.edges.find(e => e.id === E.id).to, toWas);
+
+    // Connect mode (E)
+    esc();
+    const e0 = S.edges.length;
+    key('e');
+    eq('E で線のモードになる', connectMode, true);
+    press(nodeAtC('web')); fresh(); press(nodeAtC('search'));
+    eq('元 → 先 を押すと線が増える', S.edges.length, e0 + 1);
+    const ne = S.edges[S.edges.length - 1];
+    eq('足した線の向き', [ne.from, ne.to, ne.status], ['web', 'search', 'new']);
+    eq('線を引いたらモードを抜ける', connectMode, false);
+    key('z', { ctrl: true });
+
+    // Group creation at cursor (G) and Delete
+    esc();
+    const g0 = S.groups.length, pm = emptyPoint();
+    fire('pointermove', pm, { hover: true });
+    key('g');
+    eq('G でグループが増える', S.groups.length, g0 + 1);
+    const ng = S.groups[S.groups.length - 1], mw = toClient(ng.x + ng.w / 2, ng.y + ng.h / 2);
+    ok('G のグループはマウスの所', Math.abs(mw.x - pm.x) < 3 && Math.abs(mw.y - pm.y) < 3, `${mw.x},${mw.y} vs ${pm.x},${pm.y}`);
+    key('Delete');
+    eq('選んだグループを Delete で消す', S.groups.length, g0);
+
+    // Shift+click multi-select and wrap with G
+    esc();
+    press(nodeAtC('queue')); fresh(); press(nodeAtC('search'), { shift: true });
+    eq('Shift+クリックで足して複数選択', [sel && sel.t, multi.size], ['m', 2]);
+    key('g');
+    const wg = S.groups[S.groups.length - 1];
+    ok('選んだ箱を G で囲む', S.groups.length === g0 + 1 && inside(nodeById('queue'), wg) && inside(nodeById('search'), wg), JSON.stringify(wg));
+    blur(); key('z', { ctrl: true });
+    eq('囲みも Ctrl+Z で戻る', S.groups.length, g0);
+
+    // Marquee selection & bulk drag
+    esc();
+    const r = cv.getBoundingClientRect();
+    dragTo({ x: r.left + 3, y: r.top + 3 }, { x: r.right - 3, y: r.bottom - 3 });
+    eq('空いた所からのドラッグで範囲選択', [sel && sel.t, multi.size], ['m', S.nodes.length]);
+    fresh();
+    const before = S.nodes.map(n => [n.x, n.y]), cq = nodeAtC('queue');
+    dragTo(cq, { x: cq.x + 40, y: cq.y + 20 });
+    const d = S.nodes.map((n, i) => [n.x - before[i][0], n.y - before[i][1]]);
+    ok('選んだ箱はまとめて動く', d.every(v => v[0] === d[0][0] && v[1] === d[0][1]) && d[0][0] !== 0, JSON.stringify(d));
+    key('z', { ctrl: true });
+
+    // Group header drag moves contained nodes
+    esc();
+    const gd = { ...g('g-data') }, db0 = nodeById('db').x;
+    const hd = centerOf(document.querySelector('rect.ghead[data-g="g-data"]'));
+    dragTo(hd, { x: hd.x + 40 * view.k, y: hd.y });
+    const gdx = g('g-data').x - gd.x;
+    ok('グループの帯のドラッグで中の箱も同じだけ動く', gdx !== 0 && nodeById('db').x - db0 === gdx, `group ${gdx}, db ${nodeById('db').x - db0}`);
+    key('z', { ctrl: true });
+
+    // Group duplicate (Ctrl+D)
+    esc();
+    press(centerOf(document.querySelector('rect.ghead[data-g="g-data"]')));
+    eq('帯を押すとグループを選ぶ', sel, { t: 'g', id: 'g-data' });
+    const gn = S.groups.length, nn = S.nodes.length, inData = S.nodes.filter(n => inside(n, g('g-data'))).length;
+    key('d', { ctrl: true });
+    eq('Ctrl+D でグループを中の箱ごと複製', [S.groups.length, S.nodes.length], [gn + 1, nn + inData]);
+    const dup = S.groups[S.groups.length - 1];
+    ok('複製したグループは図の右', dup.x >= Math.max(...S.groups.slice(0, -1).map(o => o.x + o.w)), JSON.stringify(dup));
+    key('z', { ctrl: true });
+    eq('複製も Ctrl+Z で戻る', [S.groups.length, S.nodes.length], [gn, nn]);
+
+    // Layout L->R
+    esc();
+    document.getElementById('bLR').click();
+    ok('左→右に並べ直す', g('g-web').x < g('g-async').x && g('g-async').x < g('g-data').x);
+
+    // Diff Markdown
+    nodeById('api').status = 'change'; nodeById('api').note = 'API を 2 つに分ける';
+    const t = diffText();
+    ok('変更点の文に元の図の出どころが出る', t.includes('元の図: 架空の Web アプリ (example/webapp @ 0123abc — docs/architecture.md, compose.yaml)'), t.split('\n').slice(0, 3).join(' | '));
+    ok('変更点の文に印とメモが出る', t.includes('[変える] **api** — メモ: API を 2 つに分ける'), t);
+
+    // Export JSON round-trip
+    const ex = exportData();
+    eq('「JSON を出す」は layout keep と id を付ける', [ex.layout, ex.id, ex.title], ['keep', 'example-webapp', '架空の Web アプリ']);
+    const st = normalize(JSON.parse(JSON.stringify(ex)), KINDS);
+    eq('出した JSON を読み直しても位置が同じ', st.nodes.map(n => [n.id, n.x, n.y]), S.nodes.map(n => [n.id, n.x, n.y]));
+    eq('frame の無い図の「JSON を出す」に frame は無い', ex.frame, undefined);
+
+    // Export Image SVG
+    esc();
+    nodeById('db').status = 'new';
+    const be = S.edges.find(e => e.from === 'api' && e.to === 'db');
+    be.pts = [{ x: 777, y: 333 }];
+    press(nodeAtC('api'));
+    const pts = S.edges.flatMap(e => e.pts || []), fr = contentBox(S);
+    const xs = [...S.nodes, ...S.groups].flatMap(o => [o.x, o.x + o.w]).concat(pts.map(p => p.x)), ys = [...S.nodes, ...S.groups].flatMap(o => [o.y, o.y + o.h]).concat(pts.map(p => p.y));
+    eq('frame が無ければ中身 (箱・グループ・関節) の外接矩形に余白 30', fr, { x: Math.floor(Math.min(...xs) - 30), y: Math.floor(Math.min(...ys) - 30), w: Math.ceil(Math.max(...xs) + 30) - Math.floor(Math.min(...xs) - 30), h: Math.ceil(Math.max(...ys) + 30) - Math.floor(Math.min(...ys) - 30) });
+    const svgText = imageSvg(S, fr), doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    eq('画像の SVG は XML として読める', doc.querySelector('parsererror'), null);
+    ok('画像の SVG は枠を viewBox と大きさにする', svgText.includes(`viewBox="${fr.x} ${fr.y} ${fr.w} ${fr.h}"`) && svgText.includes(`width="${fr.w}" height="${fr.h}"`), svgText.slice(0, 200));
+    ok('画像の SVG は CSS 変数を使わない (ライトの色に固定)', !svgText.includes('var(') && svgText.includes('fill="#e0eaff"'), svgText.match(/var\([^)]*\)/)?.[0]);
+    eq('画像の一番下は白の背景', [doc.querySelector('svg > rect')?.getAttribute('fill'), doc.querySelector('svg > rect')?.getAttribute('width')], ['#ffffff', String(fr.w)]);
+    eq('画像に箱・グループ・線が全部入る', [doc.querySelectorAll('g.node').length, doc.querySelectorAll('g.grp').length, doc.querySelectorAll('g.edge').length], [S.nodes.length, S.groups.length, S.edges.length]);
+    eq('画像に選択の枠・つかみ・関節の四角・強調は入れない', doc.querySelectorAll('.sel,.rel,.eh,.bh,.rz,.marq,.src,circle[r="7"]').length, 0);
+    ok('画像に印のバッジが入る', [...doc.querySelectorAll('g.node[data-n="db"] text')].some(t => t.textContent === '新'));
+    ok('画像の線は関節を通る', doc.querySelector(`g.edge[data-e="${be.id}"] path`).getAttribute('d').includes('777,333'));
+    ok('画像に線のラベルが入る', [...doc.querySelectorAll('g.edge text')].some(t => t.textContent === 'enqueue'));
+    document.getElementById('bImg').click();
+    eq('「画像を出す」で窓が開く', document.getElementById('imgModal').style.display, 'flex');
+    ok('窓に画像の見本が出る', document.getElementById('imgPreview').src.startsWith('data:image/svg+xml'));
+    ok('窓に枠の出どころ (中身の外接矩形) が出る', document.getElementById('imgInfo').textContent.includes('中身の外接矩形'), document.getElementById('imgInfo').textContent);
+    blur(); key('Escape');
+    eq('Esc で窓が閉じる', document.getElementById('imgModal').style.display, 'none');
+    eq('PNG の大きさは枠 × 倍率', pngSize({ x: 0, y: 0, w: 100.4, h: 50 }, 2), { w: 201, h: 100 });
+
+    // PCB-style auto-routing
+    esc();
+    document.getElementById('bLR').click();
+    eq('左→右に並べ直すと従来どおり直線リセット (pts なし)', S.edges.every(e => !e.pts || !e.pts.length), true);
+    eq('自動配線トグルは既定 OFF', [autoRoute, document.getElementById('bAutoRoute').classList.contains('on')], [false, false]);
+
+    const beforeRoute = JSON.stringify(S.edges.map(e => e.pts || null));
+    document.getElementById('bRoute').click();
+    ok('「配線を整える」で関節 (pts) が生成される', S.edges.some(e => e.pts && e.pts.length > 0));
+    eq('自動配線後の全エッジが直交し、ノード内部を貫通しない', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+    const workerOutYs = S.edges.filter(e => e.from === 'worker').map(e => edgePoly(e, nodeById(e.from), nodeById(e.to), null)[0].y);
+    eq('同一辺の複数ピンがすべて別の座標に分離される', new Set(workerOutYs).size, workerOutYs.length);
+    const routedSvg = imageSvg(S, contentBox(S)), routedDoc = new DOMParser().parseFromString(routedSvg, 'image/svg+xml');
+    eq('自動配線後の imageSvg() が有効な XML で全線を含む', [routedDoc.querySelector('parsererror'), routedDoc.querySelectorAll('g.edge').length], [null, S.edges.length]);
+    blur(); key('z', { ctrl: true });
+    eq('「配線を整える」は Ctrl+Z で 1 回で戻る', JSON.stringify(S.edges.map(e => e.pts || null)), beforeRoute);
+
+    // Multi / bidirectional edges
+    const multiSt = {
+      groups: [],
+      nodes: [
+        { id: 'a', label: 'A', sub: '', kind: 'service', x: 60, y: 120, w: 170, h: 60, status: 'keep', note: '' },
+        { id: 'b', label: 'B', sub: '', kind: 'service', x: 360, y: 120, w: 170, h: 60, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'm1', from: 'a', to: 'b', label: 'req1', dashed: false, status: 'keep', note: '' },
+        { id: 'm2', from: 'a', to: 'b', label: 'req2', dashed: false, status: 'keep', note: '' },
+        { id: 'm3', from: 'b', to: 'a', label: 'res', dashed: true, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(multiSt);
+    const mPolys = multiSt.edges.map(e => edgePoly(e, multiSt.nodes.find(n => n.id === e.from), multiSt.nodes.find(n => n.id === e.to), null));
+    const mYs = mPolys.map(p => p[0].y);
+    eq('双方向・多重エッジがすべて直交かつ別レーンに分離される', [checkOrthoAndNoPen(multiSt), new Set(mYs).size], [{ nonOrtho: 0, pen: 0 }, 3]);
+
+    // Overlapping nodes fallback
+    const overlapSt = {
+      groups: [],
+      nodes: [
+        { id: 'o1', label: 'O1', sub: '', kind: 'service', x: 100, y: 100, w: 170, h: 60, status: 'keep', note: '' },
+        { id: 'o2', label: 'O2', sub: '', kind: 'service', x: 120, y: 110, w: 170, h: 60, status: 'keep', note: '' }
+      ],
+      edges: [{ id: 'oe1', from: 'o1', to: 'o2', label: '', dashed: false, status: 'keep', note: '' }]
+    };
+    autoRouteEdges(overlapSt);
+    ok('重なったノード配置でも例外なく配線が完走する', overlapSt.edges[0].from === 'o1' && overlapSt.edges[0].to === 'o2');
+
+    // Auto-route toggle ON
+    esc();
+    document.getElementById('bAutoRoute').click();
+    eq('自動配線トグル ON になる', [autoRoute, document.getElementById('bAutoRoute').classList.contains('on')], [true, true]);
+    const apiBefore = { x: nodeById('api').x, y: nodeById('api').y }, edgesBeforeDrag = JSON.stringify(S.edges.map(e => e.pts || null));
+    const apiC = nodeAtC('api');
+    dragTo(apiC, { x: apiC.x, y: apiC.y + 50 });
+    ok('自動配線 ON で箱を動かすと自動で直交配線される', S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0);
+    const targetE = S.edges.find(e => e.from === 'api' && e.to === 'queue');
+    const ptsBeforeManual = (targetE.pts || []).length;
+    sel = { t: 'e', id: targetE.id }; renderAll();
+    const tPoly = edgePoly(targetE, nodeById(targetE.from), nodeById(targetE.to), null);
+    const segMid = toClient((tPoly[0].x + tPoly[1].x) / 2, (tPoly[0].y + tPoly[1].y) / 2);
+    fresh(); press(segMid); press(segMid);
+    eq('自動配線 ON でも手動の関節追加が上書きされない', (targetE.pts || []).length, ptsBeforeManual + 1);
+    blur(); key('z', { ctrl: true });
+    blur(); key('z', { ctrl: true });
+    eq('自動配線 ON の箱移動も Ctrl+Z 1 回で位置と配線が戻る', [nodeById('api').x, nodeById('api').y, JSON.stringify(S.edges.map(e => e.pts || null))], [apiBefore.x, apiBefore.y, edgesBeforeDrag]);
+    document.getElementById('bAutoRoute').click();
+    eq('自動配線トグル OFF に戻せる', autoRoute, false);
+    document.getElementById('bLR').click();
+    eq('自動配線後の「左→右に並べ直す」も直線リセットのまま', S.edges.every(e => !e.pts || !e.pts.length), true);
+  }
+
+  function tricky() {
+    setLang('ja');
+    ok('題に <\/script> と & を含んでも組める', document.title.startsWith('題に <\/script> と & を含む図'), document.title);
+    const a1 = document.querySelector('[data-n="a1"] text');
+    eq('箱の名前に <\/script> と <b> がそのまま出る', a1 && a1.textContent, '<\/script><b>x</b>');
+    eq('名前の <b> は要素にならない', document.querySelectorAll('svg b').length, 0);
+    eq('保存のキーは図の id から作る', KEY, 'arch-diagram-editor:tricky-test');
+    const legendText = document.querySelector('.legend').textContent;
+    ok('種類を差し替えると凡例も変わる', legendText.includes('サービス (差し替え)') && legendText.includes('保管 (差し替え)') && !legendText.includes('利用者'), legendText);
+    eq('round の種類は角が丸い', document.querySelector('[data-n="b1"] rect.body').getAttribute('rx'), '18');
+    eq('差し替えた種類の色が CSS 変数になる', getComputedStyle(document.documentElement).getPropertyValue('--k-svc').trim(), '#ddeeff');
+    const g = id => S.groups.find(x => x.id === id);
+    ok('座標の無い箱は group のグループの中に並ぶ', inside(nodeById('a1'), g('ga')) && inside(nodeById('a2'), g('ga')) && inside(nodeById('b1'), g('gb')));
+    ok('JSON の順に上→下', nodeById('a1').y < nodeById('a2').y);
+    ok('グループの外の箱は左', nodeById('free').x < g('ga').x);
+    eq('補足は改行で 2 行', document.querySelectorAll('[data-n="b1"] text.sub').length, 2);
+    eq('線のラベルの <!-- もそのまま', S.edges[0].label, '<!-- 注釈 -->');
+    ok('出どころが文字列でも見出しに出る', diffText() === '元の図から変更はありません。' && sourceText() === '手で書いた図 (テスト用)', sourceText());
+    throwsWith('知らない種類は誤り', () => normalize({ nodes: [{ id: 'x', kind: 'nope' }] }, KINDS), '種類「nope」は kinds にありません');
+    throwsWith('重なった id は誤り', () => normalize({ nodes: [{ id: 'x', kind: 'svc' }, { id: 'x', kind: 'svc' }] }, KINDS), '「x」が重なっています');
+    throwsWith('無い箱を指す線は誤り', () => normalize({ nodes: [{ id: 'x', kind: 'svc' }], edges: [['x', 'y']] }, KINDS), '「y」は nodes にありません');
+    throwsWith('無いグループは誤り', () => normalize({ nodes: [{ id: 'x', kind: 'svc', group: 'zz' }] }, KINDS), 'group「zz」は groups にありません');
+    throwsWith('keep なのに座標が無いのは誤り', () => normalize({ layout: 'keep', nodes: [{ id: 'x', kind: 'svc' }] }, KINDS), '「x」に x・y がありません');
+    eq('全部に座標があれば layout を省いても keep', normalize({ nodes: [{ id: 'x', kind: 'svc', x: 333, y: 444 }] }, KINDS).nodes[0].x, 333);
+    eq('図の JSON の frame を読む', META.frame, { x: -20, y: 0, w: 900, h: 500 });
+    eq('「JSON を出す」も frame を持つ', exportData().frame, { x: -20, y: 0, w: 900, h: 500 });
+    ok('frame があれば画像はその枠で切る', imageSvg(S, META.frame).includes('viewBox="-20 0 900 500"'));
+    document.getElementById('bImg').click();
+    ok('窓に枠の出どころ (frame) が出る', document.getElementById('imgInfo').textContent.includes('図の JSON の frame (x -20, y 0, 900 × 500)'), document.getElementById('imgInfo').textContent);
+    closeImage();
+    throwsWith('frame の幅が 0 以下は誤り', () => normalize({ frame: { x: 0, y: 0, w: 0, h: 10 }, nodes: [{ id: 'x', kind: 'svc' }] }, KINDS), 'frame は');
+    throwsWith('frame の欠けは誤り', () => normalize({ frame: { x: 0, y: 0, w: 10 }, nodes: [{ id: 'x', kind: 'svc' }] }, KINDS), 'frame は');
+    const wf = withFrame({ id: 'a', title: 't', frame: { x: 1 }, nodes: [{ id: 'n' }], edges: [['n', 'n']] }, { x: 0, y: 0, w: 10, h: 20 });
+    eq('frame は id・title の後ろに置き直す', Object.keys(wf), ['id', 'title', 'frame', 'nodes', 'edges']);
+    eq('書き戻す JSON は配列を 1 要素 1 行', prettyJson(wf), '{\n  "id": "a",\n  "title": "t",\n  "frame": {"x":0,"y":0,"w":10,"h":20},\n  "nodes": [\n    {"id":"n"}\n  ],\n  "edges": [\n    ["n","n"]\n  ]\n}\n');
+  }
+
+  function stale() {
+    const noticeEl = document.getElementById('notice');
+    eq('組み直した後は知らせの帯が出る', noticeEl.hidden, false);
+    eq('保存してある編集はそのまま', S.nodes.map(n => n.id), ['only']);
+    eq('選ぶまでは保存の base を書き換えない', JSON.parse(localStorage.getItem(KEY)).base, 'deadbeef');
+    document.getElementById('nRestart').click();
+    eq('「新しい元の図から始め直す」で元の図になる', S.nodes.length, INITIAL.nodes.length);
+    eq('帯が閉じる', noticeEl.hidden, true);
+    eq('保存の base が今の元の図になる', JSON.parse(localStorage.getItem(KEY)).base, BASE);
+    key('z', { ctrl: true });
+    eq('始め直しも Ctrl+Z で戻る', S.nodes.map(n => n.id), ['only']);
+  }
+
+  function broken() {
+    const box = document.getElementById('load-error');
+    ok('誤った JSON は誤りの欄を出す', !!box);
+    const t = box ? box.textContent : '';
+    ok('誤りの欄に重なった id', t.includes('a') && (t.includes('重なっています') || t.includes('Duplicate')), t);
+    ok('誤りの欄に知らない種類', t.includes('nope'), t);
+    ok('誤りの欄に無い箱を指す線', t.includes('zz'), t);
+    ok('誤りの欄に誤った frame', t.includes('frame'), t);
+    eq('エディタは隠れる', document.getElementById('app').hidden, true);
+  }
+
+  function layers() {
+    setLang('ja');
+    throwsWith('layers が配列でないと誤り', () => normalize({ layers: 'bad', nodes: [{ id: 'a' }] }, KINDS), 'layers (レイヤー) は配列');
+    throwsWith('レイヤーの id 欠落は誤り', () => normalize({ layers: [{ label: 'X' }], nodes: [{ id: 'a' }] }, KINDS), 'id がありません');
+    throwsWith('レイヤーの id 重複は誤り', () => normalize({ layers: [{ id: 'x', label: 'A' }, { id: 'x', label: 'B' }], nodes: [{ id: 'a' }] }, KINDS), '「x」が重なっています');
+    throwsWith('レイヤーの不正 color は誤り', () => normalize({ layers: [{ id: 'x', label: 'A', color: 'url(x)' }], nodes: [{ id: 'a' }] }, KINDS), '色として読めません');
+    throwsWith('箱の未知レイヤー id は誤り', () => normalize({ layers: [{ id: 'x', label: 'A' }], nodes: [{ id: 'a', layers: ['nope'] }] }, KINDS), '「nope」は layers にありません');
+    throwsWith('線の未知レイヤー id は誤り', () => normalize({ layers: [{ id: 'x', label: 'A' }], nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b', layers: ['nope'] }] }, KINDS), '「nope」は layers にありません');
+    throwsWith('箱の layers が配列でないと誤り', () => normalize({ layers: [{ id: 'x', label: 'A' }], nodes: [{ id: 'a', layers: 'x' }] }, KINDS), 'layers は配列');
+    const deduped = normalize({ layers: [{ id: 'x', label: 'A' }], nodes: [{ id: 'a', layers: ['x', 'x'] }, { id: 'b', layers: [] }] }, KINDS);
+    eq('重複レイヤーを除去し空配列は省略する', [deduped.nodes[0].layers, deduped.nodes[1].layers], [['x'], undefined]);
+
+    eq('レイヤー付き図ではレイヤーバーが自動表示される', document.getElementById('layerBar').hidden, false);
+    eq('レイヤーチップが 3 つ並ぶ', document.querySelectorAll('#layerBar [data-lv-id]').length, 3);
+    eq('初期は全表示', layerView.all, true);
+    eq('全表示では dim も context も 0 件', [document.querySelectorAll('.lv-dim').length, document.querySelectorAll('.lv-context').length], [0, 0]);
+    ok('色付きレイヤーの線にレイヤー色が付く', document.querySelector('[data-e="e-flow-2"] path.ln').getAttribute('style')?.includes('#2563eb'));
+
+    document.querySelector('#layerBar [data-lv-id="flow"]').click();
+    eq('flow クリックで flow のみ選択・共通 OFF', [layerView.all, [...layerView.active], layerView.showBase], [false, ['flow'], false]);
+    const clsOf = id => document.querySelector(`[data-n="${id}"]`)?.classList;
+    ok('flow 所属ノードは通常表示', !clsOf('queue').contains('lv-dim') && !clsOf('queue').contains('lv-context') && !clsOf('worker').contains('lv-dim') && !clsOf('store').contains('lv-dim'));
+    ok('flow の線の端点ノード (web/api/db) は自動強調 (lv-context)', clsOf('web').contains('lv-context') && clsOf('api').contains('lv-context') && clsOf('db').contains('lv-context'));
+    ok('端点自動強調ノードにハロー枠と「端点」タグが出る', !!document.querySelector('[data-n="web"] rect.ctx-halo') && document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent === '端点');
+    ok('対象外ノード (user/lb/idp/extapi) は薄く表示 (lv-dim)', ['user', 'lb', 'idp', 'extapi'].every(id => clsOf(id).contains('lv-dim')));
+    ok('対象外エッジは lv-dim、flow エッジは通常表示', document.querySelector('[data-e="e-auth-1"]').classList.contains('lv-dim') && !document.querySelector('[data-e="e-flow-1"]').classList.contains('lv-dim'));
+
+    document.querySelector('#layerBar [data-lv-id="auth"]').click();
+    eq('auth 追加クリックで 2 レイヤー重ね表示', [...layerView.active].sort(), ['auth', 'flow']);
+    ok('auth 追加で idp が通常表示、lb が端点自動強調に昇格', !clsOf('idp').contains('lv-dim') && !clsOf('idp').contains('lv-context') && clsOf('lb').contains('lv-context'));
+
+    document.querySelector('#layerBar [data-lv="base"]').click();
+    eq('共通チップクリックで共通 ON', layerView.showBase, true);
+    ok('共通 ON で user/lb/web/db が通常表示になる', ['user', 'lb', 'web', 'db'].every(id => !clsOf(id).contains('lv-dim') && !clsOf(id).contains('lv-context')));
+
+    document.querySelector('#layerBar [data-lv-id="api"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    eq('ダブルクリックで api を単独表示 (ソロ)', [layerView.all, [...layerView.active], layerView.showBase], [false, ['api'], false]);
+    ok('api ソロで web と idp が端点自動強調', clsOf('web').contains('lv-context') && clsOf('idp').contains('lv-context'));
+    document.querySelector('#layerBar [data-lv-id="flow"]').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    eq('Alt+クリックで flow を単独表示 (ソロ)', [layerView.all, [...layerView.active], layerView.showBase], [false, ['flow'], false]);
+
+    esc();
+    const idp0 = { ...nodeById('idp') };
+    dragTo(nodeAtC('idp'), { x: nodeAtC('idp').x + 40, y: nodeAtC('idp').y + 20 });
+    eq('dim ノードはドラッグしても動かない・選択されない', [nodeById('idp').x, nodeById('idp').y, sel], [idp0.x, idp0.y, null]);
+    const r = cv.getBoundingClientRect();
+    dragTo({ x: r.left + 3, y: r.top + 3 }, { x: r.right - 3, y: r.bottom - 3 });
+    eq('範囲選択に dim ノードは含まれない (normal 3 + context 3 = 6)', multi.size, 6);
+    ok('範囲選択に idp は入らない', !multi.has('idp'));
+    esc();
+
+    document.querySelector('#layerBar [data-hm="hide"]').click();
+    eq('hide モードで非表示ノード・エッジが DOM から消える', [document.querySelector('[data-n="idp"]'), document.querySelector('[data-e="e-auth-1"]'), document.querySelectorAll('[data-n]').length], [null, null, 6]);
+    document.querySelector('#layerBar [data-hm="dim"]').click();
+    eq('dim モードに戻すと全ノードが DOM に戻る', document.querySelectorAll('[data-n]').length, 10);
+
+    const nBefore = S.nodes.length;
+    addNode(200, 200);
+    eq('flow 単独表示中の新規ノードに flow が自動付与される', S.nodes[S.nodes.length - 1].layers, ['flow']);
+    blur(); key('z', { ctrl: true });
+    eq('自動付与ノードも Ctrl+Z で戻る', S.nodes.length, nBefore);
+
+    esc();
+    const eBefore = S.edges.length;
+    key('e');
+    press(nodeAtC('queue')); fresh(); press(nodeAtC('store'));
+    eq('flow 単独表示中の新規エッジに flow が自動付与される', S.edges[S.edges.length - 1].layers, ['flow']);
+    blur(); key('z', { ctrl: true });
+    eq('自動付与エッジも Ctrl+Z で戻る', S.edges.length, eBefore);
+
+    document.querySelector('#layerBar [data-lv="all"]').click();
+    eq('「すべて」ボタンで全表示に戻る', layerView.all, true);
+    addNode(200, 200);
+    eq('全表示中の新規ノードはレイヤー未指定 (共通)', S.nodes[S.nodes.length - 1].layers, undefined);
+    blur(); key('z', { ctrl: true });
+
+    esc();
+    press(nodeAtC('user'));
+    const chk = panel.querySelector('input[data-layer="auth"]');
+    ok('右パネルにレイヤーチェックボックスが出る', !!chk);
+    chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('チェックでノードにレイヤーを付与できる', nodeById('user').layers, ['auth']);
+    ok('diffText() にノードのレイヤー変更が出る', diffText().includes('レイヤー 共通→権限・認証'), diffText());
+    blur(); key('z', { ctrl: true });
+    eq('レイヤー付与も Ctrl+Z で戻る', nodeById('user').layers, undefined);
+
+    esc();
+    press(nodeAtC('user')); fresh(); press(nodeAtC('lb'), { shift: true });
+    const bchk = panel.querySelector('input[data-bulk-layer="api"]');
+    ok('複数選択時にレイヤーまとめチェックが出る', !!bchk);
+    bchk.checked = true; bchk.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('複数選択でまとめてレイヤーを付与できる', [nodeById('user').layers, nodeById('lb').layers], [['api'], ['api']]);
+    blur(); key('z', { ctrl: true });
+    eq('まとめレイヤー付与も Ctrl+Z で戻る', [nodeById('user').layers, nodeById('lb').layers], [undefined, undefined]);
+
+    const ex = exportData();
+    eq('exportData() に layers が含まれる', ex.layers.map(l => l.id), ['auth', 'flow', 'api']);
+    const re = normalize(JSON.parse(JSON.stringify(ex)), KINDS);
+    eq('exportData() を再 normalize() してもレイヤーが復元される', [re.layers.length, re.nodes.find(n => n.id === 'api').layers], [3, ['auth', 'api']]);
+
+    esc();
+    document.getElementById('bLayerMgr').click();
+    eq('レイヤー管理モーダルが開く', document.getElementById('layerModal').style.display, 'flex');
+    document.getElementById('lmNewLabel').value = '監視';
+    document.getElementById('lmNewId').value = 'obs';
+    document.getElementById('lmNewColor').value = '#16a34a';
+    document.getElementById('lmAddBtn').click();
+    eq('レイヤーを追加できる', S.layers.map(l => l.id), ['auth', 'flow', 'api', 'obs']);
+    ok('diffText() にレイヤー追加が出る', diffText().includes('足した: **監視** (obs)'), diffText());
+    renameLayer('obs', '可観測性');
+    recolorLayer('obs', '#ca8a04');
+    eq('レイヤーの名前・色を変更できる', [S.layers[3].label, S.layers[3].color], ['可観測性', '#ca8a04']);
+    deleteLayer('auth');
+    eq('レイヤー削除で定義と全要素の所属から外れる', [S.layers.map(l => l.id), nodeById('api').layers, nodeById('idp').layers, S.edges.find(e => e.id === 'e-auth-1').layers], [['flow', 'api', 'obs'], ['api'], undefined, undefined]);
+    closeLayerModal();
+    blur(); key('z', { ctrl: true });
+    eq('レイヤー削除も Ctrl+Z で定義・所属とも戻る', [S.layers.some(l => l.id === 'auth'), nodeById('api').layers, nodeById('idp').layers], [true, ['auth', 'api'], ['auth']]);
+    key('z', { ctrl: true }); key('z', { ctrl: true }); key('z', { ctrl: true });
+    eq('初期レイヤー 3 件に戻る', S.layers.map(l => l.id), ['auth', 'flow', 'api']);
+
+    const fr = contentBox(S);
+    const svgAll = imageSvg(S, fr), docAll = new DOMParser().parseFromString(svgAll, 'image/svg+xml');
+    eq('全表示 imageSvg() は XML として有効で全 10 ノード', [docAll.querySelector('parsererror'), docAll.querySelectorAll('g.node').length], [null, 10]);
+    ok('全表示 imageSvg() にレイヤー色が入る', svgAll.includes('stroke="#2563eb"'));
+
+    const svgDim = imageSvg(S, fr, { layers: ['flow'], base: false, hidden: 'dim' });
+    const docDim = new DOMParser().parseFromString(svgDim, 'image/svg+xml');
+    eq('dim フィルター imageSvg() の内訳 (全 10 / context 3 / dim 4)', [docDim.querySelectorAll('g.node').length, docDim.querySelectorAll('g.node.lv-context').length, docDim.querySelectorAll('g.node.lv-dim').length], [10, 3, 4]);
+    ok('dim フィルター imageSvg() の端点ノードに「端点」タグが入る', svgDim.includes('>端点</text>'));
+
+    const svgHide = imageSvg(S, fr, { layers: ['flow'], base: false, hidden: 'hide' });
+    const docHide = new DOMParser().parseFromString(svgHide, 'image/svg+xml');
+    eq('hide フィルター imageSvg() では非表示ノード・エッジが除外される', [docHide.querySelectorAll('g.node').length, docHide.querySelectorAll('g.edge').length, docHide.querySelector('g.node[data-n="idp"]')], [6, 5, null]);
+
+    soloLayer('flow');
+    document.getElementById('bImg').click();
+    ok('「画像を出す」の情報欄に現在のレイヤー状態が出る', document.getElementById('imgInfo').textContent.includes('表示レイヤー: データの流れ'), document.getElementById('imgInfo').textContent);
+    ok('「画像を出す」の SVG に現在のフィルター状態が反映される', imgCur.svg.includes('lv-context') && imgCur.svg.includes('lv-dim'));
+    closeImage();
+
+    esc();
+    setAllLayers();
+    const layersBefore = S.edges.map(e => [e.id, e.layers ? [...e.layers] : null]);
+    document.getElementById('bRoute').click();
+    eq('配線を整えても各エッジの layers 属性は維持される', S.edges.map(e => [e.id, e.layers ? [...e.layers] : null]), layersBefore);
+    ok('配線を整えると直交経路 (pts) が生成される', S.edges.some(e => e.pts && e.pts.length >= 1));
+    soloLayer('flow');
+    press(nodeAtC('api'));
+    ok('自動配線後の flow 単独表示で dim エッジに rel が付かず、flow エッジに rel が付く',
+      !document.querySelector('[data-e="e-api-1"]').classList.contains('rel') &&
+      document.querySelector('[data-e="e-api-1"]').classList.contains('lv-dim') &&
+      document.querySelector('[data-e="e-flow-2"]').classList.contains('rel'));
+    esc();
+    ok('自動配線後も非選択の色付きレイヤー線にレイヤー色が残る', document.querySelector('[data-e="e-flow-2"] path.ln').getAttribute('style')?.includes('#2563eb'));
+    const svgRoutedDim = imageSvg(S, contentBox(S), { layers: ['flow'], base: false, hidden: 'dim' });
+    const docRoutedDim = new DOMParser().parseFromString(svgRoutedDim, 'image/svg+xml');
+    eq('自動配線後の dim imageSvg() が正常で context 3 / dim 4 を保つ',
+      [docRoutedDim.querySelector('parsererror'), docRoutedDim.querySelectorAll('g.node.lv-context').length, docRoutedDim.querySelectorAll('g.node.lv-dim').length],
+      [null, 3, 4]);
+    const svgRoutedHide = imageSvg(S, contentBox(S), { layers: ['flow'], base: false, hidden: 'hide' });
+    const docRoutedHide = new DOMParser().parseFromString(svgRoutedHide, 'image/svg+xml');
+    eq('自動配線後の hide imageSvg() が非表示要素を除いて正常描画する',
+      [docRoutedHide.querySelector('parsererror'), docRoutedHide.querySelectorAll('g.node').length, docRoutedHide.querySelectorAll('g.edge').length],
+      [null, 6, 5]);
+    blur(); key('z', { ctrl: true });
+    eq('自動配線も Ctrl+Z で元に戻せる', S.edges.every(e => !e.pts), true);
+  }
+
+  function standalone() {
+    // 1. Standalone startup without embedded JSON
+    eq('Standalone mode starts without #load-error', document.getElementById('load-error'), null);
+    eq('Standalone flag is true', STANDALONE, true);
+    eq('App container is visible', document.getElementById('app').hidden, false);
+    eq('Default sample is ecommerce-layers (13 nodes, 4 groups, 21 edges, 4 layers)',
+      [META.id, S.nodes.length, S.groups.length, S.edges.length, S.layers.length],
+      ['example-ecommerce-layers', 13, 4, 21, 4]);
+    ok('Default sample starts pre-routed orthogonally without node penetration',
+      S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0,
+      JSON.stringify(checkOrthoAndNoPen(S)));
+
+    // 2. Bilingual UI toggle (EN <-> JA)
+    setLang('en');
+    eq('English mode sets html lang="en" and bLang shows JA',
+      [document.documentElement.lang, document.getElementById('bLang').textContent, document.getElementById('bLoad').textContent],
+      ['en', 'JA', 'Load JSON']);
+    soloLayer('flow');
+    eq('English context endpoint tag is END',
+      document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, 'END');
+    nodeById('order').status = 'change';
+    renderAll();
+    ok('English diff Markdown uses English headings', diffText().startsWith('## Architecture Diagram Changes'), diffText().slice(0, 60));
+
+    document.getElementById('bLang').click();
+    eq('Clicking bLang switches to Japanese and persists localStorage',
+      [LANG, document.documentElement.lang, localStorage.getItem(LANG_KEY), document.getElementById('bLang').textContent, document.getElementById('bLoad').textContent],
+      ['ja', 'ja', 'ja', 'EN', 'JSON を読む']);
+    eq('Japanese context endpoint tag is 端点',
+      document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, '端点');
+    ok('Japanese diff Markdown uses Japanese headings', diffText().startsWith('## 構成図の変更案'), diffText().slice(0, 60));
+    setAllLayers();
+
+    // 3. Built-in sample switcher
+    const selSample = document.getElementById('sSample');
+    eq('Sample dropdown has 5 samples + placeholder', selSample.options.length, 6);
+    selSample.value = 'webapp-layers';
+    selSample.dispatchEvent(new Event('change'));
+    eq('Switching to webapp-layers updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-layers', 10, 3]);
+    selSample.value = 'webapp-after';
+    selSample.dispatchEvent(new Event('change'));
+    eq('Switching to webapp-after updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-after', 11, 0]);
+    selSample.value = 'ecommerce-layers';
+    selSample.dispatchEvent(new Event('change'));
+    eq('Switching back to ecommerce-layers restores 4-layer diagram', [META.id, S.nodes.length, S.layers.length], ['example-ecommerce-layers', 13, 4]);
+
+    // 4. Load JSON modal: open as new diagram with custom kinds + replace mode
+    document.getElementById('bLoad').click();
+    eq('Load modal opens with file bar visible and download hidden',
+      [document.getElementById('modal').style.display, document.getElementById('mLoadBar').hidden, document.getElementById('mDownload').hidden],
+      ['flex', false, true]);
+    eq('Default load mode is "new"', document.querySelector('input[name="loadMode"]:checked')?.value, 'new');
+
+    const customDoc = {
+      id: 'custom-loaded',
+      title: 'Custom Loaded Architecture',
+      kinds: {
+        customSvc: { name: 'Custom Service', color: '#ffddcc', dark: '#442211', round: true }
+      },
+      groups: [{ id: 'cg1', label: 'Custom Group' }],
+      nodes: [
+        { id: 'cn1', label: 'Alpha', kind: 'customSvc', group: 'cg1' },
+        { id: 'cn2', label: 'Beta', kind: 'customSvc', group: 'cg1' }
+      ],
+      edges: [['cn1', 'cn2', 'gRPC']]
+    };
+    document.getElementById('mText').value = JSON.stringify(customDoc);
+    document.getElementById('mOk').click();
+    eq('Loading as new diagram switches META, KEY, nodes, and closes modal',
+      [document.getElementById('modal').style.display, META.id, META.title, KEY, S.nodes.length],
+      ['none', 'custom-loaded', 'Custom Loaded Architecture', 'arch-diagram-editor:custom-loaded', 2]);
+    eq('Custom kinds CSS variable and legend update on new diagram load',
+      [getComputedStyle(document.documentElement).getPropertyValue('--k-customSvc').trim(),
+       document.querySelector('[data-n="cn1"] rect.body').getAttribute('rx'),
+       document.querySelector('.legend').textContent.includes('Custom Service')],
+      ['#ffddcc', '18', true]);
+    eq('New diagram resets diff baseline to no changes', diffText(), T('diffNone'));
+
+    // Replace mode keeps META & INITIAL and supports Undo
+    document.getElementById('bLoad').click();
+    document.querySelector('input[name="loadMode"][value="replace"]').checked = true;
+    const replaced = {
+      id: 'ignored-id',
+      title: 'Ignored Title',
+      nodes: [{ id: 'cn1', label: 'Alpha Replaced', kind: 'customSvc', x: 50, y: 50 }],
+      edges: []
+    };
+    document.getElementById('mText').value = JSON.stringify(replaced);
+    document.getElementById('mOk').click();
+    eq('Replace mode keeps META.id and swaps S', [META.id, S.nodes.length, nodeById('cn1').label], ['custom-loaded', 1, 'Alpha Replaced']);
+    ok('Replace mode shows diff against original INITIAL', diffText().includes('Beta'), diffText());
+    blur(); key('z', { ctrl: true });
+    eq('Replace mode is undoable with Ctrl+Z', [S.nodes.length, nodeById('cn1').label], [2, 'Alpha']);
+
+    // 5. Export JSON modal download button visibility
+    document.getElementById('bJson').click();
+    eq('Export JSON modal shows Download .json button',
+      [document.getElementById('modal').style.display, document.getElementById('mDownload').hidden, document.getElementById('mLoadBar').hidden],
+      ['flex', false, true]);
+    const parsedExport = JSON.parse(document.getElementById('mText').value);
+    eq('Export JSON modal contains valid current diagram JSON', [parsedExport.id, parsedExport.nodes.length], ['custom-loaded', 2]);
+    document.getElementById('mClose').click();
+
+    document.getElementById('bDiff').click();
+    eq('Export Diff modal hides Download .json button', document.getElementById('mDownload').hidden, true);
+    document.getElementById('mClose').click();
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, standalone };
+  window.addEventListener('load', () => setTimeout(() => {
+    try {
+      if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
+      suites[window.ARCH_TEST]();
+    } catch (e) {
+      ok('No test runner exception', false, e && (e.stack || e));
+    }
+    finish();
+  }, 300));
+})();
