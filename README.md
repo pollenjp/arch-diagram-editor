@@ -6,7 +6,7 @@
 
 Single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management. Open the web app, load your local `.json` diagram (via file picker, drag-and-drop, or paste), rearrange boxes and layers interactively, and export Markdown diffs, JSON, SVG, or PNG — all directly in your browser.
 
-> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server.
+> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
 
 ![Animated preview of arch-diagram-editor running locally in a browser: a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim and connected base nodes highlight with END endpoint tags, before returning to the full view.](docs/images/readme-hero.en.svg)
 
@@ -18,7 +18,8 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
 - **Interactive editing** — Drag nodes (5px snap) and groups (header moves contained nodes), marquee or Shift+click multi-select, connect edges (`E`), wrap groups (`G`), reconnect edge endpoints, add/remove bend points by double-clicking, duplicate (`Ctrl+D`), and undo (`Ctrl+Z`).
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
-- **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language, with instant `EN` / `JA` toggle in the header.
+- **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner.
+- **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Built-in sample gallery** — Explore 5 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges).
 
 ## Quick Start
@@ -26,7 +27,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 ### Use in your browser (recommended)
 
 1. Open **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)** (or open `index.html` directly from a local clone).
-2. Click **Load JSON** — or drag and drop any `.json` diagram file onto the page.
+2. Click **Load JSON** — or drag and drop any `.json` diagram file onto the page. (If a button is not visible, click **▾** at the right end of the toolbar to show them all.)
 3. Edit interactively:
    - Drag nodes or group headers; double-click empty space to add a node.
    - Click **Auto-route** to neatly route edges orthogonally.

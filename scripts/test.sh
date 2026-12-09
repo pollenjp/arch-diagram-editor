@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 #
 # Full test suite for arch-diagram-editor:
-# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone)
+# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -60,11 +60,11 @@ inject() {
 }
 
 run_page() {
-  local suite_name=$1 page=$2 query=${3:-} dump result url
+  local suite_name=$1 page=$2 query=${3:-} size=${4:-1400,900} dump result url
   dump=${work}/${suite_name}.dom.html
   url="file://${page}${query}"
   "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
-    --user-data-dir="${work}/profile-${suite_name}" --window-size=1400,900 --virtual-time-budget=20000 \
+    --user-data-dir="${work}/profile-${suite_name}" --window-size="${size}" --virtual-time-budget=20000 \
     --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
   result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
     | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
@@ -109,12 +109,18 @@ run_page broken "${work}/broken.html" "?lang=ja"
 inject "${work}/layers.html" layers
 run_page layers "${work}/layers.html" "?lang=ja"
 
-# 6. Standalone mode (unembedded index.html): default sample, i18n, samples, Load JSON, Download JSON
+# 6. Standalone mode (unembedded index.html): default sample, i18n (LANG menu), samples, Load JSON, Download JSON, toolbar, LOCAL ONLY badge
 cp "${repo_dir}/index.html" "${work}/standalone.html"
 inject "${work}/standalone.html" standalone
 run_page standalone "${work}/standalone.html" "?lang=en"
 
-# 7. Headless export CLI tests
+# 7. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
+#    remembered expanded toolbar, LANG menu, LOCAL ONLY tooltip, canvas hint, full-width canvas
+cp "${repo_dir}/index.html" "${work}/header.html"
+inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open')"
+run_page header "${work}/header.html" "?lang=ja" 500,812
+
+# 8. Headless export CLI tests
 echo "## export"
 check() {
   local label=$1
@@ -252,7 +258,7 @@ else
   echo "# pwsh not available; skipping export.ps1 parity checks"
 fi
 
-# 8. build.sh / build.ps1 checks
+# 9. build.sh / build.ps1 checks
 echo "## build"
 if "${build}" "${work}/no-such.json" "${work}/x.html" 2>/dev/null; then
   echo "not ok - missing JSON did not fail"

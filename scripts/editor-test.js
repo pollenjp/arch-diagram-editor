@@ -46,6 +46,19 @@
   const throwsWith = (name, fn, part) => {
     try { fn(); ok(name, false, 'did not throw'); } catch (e) { const msg = [].concat(e).join(' / '); ok(name, msg.includes(part), msg); }
   };
+  // ---- Header helpers ----
+  const ALL_TOOLS = ['bAdd', 'bGroup', 'bConnect', 'bDup', 'bDel', 'sep', 'bUndo', 'bFit', 'bLR', 'bRoute', 'bAutoRoute', 'sep',
+    'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'sSample'];
+  const hdrEl = () => document.querySelector('header');
+  const rectOf = el => el.getBoundingClientRect();
+  const tbIds = () => [...document.querySelectorAll('#toolbar > *, #toolbarOverflow > *')].map(el => el.id || el.className);
+  const viewW = () => Math.min(document.documentElement.clientWidth, rectOf(document.documentElement).width);
+  const shown = el => { const cs = getComputedStyle(el), r = rectOf(el); return cs.visibility === 'visible' && cs.display !== 'none' && r.width > 0 && r.height > 0; };
+  const inView = el => { const r = rectOf(el); return r.left >= -0.5 && r.right <= viewW() + 0.5 && r.top >= -0.5; };
+  const textOf = el => el.textContent.replace(/\s+/g, ' ').trim();
+  const keyOn = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const endsBefore = (els, el) => els.every(x => rectOf(x).right <= rectOf(el).left + 0.5);
+  const centerSpread = els => { const c = els.map(x => rectOf(x).top + rectOf(x).height / 2); return c.length ? Math.max(...c) - Math.min(...c) : 0; };
   const checkOrthoAndNoPen = (st) => {
     let nonOrtho = 0, pen = 0;
     st.edges.forEach(e => {
@@ -560,11 +573,15 @@
       S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0,
       JSON.stringify(checkOrthoAndNoPen(S)));
 
-    // 2. Bilingual UI toggle (EN <-> JA)
+    // 2. Bilingual UI via the LANG menu in the top-right corner (EN <-> JA)
+    const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const langItem = code => langMenu.querySelector(`[data-lang="${code}"]`);
     setLang('en');
-    eq('English mode sets html lang="en" and bLang shows JA',
-      [document.documentElement.lang, document.getElementById('bLang').textContent, document.getElementById('bLoad').textContent],
-      ['en', 'JA', 'Load JSON']);
+    eq('English mode sets html lang="en" and the LANG button shows LANG: EN',
+      [document.documentElement.lang, textOf(langBtn), document.getElementById('bLoad').textContent],
+      ['en', 'LANG: EN', 'Load JSON']);
+    ok('LANG button sits in the top-right corner of the header',
+      rectOf(langBtn).right > viewW() - 40 && rectOf(langBtn).bottom <= rectOf(hdrEl()).top + 50, JSON.stringify(rectOf(langBtn)));
     soloLayer('flow');
     eq('English context endpoint tag is END',
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, 'END');
@@ -572,14 +589,34 @@
     renderAll();
     ok('English diff Markdown uses English headings', diffText().startsWith('## Architecture Diagram Changes'), diffText().slice(0, 60));
 
-    document.getElementById('bLang').click();
-    eq('Clicking bLang switches to Japanese and persists localStorage',
-      [LANG, document.documentElement.lang, localStorage.getItem(LANG_KEY), document.getElementById('bLang').textContent, document.getElementById('bLoad').textContent],
-      ['ja', 'ja', 'ja', 'EN', 'JSON を読む']);
+    langBtn.click();
+    eq('Clicking LANG opens the menu with the current language checked and focused',
+      [langMenu.hidden, langBtn.getAttribute('aria-expanded'), langItem('en').getAttribute('aria-checked'), langItem('ja').getAttribute('aria-checked'), document.activeElement === langItem('en')],
+      [false, 'true', 'true', 'false', true]);
+    eq('LANG menu lists English and 日本語', [...langMenu.querySelectorAll('[data-lang]')].map(textOf), ['English', '日本語']);
+    keyOn(langItem('en'), 'ArrowDown');
+    eq('ArrowDown in the menu moves focus to 日本語', document.activeElement === langItem('ja'), true);
+    keyOn(langItem('ja'), 'Enter');
+    eq('Enter on 日本語 switches to Japanese, persists it, closes the menu and refocuses LANG',
+      [LANG, document.documentElement.lang, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), document.getElementById('bLoad').textContent],
+      ['ja', 'ja', 'ja', true, 'false', true, 'LANG: JA', 'JSON を読む']);
     eq('Japanese context endpoint tag is 端点',
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, '端点');
     ok('Japanese diff Markdown uses Japanese headings', diffText().startsWith('## 構成図の変更案'), diffText().slice(0, 60));
     setAllLayers();
+
+    connectMode = true; render();
+    keyOn(langBtn, 'ArrowDown');
+    eq('ArrowDown on LANG opens the menu on the checked language', [langMenu.hidden, document.activeElement === langItem('ja')], [false, true]);
+    keyOn(document.activeElement, 'Escape');
+    eq('Esc closes only the menu (focus back on LANG, connect mode untouched)', [langMenu.hidden, document.activeElement === langBtn, connectMode], [true, true, true]);
+    connectMode = false; render();
+    langBtn.click();
+    panel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
+    eq('Pressing outside the menu closes it', [langMenu.hidden, langBtn.getAttribute('aria-expanded')], [true, 'false']);
+    langBtn.click();
+    langItem('en').click();
+    eq('Clicking English in the menu switches back to English', [LANG, langMenu.hidden, textOf(langBtn)], ['en', true, 'LANG: EN']);
 
     // 3. Built-in sample switcher
     const selSample = document.getElementById('sSample');
@@ -654,9 +691,143 @@
     document.getElementById('bDiff').click();
     eq('Export Diff modal hides Download .json button', document.getElementById('mDownload').hidden, true);
     document.getElementById('mClose').click();
+
+    // 6. One-line toolbar: tools that do not fit wait behind the expand button
+    const tb = document.getElementById('toolbar'), tbo = document.getElementById('toolbarOverflow'), bEx = document.getElementById('bExpand');
+    eq('Toolbar keeps every tool in the original order across the first row and the overflow', tbIds(), ALL_TOOLS);
+    ok('At 1400px some tools overflow, so the expand button is shown collapsed',
+      !bEx.hidden && bEx.getAttribute('aria-expanded') === 'false' && tb.children.length > 0 && tbo.children.length > 0,
+      `${tb.children.length} + ${tbo.children.length}, hidden=${bEx.hidden}`);
+    ok('Collapsed: visible tools sit on one line and end before the expand button',
+      centerSpread([...tb.children]) < 3 && endsBefore([...tb.children], bEx), JSON.stringify([...tb.children].map(x => [x.id, Math.round(rectOf(x).right)])));
+    ok('Collapsed: overflowed tools are hidden and take no height',
+      rectOf(tbo).height === 0 && [...tbo.children].every(x => getComputedStyle(x).visibility === 'hidden'), String(rectOf(tbo).height));
+    const h0 = rectOf(hdrEl()).height;
+    bEx.click();
+    ok('Expand: every overflowed tool shows up below the first row, inside the header',
+      bEx.getAttribute('aria-expanded') === 'true' && rectOf(hdrEl()).height > h0 + 10
+      && [...tbo.children].every(x => shown(x) && inView(x) && rectOf(x).bottom <= rectOf(hdrEl()).bottom + 0.5
+        && rectOf(x).top >= Math.max(...[...tb.children].map(y => rectOf(y).bottom))),
+      JSON.stringify([...tbo.children].map(x => [x.id || x.className, Math.round(rectOf(x).top), getComputedStyle(x).visibility])));
+    eq('Expanded toolbar is remembered', localStorage.getItem('arch-diagram-editor:toolbar'), 'open');
+    bEx.click();
+    eq('Collapse: back to a single line', [bEx.getAttribute('aria-expanded'), Math.round(rectOf(hdrEl()).height), rectOf(tbo).height, localStorage.getItem('arch-diagram-editor:toolbar')],
+      ['false', Math.round(h0), 0, null]);
+    const app = document.getElementById('app');
+    app.style.width = '3600px'; window.dispatchEvent(new Event('resize'));
+    ok('Wide enough for every tool: the expand button disappears', bEx.hidden && tbo.children.length === 0 && tb.children.length === ALL_TOOLS.length,
+      `${tb.children.length} + ${tbo.children.length}, hidden=${bEx.hidden}`);
+    app.style.width = ''; window.dispatchEvent(new Event('resize'));
+    ok('Narrowing the window again brings the expand button back', !bEx.hidden && tbo.children.length > 0 && endsBefore([...tb.children], bEx));
+    // At any width the first row must end before the expand button (or the LOCAL ONLY / LANG group when everything fits),
+    // and it must be as full as possible: the next tool (with the separator before it, if any) would not fit.
+    const outerW = x => { const cs = getComputedStyle(x); return rectOf(x).width + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight); };
+    const rowProblem = () => {
+      const kids = [...tb.children], over = [...tbo.children], gap = parseFloat(getComputedStyle(tb).columnGap) || 0;
+      const limit = Math.min(rectOf(tb).right, (bEx.hidden ? rectOf(document.querySelector('.hdr-end')) : rectOf(bEx)).left);
+      const lastRight = kids.length ? rectOf(kids[kids.length - 1]).right : rectOf(tb).left - gap;
+      if (tbIds().join() !== ALL_TOOLS.join()) return 'order ' + tbIds().join();
+      if (kids.length && kids[kids.length - 1].classList.contains('sep')) return 'first row ends with a separator';
+      if (!kids.every(x => rectOf(x).right <= limit + 0.5)) return `overlap ${Math.round(lastRight)} > ${Math.round(limit)}`;
+      if (bEx.hidden !== (over.length === 0)) return 'expand button out of sync';
+      if (over.length) {
+        let need = gap + outerW(over[0]);
+        if (over[0].classList.contains('sep') && over[1]) need += gap + outerW(over[1]);
+        if (limit - lastRight >= need - 0.5) return `room left ${Math.round(limit - lastRight)} >= ${Math.round(need)}`;
+      }
+      return '';
+    };
+    const sweep = (from, to, step, each) => { const bad = []; for (let w = from; w <= to; w += step) { app.style.width = w + 'px'; window.dispatchEvent(new Event('resize')); const p = each(); if (p) bad.push(`${w}: ${p}`); } app.style.width = ''; window.dispatchEvent(new Event('resize')); return bad; };
+    eq('At every window width the first row ends before the expand button and is as full as possible', sweep(560, 2400, 7, rowProblem), []);
+    eq('Switching language re-measures the toolbar at every width', sweep(560, 2400, 23, () => {
+      setLang('ja'); const ja = rowProblem(); setLang('en'); const en = rowProblem();
+      return ja ? 'ja ' + ja : en ? 'en ' + en : '';
+    }), []);
+
+    // 7. LOCAL ONLY badge with a tooltip that works with hover, keyboard focus and taps
+    const badge = document.getElementById('bSafe'), tip = document.getElementById('safeTip'), badgeWrap = badge.parentElement;
+    ok('Badge says LOCAL ONLY and points to its tooltip as the description',
+      textOf(badge).includes('LOCAL ONLY') && badge.getAttribute('aria-describedby') === tip.id && tip.getAttribute('role') === 'tooltip');
+    ok('Badge sits next to LANG in the top-right corner', rectOf(badge).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(badge).right < 20);
+    eq('Tooltip is hidden at first', shown(tip), false);
+    badgeWrap.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    ok('Hovering the badge shows the tooltip inside the window', shown(tip) && inView(tip), JSON.stringify(rectOf(tip)));
+    const bx = rectOf(badge).left + rectOf(badge).width / 2, gapYs = [], blockedXs = [];
+    for (let y = rectOf(badge).top + 2; y < rectOf(tip).top + 4; y++) { const hit = document.elementFromPoint(bx, y); if (!hit || !badgeWrap.contains(hit)) gapYs.push(Math.round(y)); }
+    eq('The pointer can move from the badge down into the tooltip without leaving it', gapYs, []);
+    for (let x = rectOf(langBtn).left + 2; x < rectOf(langBtn).right - 2; x += 4) { if (!langBtn.contains(document.elementFromPoint(x, rectOf(langBtn).bottom - 2))) blockedXs.push(Math.round(x)); }
+    eq('LANG stays clickable while the tooltip is open', blockedXs, []);
+    badgeWrap.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    eq('Moving the pointer away hides the tooltip', shown(tip), false);
+    badge.focus();
+    eq('Keyboard focus shows the tooltip', shown(tip), true);
+    connectMode = true; render();
+    key('Escape');
+    eq('Esc hides the tooltip without leaving connect mode', [shown(tip), connectMode], [false, true]);
+    connectMode = false; render();
+    badge.blur();
+    badge.click();
+    eq('A tap or click keeps the tooltip open', shown(tip), true);
+    panel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
+    eq('Pressing elsewhere closes the tooltip', shown(tip), false);
+    badge.click(); badge.click();
+    eq('A second tap closes the tooltip', shown(tip), false);
+    setLang('ja'); badge.click();
+    ok('Tooltip text follows the UI language (ja)', shown(tip) && hasJapanese(tip.textContent), tip.textContent);
+    badge.click(); setLang('en'); badge.click();
+    ok('Tooltip text follows the UI language (en)', shown(tip) && !hasJapanese(tip.textContent) && tip.textContent.length > 40, tip.textContent);
+    badge.click();
+
+    // 8. The canvas hint floats over the canvas and lets clicks through
+    const hintEl = document.getElementById('hint'), hr = rectOf(hintEl), cwr = rectOf(document.getElementById('canvasWrap'));
+    ok('Hint sits inside the canvas area, not in the header',
+      !hdrEl().contains(hintEl) && hr.height > 0 && hr.left >= cwr.left && hr.right <= cwr.right && hr.top >= cwr.top && hr.bottom <= cwr.bottom, JSON.stringify(hr));
+    eq('Hint does not catch pointer events', document.elementFromPoint(hr.left + hr.width / 2, hr.top + hr.height / 2) === hintEl, false);
+    key('e');
+    eq('Connect mode shows its hint', hintEl.textContent, T('hintConnectSrc'));
+    key('e');
   }
 
-  const suites = { interact, tricky, stale, broken, layers, standalone };
+  function header() {
+    // Runs with ?lang=ja and the expanded toolbar remembered in localStorage. Headless Chromium will not make the window
+    // narrower than 500px (where the mobile media queries already apply), so pin the page itself to a phone width.
+    document.documentElement.style.width = '375px';
+    window.dispatchEvent(new Event('resize'));
+    const tb = document.getElementById('toolbar'), tbo = document.getElementById('toolbarOverflow'), bEx = document.getElementById('bExpand');
+    const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const badge = document.getElementById('bSafe'), tip = document.getElementById('safeTip');
+    const sticksOut = () => [...document.querySelectorAll('#app > *, header *')]
+      .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).right > viewW() + 0.5)
+      .map(x => x.id || x.className || x.tagName);
+    eq('Pinned to a phone width', Math.round(viewW()), 375);
+    eq('Japanese UI shows LANG: JA', textOf(langBtn), 'LANG: JA');
+    eq('The remembered expanded toolbar is open at start', [bEx.hidden, bEx.getAttribute('aria-expanded')], [false, 'true']);
+    eq('Phone width: nothing sticks out to the right (expanded)', sticksOut(), []);
+    ok('Phone width: expand button, badge and LANG stay on screen without overlapping',
+      inView(bEx) && inView(badge) && inView(langBtn) && rectOf(bEx).right <= rectOf(badge).left && rectOf(badge).right <= rectOf(langBtn).left,
+      JSON.stringify([bEx, badge, langBtn].map(x => [Math.round(rectOf(x).left), Math.round(rectOf(x).right)])));
+    ok('Phone width: every tool is visible on screen in the expanded rows', [...tb.children, ...tbo.children].every(x => shown(x) && inView(x)),
+      JSON.stringify([...tb.children, ...tbo.children].filter(x => !(shown(x) && inView(x))).map(x => x.id || x.className)));
+    eq('Phone width: tools keep their order', tbIds(), ALL_TOOLS);
+    bEx.click();
+    ok('Collapsing hides the overflow rows', rectOf(tbo).height === 0 && bEx.getAttribute('aria-expanded') === 'false');
+    eq('Phone width: nothing sticks out to the right (collapsed)', sticksOut(), []);
+    ok('Phone width: the canvas gets the full width under the collapsed header', rectOf(cv).width >= viewW() - 1 && rectOf(cv).height > 150,
+      JSON.stringify(rectOf(cv)));
+    badge.click();
+    ok('Tooltip fits on a phone screen', shown(tip) && inView(tip) && rectOf(tip).width >= 200, JSON.stringify(rectOf(tip)));
+    badge.click();
+    langBtn.click();
+    ok('LANG menu fits on a phone screen', !langMenu.hidden && inView(langMenu), JSON.stringify(rectOf(langMenu)));
+    keyOn(document.activeElement, 'Escape');
+    const hintEl = document.getElementById('hint');
+    eq('Idle hint (mouse tips) is hidden on a phone', shown(hintEl), false);
+    key('e');
+    ok('Connect-mode hint is shown on a phone', shown(hintEl) && hintEl.textContent === T('hintConnectSrc'), hintEl.textContent);
+    key('e');
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, standalone, header };
   window.addEventListener('load', () => setTimeout(() => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
