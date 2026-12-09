@@ -5,17 +5,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Compare Architecture Diagrams</title>
 <style>
-:root{--bg:#f4f6f9;--panel:#ffffff;--ink:#1e293b;--muted:#64748b;--line:#d5dbe3;--accent:#2563eb}
-@media (prefers-color-scheme: dark){:root{--bg:#0f141b;--panel:#171e28;--ink:#e2e8f0;--muted:#94a3b8;--line:#2b3544;--accent:#60a5fa}}
+:root{--bg:#f4f6f9;--panel:#ffffff;--ink:#1e293b;--muted:#64748b;--line:#d5dbe3;--accent:#2563eb;--pop-shadow:0 8px 24px rgba(15,23,42,.16)}
+@media (prefers-color-scheme: dark){:root{--bg:#0f141b;--panel:#171e28;--ink:#e2e8f0;--muted:#94a3b8;--line:#2b3544;--accent:#60a5fa;--pop-shadow:0 8px 24px rgba(0,0,0,.5)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.6 "Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif}
-header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-header h1{font-size:14px;margin:0 10px 0 0}
+header{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"title tools end";align-items:start;gap:6px 10px;
+  padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{grid-area:title;display:flex;align-items:center;min-height:30px;font-size:14px;margin:0 6px 0 0}
+.bar{grid-area:tools;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
 #note{color:var(--muted);font-size:12px;margin-left:auto}
+.hdr-end{grid-area:end;position:relative;display:flex;align-items:center;padding-left:10px;border-left:1px solid var(--line)}
+.lang-wrap{display:inline-flex}
+#bLangMenu{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 8px 0 10px;font-size:12px;white-space:nowrap}
+#bLangMenu[aria-expanded="true"]{border-color:var(--accent)}
+#bLangMenu:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#bLangMenu .lang-k{color:var(--muted);font-weight:700;letter-spacing:.04em}
+#bLangMenu .lang-v{font-weight:700}
+#bLangMenu svg{width:12px;height:12px;margin-left:2px}
+#langMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:4px;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop-shadow)}
+#langMenu[hidden]{display:none}
+#langMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 12px 6px 8px;border:0;border-radius:6px;background:transparent;text-align:left}
+#langMenu button:hover{background:var(--bg)}
+#langMenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#langMenu button[aria-checked="true"]{font-weight:700}
+#langMenu .mi-check{width:14px;height:14px;flex:none;color:var(--accent);visibility:hidden}
+#langMenu button[aria-checked="true"] .mi-check{visibility:visible}
+/* Narrow screens: the title and LANG share the first row; the tools get the full width below. */
+@media (max-width:760px){header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title end" "tools tools"}}
 #stage{position:relative;margin:16px auto;background:#fff;border:1px solid var(--line);max-width:calc(100% - 32px)}
 #stage img,#stage canvas{position:absolute;left:0;top:0;width:100%;height:auto;display:block}
 #stage img.base{position:static}
@@ -25,12 +46,22 @@ button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 <body>
 <header>
   <h1 id="cTitle">Compare Architecture Diagrams</h1>
-  <span id="picks"></span>
-  <span class="sep"></span>
-  <button id="bAuto">Auto-switch</button>
-  <button id="bDiff">Highlight diff</button>
-  <span id="note">Use ← → to switch</span>
-  <button id="bLang">JA</button>
+  <div class="bar">
+    <span id="picks"></span>
+    <span class="sep"></span>
+    <button id="bAuto">Auto-switch</button>
+    <button id="bDiff">Highlight diff</button>
+    <span id="note">Use ← → to switch</span>
+  </div>
+  <div class="hdr-end">
+    <span class="lang-wrap">
+      <button type="button" id="bLangMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"><span class="lang-k" lang="en">LANG:</span> <span class="lang-v" id="langCode" lang="en">EN</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div id="langMenu" role="menu" hidden>
+        <button type="button" role="menuitemradio" data-lang="en" lang="en" aria-checked="true" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>English</span></button>
+        <button type="button" role="menuitemradio" data-lang="ja" lang="ja" aria-checked="false" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日本語</span></button>
+      </div>
+    </span>
+  </div>
 </header>
 <div id="stage"></div>
 <script type="application/json" id="images">__ARCH_COMPARE_IMAGES__</script>
@@ -40,15 +71,16 @@ button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 const I18N={
   en:{title:'Compare Architecture Diagrams',auto:'Auto-switch',autoTip:'Toggle automatic switching (Space)',
     diff:'Highlight diff',diffTip:'Highlight pixels that differ between first and last image in red',
-    note:'Use ← → to switch',diffAlt:'Pixel diff highlighted in red',langBtn:'JA',
+    note:'Use ← → to switch',diffAlt:'Pixel diff highlighted in red',langTip:'Change the UI language',langMenu:'UI language',
     err:'No images to compare. Generate this file with scripts/export.sh --compare (or export.ps1 -Compare).'},
   ja:{title:'構成図を見比べる',auto:'自動で切り替える',autoTip:'一定の間隔で切り替える (Space)',
     diff:'違う所を強調',diffTip:'最初と最後の画像で、色が違う画素を赤くし、同じ画素を薄くする',
-    note:'← → で切り替え',diffAlt:'違う所を赤く塗った画像',langBtn:'EN',
+    note:'← → で切り替え',diffAlt:'違う所を赤く塗った画像',langTip:'UI の言語を切り替える',langMenu:'UI の言語',
     err:'見比べる画像がありません。scripts/export.sh --compare (Windows は export.ps1 -Compare) で書き出してください。'}
 };
 let LANG=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q==='ja'||q==='en')return q;const s=localStorage.getItem('arch-diagram-editor:lang');if(s==='ja'||s==='en')return s}catch(e){}return /^ja\b/i.test(navigator.language||'')?'ja':'en'})();
 const T=k=>I18N[LANG][k];
+const bLangMenu=document.getElementById('bLangMenu'),langMenu=document.getElementById('langMenu'),langItems=[...langMenu.querySelectorAll('[data-lang]')];
 function applyLang(){
   document.documentElement.lang=LANG;
   document.title=T('title');
@@ -58,10 +90,50 @@ function applyLang(){
   document.getElementById('bDiff').textContent=T('diff');
   document.getElementById('bDiff').title=T('diffTip');
   document.getElementById('note').textContent=T('note');
-  document.getElementById('bLang').textContent=T('langBtn');
+  document.getElementById('langCode').textContent=LANG.toUpperCase();
+  bLangMenu.title=T('langTip');
+  langMenu.setAttribute('aria-label',T('langMenu'));
+  langItems.forEach(b=>b.setAttribute('aria-checked',String(b.dataset.lang===LANG)));
 }
 applyLang();
-document.getElementById('bLang').onclick=()=>{LANG=LANG==='ja'?'en':'ja';try{localStorage.setItem('arch-diagram-editor:lang',LANG)}catch(e){}applyLang()};
+function setLang(next){if(next!=='ja'&&next!=='en')return;LANG=next;try{localStorage.setItem('arch-diagram-editor:lang',LANG)}catch(e){}applyLang()}
+
+// LANG menu (menu button pattern, as in the editor): Enter / Space / ArrowDown / ArrowUp open it; arrows, Home / End move; Esc or a press outside closes it.
+function focusLangItem(i){const k=(i+langItems.length)%langItems.length;langItems.forEach((b,j)=>{b.tabIndex=j===k?0:-1});langItems[k].focus()}
+function openLangMenu(last){
+  langMenu.hidden=false;bLangMenu.setAttribute('aria-expanded','true');
+  focusLangItem(last?langItems.length-1:Math.max(0,langItems.findIndex(b=>b.dataset.lang===LANG)));
+}
+function closeLangMenu(refocus){
+  if(langMenu.hidden)return;
+  langMenu.hidden=true;bLangMenu.setAttribute('aria-expanded','false');
+  if(refocus)bLangMenu.focus();
+}
+function chooseLang(code){closeLangMenu(true);setLang(code)}
+bLangMenu.addEventListener('click',()=>{if(langMenu.hidden)openLangMenu(false);else closeLangMenu(true)});
+bLangMenu.addEventListener('keydown',ev=>{
+  if(!['ArrowDown','ArrowUp','Enter',' '].includes(ev.key))return;
+  ev.preventDefault();ev.stopPropagation();
+  openLangMenu(ev.key==='ArrowUp');
+});
+langMenu.addEventListener('keydown',ev=>{
+  const i=langItems.indexOf(document.activeElement);
+  if(ev.key==='ArrowDown')focusLangItem(i+1);
+  else if(ev.key==='ArrowUp')focusLangItem(i-1);
+  else if(ev.key==='Home')focusLangItem(0);
+  else if(ev.key==='End')focusLangItem(langItems.length-1);
+  else if(ev.key==='Enter'||ev.key===' '){if(i>=0)chooseLang(langItems[i].dataset.lang)}
+  else{
+    // Tab leaves the menu from the LANG button; other keys (← →) must not switch images.
+    if(ev.key==='Tab')closeLangMenu(true);
+    ev.stopPropagation();return;
+  }
+  ev.preventDefault();ev.stopPropagation();
+});
+langItems.forEach(b=>b.addEventListener('click',()=>chooseLang(b.dataset.lang)));
+langMenu.addEventListener('focusout',ev=>{if(!langMenu.parentElement.contains(ev.relatedTarget))closeLangMenu(false)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!langMenu.hidden){closeLangMenu(true);ev.preventDefault();ev.stopPropagation()}},true);
+document.addEventListener('pointerdown',ev=>{if(!langMenu.hidden&&!langMenu.parentElement.contains(ev.target))closeLangMenu(false)},true);
 
 let IMGS=[];
 try{IMGS=JSON.parse(document.getElementById('images').textContent)}catch(e){}
