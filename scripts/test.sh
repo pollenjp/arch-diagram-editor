@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 #
 # Full test suite for arch-diagram-editor:
-# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header)
+# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header, compare, comparePhone)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -258,7 +258,23 @@ else
   echo "# pwsh not available; skipping export.ps1 parity checks"
 fi
 
-# 9. build.sh / build.ps1 checks
+# 9. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
+#    compare: wide window, opened without ?lang= and with Japanese saved in localStorage (the detection must pick it up).
+#    comparePhone: 500px window (narrow-screen layout), pinned to 375px and 320px like the header suite.
+if [[ -f ${exp}/sh/out/compare.html ]]; then
+  cp "${exp}/sh/out/compare.html" "${work}/compare.html"
+  inject "${work}/compare.html" compare "localStorage.setItem('arch-diagram-editor:lang','ja')"
+  run_page compare "${work}/compare.html"
+  cp "${exp}/sh/out/compare.html" "${work}/compare-phone.html"
+  inject "${work}/compare-phone.html" comparePhone
+  run_page comparePhone "${work}/compare-phone.html" "?lang=ja" 500,812
+else
+  echo "## compare"
+  echo "not ok - compare: export.sh did not write compare.html"
+  failed=$((failed + 1))
+fi
+
+# 10. build.sh / build.ps1 checks
 echo "## build"
 if "${build}" "${work}/no-such.json" "${work}/x.html" 2>/dev/null; then
   echo "not ok - missing JSON did not fail"
