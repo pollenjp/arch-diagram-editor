@@ -947,11 +947,146 @@
     document.documentElement.style.width = '';
   }
 
-  const suites = { interact, tricky, stale, broken, layers, standalone, header, compare, comparePhone };
-  window.addEventListener('load', () => setTimeout(() => {
+  // ---- URL fragment (#load= / #file=) suites ----
+  // scripts/test.sh opens these pages with a fragment and replaces window.alert (in <head>) to collect messages into window.__alerts.
+  const INCOMING_ID = 'url-incoming';
+  const incomingDoc = (extra = {}) => ({
+    id: INCOMING_ID, title: 'URL で渡した図',
+    groups: [{ id: 'ug', label: '受け取り' }],
+    nodes: [{ id: 'u1', label: '受け口', kind: 'service', group: 'ug' }, { id: 'u2', label: '保存先', kind: 'db', group: 'ug' }],
+    edges: [['u1', 'u2', '書く']], ...extra,
+  });
+  const b64u = bytes => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const plainPayload = obj => b64u(new TextEncoder().encode(typeof obj === 'string' ? obj : JSON.stringify(obj)));
+  const gzipPayload = async obj => b64u(new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+  const alerts = () => window.__alerts || [];
+  // Sets location.hash and waits until the editor has handled the hashchange.
+  const navHash = h => new Promise(r => {
+    window.addEventListener('hashchange', () => setTimeout(() => Promise.resolve(hashLoad).then(r), 0), { once: true });
+    location.hash = h;
+  });
+  const hashGone = () => location.hash === '' && !location.href.includes('#');
+  const savedIds = () => { try { return JSON.parse(localStorage.getItem(KEY)).state.nodes.map(n => n.id); } catch (e) { return null; } };
+
+  // Standalone index.html opened with ?lang=ja#load=<gzip payload>
+  async function hashGzip() {
+    await hashLoad;
+    eq('#load= (gzip) opens the diagram as a new diagram', [META.id, META.title, S.nodes.map(n => n.id), KEY], [INCOMING_ID, 'URL で渡した図', ['u1', 'u2'], 'arch-diagram-editor:' + INCOMING_ID]);
+    eq('Japanese labels survive gzip + base64url', nodeById('u1').label, '受け口');
+    ok('Fragment is removed after loading', hashGone(), location.href);
+    eq('?lang= stays after the fragment is removed', location.search, '?lang=ja');
+    eq('No error is shown', alerts(), []);
+    eq('No notice without saved edits', document.getElementById('notice').hidden, true);
+    eq('Diff baseline is the received diagram', diffText(), T('diffNone'));
+    eq('The received diagram is saved under its id', savedIds(), ['u1', 'u2']);
+
+    // A second #load= in the same tab (hashchange) with base64url of plain JSON (no gzip)
+    await navHash('#load=' + plainPayload(incomingDoc({ id: 'url-second', title: 'second' })));
+    eq('#load= (no gzip) via hashchange opens the next diagram', [META.id, S.nodes.length], ['url-second', 2]);
+    ok('Fragment is removed after hashchange too', hashGone(), location.href);
+
+    // Broken payloads: the current diagram stays, the error list is shown, the fragment is removed
+    const before = META.id;
+    await navHash('#load=***not-base64***');
+    ok('Broken base64url shows the load error', alerts().length === 1 && alerts()[0].includes(T('loadFailUrl').trim()) && alerts()[0].includes(T('hashB64')), alerts().join(' | '));
+    eq('Broken payload keeps the current diagram', META.id, before);
+    ok('Fragment is removed after a failure', hashGone(), location.href);
+    await navHash('#load=' + b64u(new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5, 6])));
+    ok('Truncated gzip shows the gzip error', (alerts()[1] || '').includes(T('hashGzip', '').trim()), alerts().join(' | '));
+    await navHash('#load=' + plainPayload('{"nodes": [oops'));
+    ok('Invalid JSON text shows the parse error', (alerts()[2] || '').includes(T('errParse', '').trim()), alerts().join(' | '));
+    await navHash('#load=' + plainPayload({ id: 'bad', nodes: [{ id: 'a' }, { id: 'a' }], edges: [['a', 'zz']] }));
+    const a3 = alerts()[3] || '';
+    ok('Schema errors are listed like Load JSON (duplicate id, unknown node)', a3.includes('zz') && a3.split('\n').length >= 3, a3);
+    eq('Schema errors keep the current diagram', META.id, before);
+    await navHash('#load=');
+    ok('Empty #load= shows an error', (alerts()[4] || '').includes(T('hashEmpty')), alerts().join(' | '));
+
+  }
+
+  // Standalone index.html opened with #load= (no ?lang=, plain base64url) while saved edits of the same id exist
+  async function hashSaved() {
+    await hashLoad;
+    const noticeEl = document.getElementById('notice');
+    eq('Without ?lang= the page still loads the diagram', [META.id, location.search], [INCOMING_ID, '']);
+    ok('Fragment is removed', hashGone(), location.href);
+    eq('Saved edits of the same id are kept on screen', S.nodes.map(n => n.id), ['old']);
+    eq('The notice offers both choices', [noticeEl.hidden, document.getElementById('nRestart').textContent, document.getElementById('nKeep').textContent],
+      [false, T('nIncomingOpen'), T('nIncomingKeep')]);
+    eq('Notice text explains the received diagram', document.getElementById('noticeText').textContent, T('noticeIncoming'));
+    eq('Saved edits are not overwritten before choosing', savedIds(), ['old']);
+    setLang(LANG === 'ja' ? 'en' : 'ja');
+    eq('Switching the language keeps the incoming notice wording', [document.getElementById('nRestart').textContent, document.getElementById('noticeText').textContent], [T('nIncomingOpen'), T('noticeIncoming')]);
+    document.getElementById('nRestart').click();
+    eq('"Open diagram from URL" shows the received diagram', [S.nodes.map(n => n.id), noticeEl.hidden, savedIds()], [['u1', 'u2'], true, ['u1', 'u2']]);
+    blur(); key('z', { ctrl: true });
+    eq('Ctrl+Z brings the previous edits back', S.nodes.map(n => n.id), ['old']);
+    // Re-open the same diagram while the saved state already equals it: no notice
+    document.getElementById('nRestart').click();
+    await navHash('#load=' + plainPayload(incomingDoc()));
+    eq('Same diagram again with no differing edits: no notice', [noticeEl.hidden, S.nodes.map(n => n.id)], [true, ['u1', 'u2']]);
+    // Edit, then receive the diagram again and keep the edits
+    push(); S.nodes[0].label = 'edited'; renderAll();
+    await navHash('#load=' + await gzipPayload(incomingDoc()));
+    eq('Edited state meets the received diagram: notice shows', [noticeEl.hidden, nodeById('u1').label], [false, 'edited']);
+    document.getElementById('nKeep').click();
+    eq('"Keep previous edits" keeps the edits and closes the notice', [noticeEl.hidden, nodeById('u1').label, JSON.parse(localStorage.getItem(KEY)).base], [true, 'edited', BASE]);
+    ok('Diff compares the edits against the received diagram', diffText().includes('edited'), diffText());
+    // The stale notice for a rebuilt base still uses its own wording
+    showNotice('stale');
+    eq('Stale notice wording is restored', [document.getElementById('nRestart').textContent, document.getElementById('noticeText').textContent], [T('nRestart'), T('noticeStale')]);
+    noticeEl.hidden = true;
+  }
+
+  // Standalone index.html opened with ?lang=ja#file=<encoded Windows path>
+  async function hashFile() {
+    await hashLoad;
+    const WANT = 'C:\\Users\\me\\Diagrams\\my diagram#1.json';
+    const bar = document.getElementById('fileBar'), help = document.getElementById('fbHelp');
+    eq('#file= shows the file bar with the path', [bar.hidden, document.getElementById('fbPath').textContent, document.getElementById('fbTitle').textContent], [false, WANT, T('fbTitle')]);
+    eq('#file= does not load anything by itself', META.id, SAMPLES[0].data.id);
+    ok('Fragment is removed', hashGone(), location.href);
+    eq('?lang= stays', location.search, '?lang=ja');
+    eq('Help explains Ctrl+V and Enter', help.textContent, T('fbHelp'));
+    const fb = document.getElementById('fbFile');
+    let picked = 0; fb.click = () => { picked++; };
+    document.getElementById('fbPick').click();
+    eq('The button opens the file picker in the same click', picked, 1);
+    ok('The button reports whether the path was copied', [T('fbCopied'), T('fbCopyFail')].includes(help.textContent), help.textContent);
+    const choose = async name => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([JSON.stringify(incomingDoc())], name, { type: 'application/json' }));
+      fb.files = dt.files;
+      fb.dispatchEvent(new Event('change'));
+      await fileLoad;
+    };
+    await choose('other.json');
+    eq('Chosen file opens as a new diagram', [META.id, S.nodes.length], [INCOMING_ID, 2]);
+    eq('A different file name is reported but loading goes on', [bar.hidden, bar.classList.contains('warn'), help.textContent],
+      [false, true, T('fbMismatch', 'other.json', 'my diagram#1.json')]);
+    document.getElementById('fbClose').click();
+    eq('Close hides the bar', bar.hidden, true);
+    // Same name: the bar closes after loading
+    loadSample(SAMPLES[0].id);
+    await navHash('#file=' + encodeURIComponent('/home/me/my diagram#1.json'));
+    eq('#file= via hashchange shows the new path', [bar.hidden, document.getElementById('fbPath').textContent, bar.classList.contains('warn')], [false, '/home/me/my diagram#1.json', false]);
+    await choose('my diagram#1.json');
+    eq('Matching file name loads and closes the bar', [META.id, bar.hidden], [INCOMING_ID, true]);
+    eq('No error is shown', alerts(), []);
+  }
+
+  // Built HTML (embedded webapp.json) opened with #load=: the received diagram replaces the embedded one for this tab
+  async function hashBuilt() {
+    await hashLoad;
+    eq('Built HTML opens the received diagram', [META.id, S.nodes.map(n => n.id), STANDALONE], [INCOMING_ID, ['u1', 'u2'], false]);
+    ok('Fragment is removed', hashGone(), location.href);
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt };
+  window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
-      suites[window.ARCH_TEST]();
+      await suites[window.ARCH_TEST]();
     } catch (e) {
       ok('No test runner exception', false, e && (e.stack || e));
     }

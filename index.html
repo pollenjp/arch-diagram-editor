@@ -139,7 +139,15 @@ svg#cv.panning{cursor:grabbing}
 #imgPreview{max-width:100%;max-height:60vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;align-self:center}
 #imgInfo{color:var(--muted);font-size:12px;line-height:1.6}
 #imgModal select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
-#notice{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--s-change);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#topBars{position:absolute;left:12px;right:12px;top:12px;z-index:2;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#topBars>*{pointer-events:auto}
+#fileBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#fileBar[hidden]{display:none}
+#fileBar .fb-main{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:2px}
+#fileBar code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;word-break:break-all;user-select:all}
+#fileBar .fb-help{color:var(--muted);font-size:12px}
+#fileBar.warn{border-color:var(--s-change)}
+#notice{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--s-change);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 #notice[hidden]{display:none}
 #notice span{flex:1 1 280px}
 #load-error{max-width:760px;margin:40px auto;padding:16px 20px;background:var(--panel);border:1px solid var(--s-remove);border-radius:10px;line-height:1.7}
@@ -228,7 +236,14 @@ svg#cv.panning{cursor:grabbing}
   </header>
   <div id="layerBar" hidden></div>
   <div id="canvasWrap"><svg id="cv"></svg>
-    <div id="notice" hidden><span id="noticeText"></span><button id="nRestart"></button><button id="nKeep"></button></div>
+    <div id="topBars">
+      <div id="fileBar" hidden role="region" aria-labelledby="fbTitle">
+        <div class="fb-main"><span id="fbTitle"></span><code id="fbPath"></code><span class="fb-help" id="fbHelp"></span></div>
+        <button type="button" id="fbPick" class="on"></button><button type="button" id="fbClose"></button>
+        <input type="file" id="fbFile" accept=".json,application/json" hidden>
+      </div>
+      <div id="notice" hidden><span id="noticeText"></span><button id="nRestart"></button><button id="nKeep"></button></div>
+    </div>
     <div id="hint" class="idle"></div>
   </div>
   <aside id="panel"></aside>
@@ -317,6 +332,18 @@ const I18N={
     hintConnectDst:'つなぐ先のノードを押す (Esc でやめる)',
     nRestart:'新しい元の図から始め直す', nKeep:'このまま続ける',
     noticeStale:'この図の元の JSON が組み直されています。保存してある編集は前の元の図から始めたもので、「変更点を出す」は今の元の図と比べます。',
+    noticeIncoming:'URL で受け取った図と同じ id の図に、このブラウザで編集した内容が残っています。いま出しているのはその編集です。受け取った図で開くか、前の編集を続けるかを選んでください (「変更点を出す」は受け取った図と比べます)。',
+    nIncomingOpen:'受け取った図で開く', nIncomingKeep:'前の編集を続ける',
+    fbTitle:'このファイルを読む:', fbPick:'パスを写してファイルを選ぶ', fbClose:'閉じる',
+    fbHelp:'ボタンでパスをクリップボードに写し、ファイル選択を開きます。ファイル名の欄に Ctrl+V (Mac は ⌘V) で貼り、Enter を押してください。',
+    fbCopied:'パスを写しました。ファイル名の欄に貼って Enter を押してください。',
+    fbCopyFail:'パスを写せませんでした。上のパスを選んで写してください。',
+    fbMismatch:(got,want)=>`選んだファイル (${got}) は、渡されたパスのファイル名 (${want}) と違います。選んだファイルを読みました。`,
+    hashB64:'URL の #load= の値を base64url として戻せませんでした',
+    hashEmpty:'URL の #load= に値がありません',
+    hashGzip:m=>'URL の #load= の gzip を戻せませんでした: '+m,
+    hashNoGzip:'このブラウザは gzip を戻せません (DecompressionStream がありません)。gzip せずに base64url にした JSON を渡してください',
+    hashUtf8:'URL の #load= の中身が UTF-8 ではありません',
     kinds:{actor:'利用者',entry:'入口',service:'サービス',job:'ジョブ・ワーカー',db:'データ',ai:'外部 API・検索',unused:'使われていない',ext:'外部・その他'},
     status:{keep:'そのまま',new:'新しく足す',change:'変える',remove:'なくす'},
     badge:{new:'新',change:'変',remove:'消'},
@@ -351,6 +378,7 @@ const I18N={
     mPrivacy:'※ すべてブラウザ内で処理されます。JSON がサーバーへ送信されることはありません。',
     resetConfirm:'最初の図に戻します (Ctrl+Z で戻せます)',
     loadFail:'JSON を読めませんでした:\n',
+    loadFailUrl:'URL で受け取った図を読めませんでした:\n',
     dropTitle:'.json ファイルをドロップして開く', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
     imgTitle:'画像を出す', imgPreviewAlt:'書き出す画像', imgScaleLabel:'PNG の倍率', imgScaleOpt:n=>`${n} 倍`,
     imgSvg:'SVG を保存', imgPng:'PNG を保存', imgClose:'閉じる', imgSvgErr:'SVG を画像にできませんでした',
@@ -434,6 +462,18 @@ const I18N={
     hintConnectDst:'Click target node (Esc to cancel)',
     nRestart:'Restart from new diagram', nKeep:'Keep my edits',
     noticeStale:'The base diagram JSON has changed since your last session. Your saved edits remain intact, and Export Diff compares against the new base.',
+    noticeIncoming:'This browser has saved edits for a diagram with the same id as the one passed in the URL. Those edits are shown now. Open the diagram from the URL, or keep your previous edits (Export Diff compares against the diagram from the URL).',
+    nIncomingOpen:'Open diagram from URL', nIncomingKeep:'Keep previous edits',
+    fbTitle:'Load this file:', fbPick:'Copy path & choose file', fbClose:'Close',
+    fbHelp:'The button copies the path to the clipboard and opens the file picker. Paste it into the file name box with Ctrl+V (⌘V on Mac) and press Enter.',
+    fbCopied:'Path copied. Paste it into the file name box and press Enter.',
+    fbCopyFail:'Could not copy the path. Select the path above and copy it.',
+    fbMismatch:(got,want)=>`The chosen file (${got}) does not match the file name in the URL (${want}). Loaded the chosen file.`,
+    hashB64:'The #load= value in the URL is not valid base64url',
+    hashEmpty:'The #load= value in the URL is empty',
+    hashGzip:m=>'Could not gunzip the #load= value in the URL: '+m,
+    hashNoGzip:'This browser cannot gunzip (no DecompressionStream). Pass the JSON as base64url without gzip',
+    hashUtf8:'The #load= value in the URL is not UTF-8',
     kinds:{actor:'Actor',entry:'Entry / Gateway',service:'Service',job:'Job / Worker',db:'Data / Storage',ai:'External API / Search',unused:'Unused / Aux',ext:'External'},
     status:{keep:'Keep',new:'Add',change:'Change',remove:'Remove'},
     badge:{new:'+',change:'~',remove:'×'},
@@ -470,6 +510,7 @@ const I18N={
     mPrivacy:'Processed 100% locally in your browser. Your JSON is never uploaded to any server.',
     resetConfirm:'Reset to initial diagram? (You can undo with Ctrl+Z)',
     loadFail:'Failed to load JSON:\n',
+    loadFailUrl:'Failed to load the diagram from the URL:\n',
     dropTitle:'Drop .json file to open', dropSub:'Loaded locally in your browser — never uploaded',
     imgTitle:'Export Image', imgPreviewAlt:'Export preview', imgScaleLabel:'PNG scale', imgScaleOpt:n=>`${n}x`,
     imgSvg:'Save SVG', imgPng:'Save PNG', imgClose:'Close', imgSvgErr:'Failed to rasterize SVG',
@@ -1690,9 +1731,8 @@ function applyChromeLang(){
   bExpand.setAttribute('aria-label',T('bExpand'));
   document.getElementById('bLayer').title=T('bLayerTip');
   updateSampleSelect();
-  document.getElementById('nRestart').textContent=T('nRestart');
-  document.getElementById('nKeep').textContent=T('nKeep');
-  if(!notice.hidden)document.getElementById('noticeText').textContent=T('noticeStale');
+  setNoticeText();
+  applyFileBarLang();
   document.getElementById('mFileBtn').textContent=T('mFileBtn');
   if(!document.getElementById('mFile').files?.length)document.getElementById('mFileName').textContent=T('mFileNone');
   document.getElementById('mModeNew').textContent=T('mModeNew');
@@ -1963,7 +2003,9 @@ function loadDocument(rawData,opt={}){
   if(opt.restoreSaved){
     loadSavedState();
     loadLayerView();
-    if(savedBase!==BASE){document.getElementById('noticeText').textContent=T('noticeStale');notice.hidden=false}
+    if(opt.incoming&&JSON.stringify(S)!==JSON.stringify(withLayers(clone(INITIAL))))showNotice('incoming');
+    else if(opt.incoming){S=withLayers(clone(INITIAL));savedBase=BASE;notice.hidden=true}
+    else if(savedBase!==BASE)showNotice('stale');
     else notice.hidden=true;
   }else{
     S=clone(INITIAL);
@@ -1976,6 +2018,7 @@ function loadDocument(rawData,opt={}){
   renderAll();
   fit();
 }
+function withLayers(st){if(!Array.isArray(st.layers))st.layers=[];return st}
 function loadSample(sampleId){
   const item=SAMPLES.find(x=>x.id===sampleId);
   if(!item)return false;
@@ -2180,10 +2223,103 @@ document.getElementById('bReset').onclick=()=>{if(!confirm(T('resetConfirm')))re
 document.getElementById('sSample').addEventListener('change',e=>{if(e.target.value)loadSample(e.target.value)});
 
 const notice=document.getElementById('notice');
+// 'stale': the base JSON changed under saved edits; 'incoming': a diagram passed in the URL meets saved edits of the same id.
+let noticeKind='stale';
+function setNoticeText(){
+  const inc=noticeKind==='incoming';
+  document.getElementById('nRestart').textContent=T(inc?'nIncomingOpen':'nRestart');
+  document.getElementById('nKeep').textContent=T(inc?'nIncomingKeep':'nKeep');
+  document.getElementById('noticeText').textContent=T(inc?'noticeIncoming':'noticeStale');
+}
+function showNotice(kind){noticeKind=kind;setNoticeText();notice.hidden=false}
 function closeNotice(){notice.hidden=true;savedBase=BASE;save()}
-if(savedBase!==BASE){document.getElementById('noticeText').textContent=T('noticeStale');notice.hidden=false}
+if(savedBase!==BASE)showNotice('stale');
 document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit()};
 document.getElementById('nKeep').onclick=closeNotice;
+
+// ---- Open a diagram passed in the URL fragment (never sent to a server) ----
+//   …/index.html?lang=ja#load=<base64url(gzip(UTF-8 JSON))>   (base64url of plain UTF-8 JSON also works)
+//   …/index.html?lang=ja#file=<encodeURIComponent(absolute local path)>
+// Either way the diagram opens like "Open as new diagram". The fragment is removed with history.replaceState
+// once read (even on failure) so that a reload does not load it again; ?lang= stays.
+function clearHash(){try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}
+function b64urlBytes(s){
+  const t=s.replace(/\s+/g,'').replace(/=+$/,'').replace(/-/g,'+').replace(/_/g,'/');
+  if(!/^[A-Za-z0-9+/]*$/.test(t)||t.length%4===1)throw [T('hashB64')];
+  let bin;try{bin=atob(t+'='.repeat((4-t.length%4)%4))}catch(e){throw [T('hashB64')]}
+  const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;
+}
+async function decodeLoadPayload(payload){
+  if(!payload)throw [T('hashEmpty')];
+  let bytes=b64urlBytes(payload);
+  if(bytes.length>=2&&bytes[0]===0x1f&&bytes[1]===0x8b){
+    if(typeof DecompressionStream!=='function')throw [T('hashNoGzip')];
+    try{bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
+    catch(e){throw [T('hashGzip',e&&e.message||String(e))]}
+  }
+  let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch(e){throw [T('hashUtf8')]}
+  try{return JSON.parse(text.replace(/^\uFEFF/,''))}catch(e){throw [T('errParse',e.message)]}
+}
+function errList(e){return Array.isArray(e)?e.join('\n'):(e&&e.message||String(e))}
+// Opens a diagram received from the URL as a new diagram. Saved edits of the same id that differ from it are not
+// thrown away: they stay on screen and the notice offers "Open diagram from URL" / "Keep previous edits".
+function loadIncoming(parsed){
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw [T('errObj')];
+  loadDocument(parsed,{mode:'new',restoreSaved:true,incoming:true});
+  closeModal();
+}
+const fileBar=document.getElementById('fileBar'),fbFile=document.getElementById('fbFile'),fbHelp=document.getElementById('fbHelp');
+let fbPath='',fbState='help',fbArg=null;
+function baseName(p){return String(p).split(/[\\/]/).filter(Boolean).pop()||''}
+function applyFileBarLang(){
+  document.getElementById('fbTitle').textContent=T('fbTitle');
+  document.getElementById('fbPick').textContent=T('fbPick');
+  document.getElementById('fbClose').textContent=T('fbClose');
+  fbHelp.textContent=fbState==='mismatch'?T('fbMismatch',...fbArg):T({help:'fbHelp',copied:'fbCopied',copyFail:'fbCopyFail'}[fbState]);
+}
+function setFileBar(state,arg){fbState=state;fbArg=arg||null;fileBar.classList.toggle('warn',state==='mismatch'||state==='copyFail');applyFileBarLang()}
+function showFileBar(path){fbPath=path;document.getElementById('fbPath').textContent=path;setFileBar('help');fileBar.hidden=false}
+function copyText(text){
+  // execCommand runs synchronously inside the click, before the file picker takes focus away from the page.
+  const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);ta.select();let done=false;
+  try{done=document.execCommand('copy')}catch(e){}
+  ta.remove();
+  if(!done&&navigator.clipboard)navigator.clipboard.writeText(text).then(()=>setFileBar('copied'),()=>{});
+  return done;
+}
+document.getElementById('fbPick').onclick=()=>{
+  setFileBar(copyText(fbPath)?'copied':'copyFail');
+  fbFile.value='';
+  fbFile.click();
+};
+document.getElementById('fbClose').onclick=()=>{fileBar.hidden=true};
+let fileLoad=Promise.resolve();
+fbFile.addEventListener('change',()=>{fileLoad=(async()=>{
+  const f=fbFile.files&&fbFile.files[0];
+  if(!f)return;
+  const want=baseName(fbPath);
+  try{
+    loadIncoming(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));
+    if(want&&f.name!==want)setFileBar('mismatch',[f.name,want]);
+    else fileBar.hidden=true;
+  }catch(e){alert(T('loadFail')+errList(e))}
+})()});
+async function openFromHash(){
+  const h=location.hash;
+  const m=/^#(load|file)=(.*)$/s.exec(h);
+  if(!m)return;
+  clearHash();
+  if(m[1]==='file'){
+    let path=m[2];try{path=decodeURIComponent(path)}catch(e){}
+    if(path)showFileBar(path);
+    return;
+  }
+  let payload=m[2];try{payload=decodeURIComponent(payload)}catch(e){}
+  try{loadIncoming(await decodeLoadPayload(payload))}
+  catch(e){alert(T('loadFailUrl')+errList(e))}
+}
+window.addEventListener('hashchange',()=>{hashLoad=openFromHash()});
 
 // ---- Layer management ----
 const LAYER_PALETTE=['#2563eb','#16a34a','#ea580c','#9333ea','#dc2626','#0891b2','#db2777','#ca8a04'];
@@ -2564,6 +2700,8 @@ loadLayerView();
 applyChromeLang();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
 renderAll();requestAnimationFrame(fit);
+// Resolves once a #load= / #file= fragment present at startup has been handled (tests await it).
+let hashLoad=openFromHash();
 </script>
 <script>
 // Headless export entrypoint for scripts/export.sh and scripts/export.ps1:

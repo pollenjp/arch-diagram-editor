@@ -20,6 +20,7 @@ English: [README.md](README.md)
 - **変更点 Markdown & SVG / PNG 書き出し** — 元の図との差分を会話に貼れる Markdown で出力する **「変更点を出す」**、白背景のクリーンな SVG/PNG を保存する **「画像を出す」**（同一 `frame` での before/after 画素一致対応）を備えています。
 - **日英切替対応 (EN / JA)** — `?lang=ja|en`・保存済み設定・ブラウザ言語から自動判定し、画面右上の **LANG** メニュー（`LANG: JA ▾`）からいつでも切り替えられます。`export.sh --compare` が書き出す見比べ用の `compare.html` にも同じメニューがあります。
 - **1 行に収まるツールバー** — ツールバーは折り返しません。入りきらないボタンは右端の **▾** の先にあり、押すと下の行に全部並びます（広げたかどうかはこのブラウザに残ります）。
+- **URL で図を渡して開く** — 図の JSON を持つ script や道具（図の JSON を書いたコーディングエージェントなど）は、URL の fragment（`#load=…`）に図を入れて、読み込んだ状態のエディタを開けます。手元のファイルを指す口（`#file=…`）もあります。fragment はブラウザの外へ出ません。詳しくは「[URL で図を渡して開く](#url-で図を渡して開く)」。
 - **見本ギャラリー内蔵** — ヘッダーの **「見本を選ぶ…」** から 5 種類の見本図（既定は 13 ノード・4 グループ・21 エッジ・4 レイヤーの EC プラットフォーム）をワンクリックで切り替えられます。
 
 ## 使い方
@@ -37,6 +38,67 @@ English: [README.md](README.md)
 ### クエリパラメータ
 
 - `?lang=ja` / `?lang=en` — 初期表示の UI 言語を指定します。
+
+### URL で図を渡して開く
+
+図の JSON を持つ script や道具（図の JSON を書いたばかりのコーディングエージェントなど）は、その図を読み込んだ状態のエディタを開けます。図は URL の fragment（`#` の後ろ）に入れます。ブラウザは fragment をサーバーへ送らないので、図は手元から出ません。
+
+| fragment | すること |
+| --- | --- |
+| `#load=<payload>` | `<payload>` の図を開きます。`<payload>` は UTF-8 の JSON を gzip し、base64url（RFC 4648 §5。`+` と `/` の代わりに `-` と `_`、`=` の詰め物なし）にしたものです。gzip しない JSON をそのまま base64url にしたものも読めます（手で試すとき用）。 |
+| `#file=<path>` | URL に入りきらない大きな図のための保険です。`<path>` は手元の `.json` ファイルの絶対パスを `encodeURIComponent` したものです。Web ページはパスから手元のファイルを読めないので、エディタは帯 **「このファイルを読む: `<path>`」** を出します。**「パスを写してファイルを選ぶ」** を押すと、パスがクリップボードに写り、ファイル選択が開きます。ファイル名の欄に貼り付け（`Ctrl+V`、Mac は `⌘V`）、`Enter` を押してください。選んだファイルの名前が URL のパスの名前と違えば帯で知らせますが、読み込みは止めません。 |
+
+```text
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=<encodeURIComponent した絶対パス>
+```
+
+振る舞い:
+
+- 図は **「JSON を読む」** の「新しい図として開く」と同じに開きます（メタ情報・カスタム `kinds`・差分の基準も切り替わります）。
+- 読んだら（失敗しても）`history.replaceState` でアドレス欄から fragment を消します。再読み込みで同じ図を読み直しません。`?lang=` は残ります。
+- このブラウザに同じ `id` の図の編集が残っていて、受け取った図と違うときは、黙って捨てません。その編集を出したまま帯で **「受け取った図で開く」**（`Ctrl+Z` で戻せます）か **「前の編集を続ける」** かを選ばせます。どちらでも **「変更点を出す」** は受け取った図と比べます。
+- 壊れた payload・誤った JSON は **「JSON を読む」** と同じ誤りの一覧で出し、今の図はそのまま残ります。
+- `?lang=` が無ければ、言語はいつもどおり（保存した設定、次にブラウザの言語）で決まります。開いているタブの fragment だけを替えても、新しい図を読みます。
+- 手元の写しでも同じに動きます。`file://` で開いた `index.html` と、`scripts/build.sh` / `build.ps1` で組んだ HTML（そのタブでは受け取った図が埋め込みの図に代わります。fragment なしで開き直すと埋め込みの図に戻ります）。
+
+`#load=` の URL を作る:
+
+```sh
+# Linux (GNU coreutils)
+payload=$(gzip -c diagram.json | basenc --base64url -w0 | tr -d =)
+xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=${payload}"
+
+# macOS (basenc が無い)
+payload=$(gzip -c diagram.json | base64 | tr '+/' '-_' | tr -d '=\n')
+open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=${payload}"
+```
+
+```powershell
+# Windows (PowerShell 5.1 / 7)
+$bytes = [IO.File]::ReadAllBytes((Resolve-Path 'diagram.json'))
+$ms = [IO.MemoryStream]::new()
+$gz = [IO.Compression.GZipStream]::new($ms, [IO.Compression.CompressionMode]::Compress)
+$gz.Write($bytes, 0, $bytes.Length); $gz.Dispose()
+$payload = [Convert]::ToBase64String($ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=$payload"
+```
+
+`#file=` の URL を作る:
+
+```sh
+path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$PWD/diagram.json")
+xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=${path}"
+```
+
+```powershell
+$path = [Uri]::EscapeDataString((Resolve-Path 'diagram.json').Path)
+Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=$path"
+```
+
+ブラウザは長い URL を受けます（Chrome と Edge は 2 MB まで）が、URL をブラウザへ渡すコマンドや OS の API がずっと短く切ることがあります。`#load=` の URL で図が開かなければ `#file=` を使ってください。
+
+> **`#load=` の URL は図そのものです。** URL を人に渡すと図の中身も全部渡り、URL を記録した所（ブラウザの履歴・shell の履歴・チャットのログ）にも残りえます。`#file=` の URL に入るのはパスだけですが、ユーザー名やフォルダ名が分かることはあります。
 
 ## 図の JSON 形式
 

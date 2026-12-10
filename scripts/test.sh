@@ -2,7 +2,8 @@
 # shellcheck shell=bash
 #
 # Full test suite for arch-diagram-editor:
-# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header, compare, comparePhone)
+# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header, hashGzip, hashSaved,
+#   hashFile, hashBuilt, compare, comparePhone)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -120,7 +121,32 @@ cp "${repo_dir}/index.html" "${work}/header.html"
 inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open')"
 run_page header "${work}/header.html" "?lang=ja" 500,812
 
-# 8. Headless export CLI tests
+# 8. Diagram passed in the URL fragment (#load= gzip/plain/broken, saved edits of the same id, #file= bar, built HTML).
+#    window.alert is replaced in <head> so that error messages can be checked without a dialog.
+capture_alerts="window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));"
+incoming_json='{"id":"url-incoming","title":"URL で渡した図","groups":[{"id":"ug","label":"受け取り"}],"nodes":[{"id":"u1","label":"受け口","kind":"service","group":"ug"},{"id":"u2","label":"保存先","kind":"db","group":"ug"}],"edges":[["u1","u2","書く"]]}'
+# Same bytes as `gzip -c x.json | basenc --base64url -w0 | tr -d =` (and without gzip for --plain).
+payload() {
+  python3 -c 'import base64, gzip, sys
+data = sys.stdin.buffer.read()
+if sys.argv[1] == "gzip":
+    data = gzip.compress(data)
+sys.stdout.write(base64.urlsafe_b64encode(data).decode().rstrip("="))' "$1" <<<"${incoming_json}"
+}
+cp "${repo_dir}/index.html" "${work}/hash-gzip.html"
+inject "${work}/hash-gzip.html" hashGzip "${capture_alerts}"
+run_page hashGzip "${work}/hash-gzip.html" "?lang=ja#load=$(payload gzip)"
+cp "${repo_dir}/index.html" "${work}/hash-saved.html"
+inject "${work}/hash-saved.html" hashSaved "${capture_alerts}localStorage.setItem('arch-diagram-editor:url-incoming',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
+run_page hashSaved "${work}/hash-saved.html" "#load=$(payload plain)"
+cp "${repo_dir}/index.html" "${work}/hash-file.html"
+inject "${work}/hash-file.html" hashFile "${capture_alerts}"
+run_page hashFile "${work}/hash-file.html" "?lang=ja#file=C%3A%5CUsers%5Cme%5CDiagrams%5Cmy%20diagram%231.json"
+"${build}" "${repo_dir}/examples/webapp.json" "${work}/hash-built.html" >/dev/null
+inject "${work}/hash-built.html" hashBuilt "${capture_alerts}"
+run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
+
+# 9. Headless export CLI tests
 echo "## export"
 check() {
   local label=$1
@@ -258,7 +284,7 @@ else
   echo "# pwsh not available; skipping export.ps1 parity checks"
 fi
 
-# 9. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
+# 10. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
 #    compare: wide window, opened without ?lang= and with Japanese saved in localStorage (the detection must pick it up).
 #    comparePhone: 500px window (narrow-screen layout), pinned to 375px and 320px like the header suite.
 if [[ -f ${exp}/sh/out/compare.html ]]; then
@@ -274,7 +300,7 @@ else
   failed=$((failed + 1))
 fi
 
-# 10. build.sh / build.ps1 checks
+# 11. build.sh / build.ps1 checks
 echo "## build"
 if "${build}" "${work}/no-such.json" "${work}/x.html" 2>/dev/null; then
   echo "not ok - missing JSON did not fail"

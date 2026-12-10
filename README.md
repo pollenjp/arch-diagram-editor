@@ -20,6 +20,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
+- **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url).
 - **Built-in sample gallery** — Explore 5 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges).
 
 ## Quick Start
@@ -37,6 +38,67 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 ### Query parameters
 
 - `?lang=en` / `?lang=ja` — Force initial UI language.
+
+### Open a diagram from a URL
+
+A script or tool that has a diagram JSON (for example, a coding agent that just wrote one) can open the editor with that diagram already loaded. The diagram goes in the URL fragment (the part after `#`). Browsers never send the fragment to the server, so the diagram still stays on your machine.
+
+| Fragment | What it does |
+| --- | --- |
+| `#load=<payload>` | Opens the diagram in `<payload>`: the UTF-8 JSON, gzip-compressed, then encoded as base64url (RFC 4648 §5: `-` and `_` instead of `+` and `/`, no `=` padding). Base64url of the plain JSON (no gzip) also works, which is handy for quick manual tests. |
+| `#file=<path>` | Fallback for diagrams too large for a URL. `<path>` is the absolute path of a local `.json` file, encoded with `encodeURIComponent`. A web page cannot read a local file by its path, so the editor shows a bar **Load this file: `<path>`**. Click **Copy path & choose file**: the path is copied to the clipboard and the file picker opens. Paste the path into the file name box (`Ctrl+V`, `⌘V` on Mac) and press `Enter`. If the chosen file has a different name than the one in the URL, the bar says so, but the file is loaded anyway. |
+
+```text
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=<encoded absolute path>
+```
+
+How it behaves:
+
+- The diagram opens like **Load JSON** → *Open as new diagram* (new metadata, custom `kinds` and diff baseline).
+- Once read, the fragment is removed from the address bar with `history.replaceState` — also when loading fails — so reloading the page does not load the diagram again. `?lang=` stays.
+- If this browser has saved edits for a diagram with the same `id` that differ from the received one, they are not thrown away: the edits stay on screen and a bar asks you to **Open diagram from URL** (undo with `Ctrl+Z`) or **Keep previous edits**. **Export Diff** compares against the received diagram either way.
+- A broken payload or invalid JSON shows the same error list as **Load JSON**, and the current diagram stays.
+- Without `?lang=`, the language is detected as usual (saved preference, then browser language). Changing only the fragment of an open tab loads the new diagram too.
+- Local copies work the same way: `index.html` opened via `file://`, and HTML files built with `scripts/build.sh` / `build.ps1` (the received diagram replaces the embedded one in that tab; reload without the fragment to see the embedded one again).
+
+Make a `#load=` URL:
+
+```sh
+# Linux (GNU coreutils)
+payload=$(gzip -c diagram.json | basenc --base64url -w0 | tr -d =)
+xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=${payload}"
+
+# macOS (no basenc)
+payload=$(gzip -c diagram.json | base64 | tr '+/' '-_' | tr -d '=\n')
+open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=${payload}"
+```
+
+```powershell
+# Windows (PowerShell 5.1 / 7)
+$bytes = [IO.File]::ReadAllBytes((Resolve-Path 'diagram.json'))
+$ms = [IO.MemoryStream]::new()
+$gz = [IO.Compression.GZipStream]::new($ms, [IO.Compression.CompressionMode]::Compress)
+$gz.Write($bytes, 0, $bytes.Length); $gz.Dispose()
+$payload = [Convert]::ToBase64String($ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=$payload"
+```
+
+Make a `#file=` URL:
+
+```sh
+path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$PWD/diagram.json")
+xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=${path}"
+```
+
+```powershell
+$path = [Uri]::EscapeDataString((Resolve-Path 'diagram.json').Path)
+Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=$path"
+```
+
+Browsers accept long URLs (Chrome and Edge up to 2 MB), but the command or OS API that hands the URL to the browser may cut it much shorter. If a `#load=` URL does not open the diagram, use `#file=`.
+
+> **A `#load=` URL *is* the diagram.** Anyone you send it to gets the whole diagram, and it can stay in places that recorded the URL (browser history, shell history, chat logs). A `#file=` URL carries only the path, which may still reveal user or folder names.
 
 ## Diagram JSON Format
 
