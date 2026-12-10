@@ -1047,12 +1047,42 @@
     eq('#file= does not load anything by itself', META.id, SAMPLES[0].data.id);
     ok('Fragment is removed', hashGone(), location.href);
     eq('?lang= stays', location.search, '?lang=ja');
-    eq('Help explains Ctrl+V and Enter', help.textContent, T('fbHelp'));
+    const STEP = { win: 'fbStepWin', mac: 'fbStepMac', linux: 'fbStepLinux', other: 'fbStepOther' };
+    eq('Help gives the steps for this OS', help.textContent, T('fbHelp') + ' ' + T(STEP[fbOS]));
+    // OS detection: stub the navigator fields that pickerOS() reads
+    const NAV = ['platform', 'userAgent', 'userAgentData', 'maxTouchPoints'];
+    const osFor = nav => {
+      for (const k of NAV) Object.defineProperty(navigator, k, { configurable: true, get: () => nav[k] });
+      try { return pickerOS(); } finally { for (const k of NAV) delete navigator[k]; }
+    };
+    const DESK = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+    eq('pickerOS tells the OSes apart', [
+      osFor({ platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/131.0', maxTouchPoints: 0 }),
+      osFor({ platform: '', userAgentData: { platform: 'Windows' }, userAgent: '', maxTouchPoints: 0 }),
+      osFor({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 }),
+      osFor({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 }),
+      osFor({ platform: 'Linux x86_64', userAgent: DESK, maxTouchPoints: 0 }),
+      osFor({ platform: 'Linux armv8l', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)', maxTouchPoints: 5 }),
+      osFor({ platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)', maxTouchPoints: 0 }),
+      osFor({ platform: '', userAgent: '', maxTouchPoints: 0 }),
+    ], ['win', 'win', 'mac', 'other', 'linux', 'other', 'other', 'other']);
+    eq('Stubs are removed after the check', pickerOS(), fbOS);
+    const realOS = fbOS;
+    const helpFor = os => { fbOS = os; applyFileBarLang(); return help.textContent; };
+    eq('Windows help: Alt+N, Ctrl+V, Enter', helpFor('win'), T('fbHelp') + ' ' + T('fbStepWin'));
+    ok('Windows step names Alt+N', /Alt\+N.*Ctrl\+V.*Enter/.test(T('fbStepWin')), T('fbStepWin'));
+    ok('macOS step names ⌘⇧G and ⌘V', /⌘⇧G.*⌘V/.test(helpFor('mac')), help.textContent);
+    ok('Linux step names Ctrl+L and Ctrl+V', /Ctrl\+L.*Ctrl\+V/.test(helpFor('linux')), help.textContent);
+    eq('Other OSes get a plain step', helpFor('other'), T('fbHelp') + ' ' + T('fbStepOther'));
+    fbOS = 'win'; setLang('en');
+    eq('Steps follow the language', help.textContent, I18N.en.fbHelp + ' ' + I18N.en.fbStepWin);
+    ok('English Windows step names Alt+N', /Alt\+N/.test(help.textContent), help.textContent);
+    setLang('ja'); fbOS = realOS; applyFileBarLang();
     const fb = document.getElementById('fbFile');
     let picked = 0; fb.click = () => { picked++; };
     document.getElementById('fbPick').click();
     eq('The button opens the file picker in the same click', picked, 1);
-    ok('The button reports whether the path was copied', [T('fbCopied'), T('fbCopyFail')].includes(help.textContent), help.textContent);
+    ok('The button reports whether the path was copied, with the steps', [T('fbCopied') + ' ' + T(STEP[fbOS]), T('fbCopyFail')].includes(help.textContent), help.textContent);
     const choose = async name => {
       const dt = new DataTransfer();
       dt.items.add(new File([JSON.stringify(incomingDoc())], name, { type: 'application/json' }));

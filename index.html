@@ -335,8 +335,11 @@ const I18N={
     noticeIncoming:'URL で受け取った図と同じ id の図に、このブラウザで編集した内容が残っています。いま出しているのはその編集です。受け取った図で開くか、前の編集を続けるかを選んでください (「変更点を出す」は受け取った図と比べます)。',
     nIncomingOpen:'受け取った図で開く', nIncomingKeep:'前の編集を続ける',
     fbTitle:'このファイルを読む:', fbPick:'パスを写してファイルを選ぶ', fbClose:'閉じる',
-    fbHelp:'ボタンでパスをクリップボードに写し、ファイル選択を開きます。ファイル名の欄に Ctrl+V (Mac は ⌘V) で貼り、Enter を押してください。',
-    fbCopied:'パスを写しました。ファイル名の欄に貼って Enter を押してください。',
+    fbHelp:'ボタンでパスをクリップボードに写し、ファイル選択を開きます。', fbCopied:'パスを写しました。',
+    fbStepWin:'ファイル選択で Alt+N を押して「ファイル名」の欄に移り、Ctrl+V で貼って Enter を押してください。',
+    fbStepMac:'ファイル選択で ⌘⇧G を押して場所の欄を開き、⌘V で貼って Return を押してください。ファイルが選ばれたら、もう一度 Return で開きます。うまくいかないときは、上のパスのフォルダを辿ってファイルを選んでください。',
+    fbStepLinux:'ファイル選択で Ctrl+L を押して場所の欄を開き、Ctrl+V で貼って Enter を押してください。うまくいかないときは、上のパスのフォルダを辿ってファイルを選んでください。',
+    fbStepOther:'ファイル選択で、上のパスのファイルを選んでください。',
     fbCopyFail:'パスを写せませんでした。上のパスを選んで写してください。',
     fbMismatch:(got,want)=>`選んだファイル (${got}) は、渡されたパスのファイル名 (${want}) と違います。選んだファイルを読みました。`,
     hashB64:'URL の #load= の値を base64url として戻せませんでした',
@@ -465,8 +468,11 @@ const I18N={
     noticeIncoming:'This browser has saved edits for a diagram with the same id as the one passed in the URL. Those edits are shown now. Open the diagram from the URL, or keep your previous edits (Export Diff compares against the diagram from the URL).',
     nIncomingOpen:'Open diagram from URL', nIncomingKeep:'Keep previous edits',
     fbTitle:'Load this file:', fbPick:'Copy path & choose file', fbClose:'Close',
-    fbHelp:'The button copies the path to the clipboard and opens the file picker. Paste it into the file name box with Ctrl+V (⌘V on Mac) and press Enter.',
-    fbCopied:'Path copied. Paste it into the file name box and press Enter.',
+    fbHelp:'The button copies the path to the clipboard and opens the file picker.', fbCopied:'Path copied.',
+    fbStepWin:'In the file picker, press Alt+N to move to the File name box, paste with Ctrl+V, and press Enter.',
+    fbStepMac:'In the file picker, press ⌘⇧G to open the location box, paste with ⌘V, and press Return. When the file is selected, press Return again to open it. If that does not work, browse to the folder of the path above and choose the file.',
+    fbStepLinux:'In the file picker, press Ctrl+L to open the location box, paste with Ctrl+V, and press Enter. If that does not work, browse to the folder of the path above and choose the file.',
+    fbStepOther:'In the file picker, choose the file at the path above.',
     fbCopyFail:'Could not copy the path. Select the path above and copy it.',
     fbMismatch:(got,want)=>`The chosen file (${got}) does not match the file name in the URL (${want}). Loaded the chosen file.`,
     hashB64:'The #load= value in the URL is not valid base64url',
@@ -2270,12 +2276,23 @@ function loadIncoming(parsed){
 }
 const fileBar=document.getElementById('fileBar'),fbFile=document.getElementById('fbFile'),fbHelp=document.getElementById('fbHelp');
 let fbPath='',fbState='help',fbArg=null;
+// Each OS's file picker needs a different key to reach a box that takes a pasted path.
+function pickerOS(){
+  const ua=navigator.userAgent||'',p=((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')+' '+ua;
+  if(/Android|iPhone|iPad|iPod|CrOS/i.test(p))return 'other';
+  if(/Win/i.test(p))return 'win';
+  if(/Mac/i.test(p))return navigator.maxTouchPoints>1?'other':'mac'; // iPadOS reports itself as a Mac
+  if(/Linux|X11|BSD/i.test(p))return 'linux';
+  return 'other';
+}
+let fbOS=pickerOS();
 function baseName(p){return String(p).split(/[\\/]/).filter(Boolean).pop()||''}
 function applyFileBarLang(){
   document.getElementById('fbTitle').textContent=T('fbTitle');
   document.getElementById('fbPick').textContent=T('fbPick');
   document.getElementById('fbClose').textContent=T('fbClose');
-  fbHelp.textContent=fbState==='mismatch'?T('fbMismatch',...fbArg):T({help:'fbHelp',copied:'fbCopied',copyFail:'fbCopyFail'}[fbState]);
+  const step=T({win:'fbStepWin',mac:'fbStepMac',linux:'fbStepLinux'}[fbOS]||'fbStepOther');
+  fbHelp.textContent=fbState==='mismatch'?T('fbMismatch',...fbArg):fbState==='copyFail'?T('fbCopyFail'):T(fbState==='copied'?'fbCopied':'fbHelp')+' '+step;
 }
 function setFileBar(state,arg){fbState=state;fbArg=arg||null;fileBar.classList.toggle('warn',state==='mismatch'||state==='copyFail');applyFileBarLang()}
 function showFileBar(path){fbPath=path;document.getElementById('fbPath').textContent=path;setFileBar('help');fileBar.hidden=false}
