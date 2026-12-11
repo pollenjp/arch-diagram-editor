@@ -434,13 +434,13 @@ const I18N={
     detailClose:'説明を閉じる (Esc)',
     detailFrameTitle:n=>`${n} の説明 (HTML)`,
     detailFrameNote:'閉じた枠の中だけで表示しています。スクリプトと外への通信は止めています。リンクは新しいタブで開きます (referrer は送りません)。',
-    detailFrameNoteRun:'スクリプトはこの枠の中だけで動いています。fetch や画像などで外から読むことは止めています。リンクは新しいタブで開きます。',
+    detailFrameNoteRun:'スクリプトはこの枠の中だけで動いています。説明そのものは fetch や画像などで外から読めませんが、上の注意も読んでください。リンクは新しいタブで開きます。',
     detailScriptsOff:'この説明にはスクリプトがあります (止めています)。',
     detailScriptsOn:'この説明のスクリプトを動かしています。',
     detailRun:'スクリプトを実行する', detailStop:'スクリプトを止める',
     detailRunTitle:'この図のこの説明にだけ、このブラウザで許可します (本文が変わると許可は消えます)',
     detailStopTitle:'許可を取り消して、スクリプトを止めます',
-    detailScriptsRisk:'スクリプトはこの枠の中だけで動き、図・このページの保存・ほかの箱には触れません。ただし、枠の中の物と開いたことを外へ送れ (枠ごと別のアドレスへ移るなど)、偽の画面も出せます。信頼できる説明だけで動かしてください。',
+    detailScriptsRisk:'スクリプトはこの枠の中だけで動き、図・このページの保存・ほかの箱には触れません。ただし、枠の中の物と開いたことを外へ送れ (枠ごと別のアドレスへ移るなど)、偽の画面やほかのサイトも出せます。信頼できる説明だけで動かしてください。',
     detailFailed:'この HTML は安全に出せなかったので、文字のまま出しています。',
     legendCtx:'端点 (線の接続先として自動表示)',
     modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
@@ -591,13 +591,13 @@ const I18N={
     detailClose:'Close description (Esc)',
     detailFrameTitle:n=>`Description of ${n} (HTML)`,
     detailFrameNote:'Shown only inside a closed frame: scripts and network access are blocked. Links open in a new tab (no referrer is sent).',
-    detailFrameNoteRun:'Scripts run only inside this frame; loading from the network (fetch, images, …) stays blocked. Links open in a new tab.',
+    detailFrameNoteRun:'Scripts run only inside this frame. The description itself cannot load anything from the network (fetch, images, …), but read the warning above. Links open in a new tab.',
     detailScriptsOff:'This description has scripts (stopped).',
     detailScriptsOn:'The scripts of this description are running.',
     detailRun:'Run scripts', detailStop:'Stop scripts',
     detailRunTitle:'Allow scripts for this description of this diagram, in this browser only (any change to the text takes the permission away)',
     detailStopTitle:'Take the permission back and stop the scripts',
-    detailScriptsRisk:'Scripts run only inside this frame and cannot touch the diagram, the storage of this page or other nodes. But they can send what is in the frame, and the fact that you opened it, to other sites (for example by moving the frame to another address), and they can show fake screens. Run only descriptions you trust.',
+    detailScriptsRisk:'Scripts run only inside this frame and cannot touch the diagram, the storage of this page or other nodes. But they can send what is in the frame, and the fact that you opened it, to other sites (for example by moving the frame to another address), and they can show fake screens or another site in the frame. Run only descriptions you trust.',
     detailFailed:'This HTML could not be shown safely, so it is shown as plain text.',
     legendCtx:'Endpoint (auto-shown for active edges)',
     modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
@@ -2940,7 +2940,9 @@ layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal
 //   1. sandbox: only allow-popups and allow-popups-to-escape-sandbox, so that a link can open a normal new tab. No
 //      scripts, an opaque origin (never allow-same-origin), no forms, top navigation, modals or downloads, no meta refresh.
 //   2. A CSP <meta> at the top of srcdoc: nothing is fetched (default-src 'none'); images and fonts only from data:,
-//      inline styles allowed, no form targets, no <base>.
+//      inline styles allowed, no form targets, no <base>. The frame's csp attribute (CSP Embedded Enforcement, honored
+//      by Chromium-based browsers) asks the same policy of any page the frame moves to: one that does not agree to it
+//      (Allow-CSP-From) is not shown, one that does is held to it.
 //   3. tameDetailDoc(): before the HTML goes in, what can still reach the network in spite of 1 and 2 is taken out —
 //      nested frames start a preconnect and a DNS lookup before CSP blocks them, <link rel=preconnect> resolves DNS —
 //      and form targets are removed. Links keep only absolute http(s) and mailto targets, which open in a new tab without
@@ -2954,10 +2956,13 @@ layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal
 // It can still send data out — by moving its own frame to another address, or through a <link rel=preconnect|
 // dns-prefetch|prerender>, a nested frame or WebRTC that it creates (seen in a NetLog) — and draw a fake screen inside
 // the frame; the panel says so next to the button. (A tab that it opens cannot move this page or the frame either.)
+// "Run scripts" ignores a press that is a later click of a double-click or comes right after the button appeared: a
+// diagram decides where its nodes sit, and could put one where the button shows up after the first click.
 const appEl=document.getElementById('app'), detailPanel=document.getElementById('detailPanel'), detailBody=document.getElementById('detailBody'),
   detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose'),
   detailScriptsBar=document.getElementById('detailScripts'), detailRun=document.getElementById('detailRun');
-let detailFor=null, detailKey='';
+let detailFor=null, detailKey='', detailRunOn=false, detailRunReady=0;
+const DETAIL_RUN_DELAY=700; // ms after the frame (and with it the button) was (re)built before Run scripts takes a press
 // Sandbox tokens of the description frame while its scripts are stopped (links may open a normal new tab) and after the
 // viewer allowed them. Neither ever has allow-same-origin: with scripts it would let the HTML reach into this page.
 const DETAIL_SANDBOX=Object.freeze(['allow-popups','allow-popups-to-escape-sandbox']);
@@ -3100,9 +3105,18 @@ function pruneScriptPermissions(){
   const keep=list.filter(p=>p[0]!==d||used.has(p[1]));
   if(keep.length<list.length)saveScriptPermissions(keep);
 }
+// Hashes of description texts, most recently used last; pruneScriptPermissions() looks up every HTML description on each
+// save, so the memo keeps at least that many.
 const detailHashMemo=new Map();
-function detailHash(s){let h=detailHashMemo.get(s);if(!h){h=sha256Hex(s);if(detailHashMemo.size>64)detailHashMemo.clear();detailHashMemo.set(s,h)}return h}
-// SHA-256 of a string's UTF-8 bytes as hex (synchronous, and also where crypto.subtle is missing: plain http://).
+function detailHash(s){
+  let h=detailHashMemo.get(s);
+  if(h)detailHashMemo.delete(s);else h=sha256Hex(s);
+  detailHashMemo.set(s,h);
+  for(const k of detailHashMemo.keys()){if(detailHashMemo.size<=2*S.nodes.length+64)break;detailHashMemo.delete(k)}
+  return h;
+}
+// SHA-256 of a string's UTF-16 code units (little-endian) as hex, so that any change to the text changes it (UTF-8 would
+// turn every lone surrogate into the same U+FFFD). Synchronous, and also where crypto.subtle is missing (plain http://).
 const SHA256_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,
   0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,
   0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,
@@ -3110,8 +3124,9 @@ const SHA256_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f
   0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,
   0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
 function sha256Hex(s){
-  const b=new TextEncoder().encode(s),len=b.length,size=(len+72)&~63,m=new Uint8Array(size),dv=new DataView(m.buffer);
-  m.set(b);m[len]=0x80;
+  const len=s.length*2,size=(len+72)&~63,m=new Uint8Array(size),dv=new DataView(m.buffer);
+  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);m[2*i]=c&255;m[2*i+1]=c>>>8}
+  m[len]=0x80;
   dv.setUint32(size-8,Math.floor(len/0x20000000));dv.setUint32(size-4,len*8>>>0);
   const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
   const r=(x,k)=>x>>>k|x<<32-k;
@@ -3135,6 +3150,7 @@ function makeDetailFrame(html,opt={}){
   const f=document.createElement('iframe');
   f.id='detailFrame';
   f.setAttribute('sandbox',(scripts?DETAIL_SANDBOX_SCRIPTS:DETAIL_SANDBOX).join(' '));
+  f.setAttribute('csp',scripts?DETAIL_CSP_SCRIPTS:DETAIL_CSP);
   f.setAttribute('referrerpolicy','no-referrer');
   f.title=opt.title||'';
   f.style.colorScheme=isDarkTheme()?'dark':'light';
@@ -3142,7 +3158,7 @@ function makeDetailFrame(html,opt={}){
   return f;
 }
 // Plain text: line breaks and spaces kept; http(s) URLs become links that open in a new tab without a referrer.
-const DETAIL_URL=/https?:\/\/[^\s<>"'`　-〿＀-￯]+/g;
+const DETAIL_URL=/https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uffef]+/g;
 function detailTextEl(s){
   const d=document.createElement('div');d.className='dp-text';
   let at=0;
@@ -3174,7 +3190,7 @@ function renderDetail(){
   const has=html&&detailHasScripts(n.detail), on=has&&scriptsAllowed(n.detail);
   const key=[n.id,html,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
   if(key!==detailKey){
-    detailKey=key;detailBody.textContent='';
+    detailKey=key;detailBody.textContent='';detailRunReady=performance.now()+DETAIL_RUN_DELAY;
     const f=html?makeDetailFrame(n.detail):null;
     if(f)detailBody.append(f);
     else{
@@ -3185,7 +3201,7 @@ function renderDetail(){
   }
   const f=document.getElementById('detailFrame');
   if(f)f.title=T('detailFrameTitle',n.label);
-  detailScriptsBar.hidden=!(f&&has);
+  detailScriptsBar.hidden=!(f&&has);detailRunOn=!!(f&&on);
   if(f&&has){
     detailScriptsBar.classList.toggle('on',on);
     document.getElementById('detailScriptsMsg').textContent=T(on?'detailScriptsOn':'detailScriptsOff');
@@ -3196,12 +3212,18 @@ function renderDetail(){
   if(!wasOpen){detailPanel.hidden=false;appEl.classList.add('detail-open');applyView()}
 }
 // Run scripts / Stop scripts: the only thing that writes a permission — a press by the viewer, never the diagram JSON.
-detailRun.addEventListener('click',()=>{
+// It does what the button shows (another tab may have changed the stored permissions since). Stop always works; Run
+// takes only a deliberate press: not a later click of a double-click, not one right after the button appeared.
+detailRun.addEventListener('click',ev=>{
   const n=detailFor==null?null:nodeById(detailFor);
   if(!hasDetail(n)||n.detailFormat!=='html'||!detailHasScripts(n.detail))return;
-  allowScripts(n.detail,!scriptsAllowed(n.detail));
+  if(detailRunOn)allowScripts(n.detail,false);
+  else if(ev.detail<=1&&performance.now()>=detailRunReady)allowScripts(n.detail,true);
+  else return;
   renderDetail();
 });
+// Another tab changed the permissions: show the open description the way they now say.
+window.addEventListener('storage',e=>{if(e.key===SCRIPT_OK_KEY||e.key===null)renderDetail()});
 // Pans so that the node is fully in view (the canvas just got narrower, or the description was opened from the panel).
 function revealNode(n){
   const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;

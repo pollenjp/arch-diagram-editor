@@ -135,22 +135,27 @@ A node can carry a longer description in `detail`, as plain text (default) or as
   - The new tab is a normal page that gets no referrer and no access to the editor or the frame (the editor sets `target="_blank"` and `rel="noopener noreferrer"` on every such link).
   - Any other target (a relative path, `#anchor`, `javascript:`, `data:`, …) is removed; the link keeps its text and shows where it pointed as a tooltip.
   - The text of a link can differ from where it goes: point at the link and check the address that the browser shows at the bottom of the window.
-  - As with links on any page, pressing one may already let the browser look up its address (DNS) before you let go.
+  - As with links on any page, pressing one may already let the browser connect to its host (a DNS lookup and a connection, but no request) before you let go, and a description can style a link to cover the whole frame.
 - **Scripts in `"html"`**
   - Scripts stay stopped by default: the frame has no `allow-scripts`, and `<script>` elements are removed before the HTML goes in.
   - When the HTML has scripts (`<script>` elements or `on…` event handler attributes), the description panel shows **Run scripts** above it, next to a short note on what running them risks.
   - **Run scripts** rebuilds the frame with `allow-scripts` and with `script-src 'unsafe-inline'` added to its Content Security Policy, and inline scripts and event handler attributes run.
+  - The button ignores a press that is a later click of a double-click or comes right after the button appeared, because the diagram decides where its nodes sit (a node could sit where the button shows up after the first click).
   - `allow-same-origin` is never added, so a running script cannot reach the editor, the diagram, the storage of the page or other nodes.
-  - The permission is kept in this browser (`localStorage`) per diagram (its `id`, or its `title` when it has no `id`) and per exact description text (its SHA-256 hash).
-  - **Stop scripts** takes the permission back.
+  - The permission is kept in this browser (`localStorage`) per diagram name and per exact description text (a SHA-256 hash of it).
+  - The diagram name is the diagram's `id`, or its `title` when it has no `id`; it comes from the JSON, and diagrams with neither share one name.
+  - **Stop scripts** takes the permission back, also in other tabs that show the same description.
   - Any change to the text (even one character), switching the format or deleting the node makes the permission go away, and Undo does not bring it back.
   - Nothing in the diagram JSON can allow scripts: fields such as `"allowScripts": true` are not part of the format and are dropped, and Export JSON never contains a permission.
-  - With scripts running, the Content Security Policy still blocks `fetch`, `XMLHttpRequest`, WebSocket, images, fonts, scripts and stylesheets from the network, workers and forms; only inline scripts run (no `src`, no `eval`).
+  - With scripts running, the Content Security Policy still keeps the description itself from loading anything from the network (`fetch`, `XMLHttpRequest`, WebSocket, images, fonts, scripts, stylesheets, workers, forms); only inline scripts run (no `src`, no `eval`).
   - `<script src>`, import maps, speculation rules and `<noscript>` are removed even then, `javascript:` links do not work (a sandboxed frame ignores them), forms are not submitted, and `alert()`, `confirm()` and `prompt()` do nothing: use button click handlers and `input` events.
+  - The permissions live in the storage of the page's origin, so other pages of the same origin (other projects under the same GitHub Pages host, or, in Chromium, any local file opened from `file://`) can read and change them, as they can saved diagrams.
 - **What a running script can still do** (measured in Chromium)
   - It can send what is in the frame, and the fact that you opened it, to another site: by moving its own frame to another address (`location = …`), or through a `<link rel="preconnect">`, `<link rel="dns-prefetch">`, `<link rel="prerender">`, a nested frame or WebRTC that it creates.
+  - It can replace what the frame shows with another site, whose owner can change it at any time; Chromium-based browsers hold that page to the same Content Security Policy (the frame's `csp` attribute) or do not show it, other browsers do not.
   - It can show a fake screen inside the frame, such as a login form.
-  - It can open a new tab when you click inside the frame.
+  - It can open a new tab when you click inside the frame, and try to open an app through an address with its own scheme (browsers usually ask first).
+  - It can change what you copy from inside the frame, and read a file that you drop onto it.
   - Run scripts only in descriptions you trust.
   - Export Image and Export Diff never run scripts: images leave descriptions out, and Export Diff only names description changes.
 - **Exports**

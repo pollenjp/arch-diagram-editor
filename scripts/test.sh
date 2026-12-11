@@ -202,8 +202,10 @@ residual=$(grep -oE '[a-z0-9-]+\.residual\.invalid' "${netlog}" 2>/dev/null | so
 echo "# note - With its scripts allowed, a description can still reach: ${residual:-(nothing)}"
 
 # 9c. Real clicks (CDP over a pipe, in real time, default process model): a link in an HTML description opens a new,
-#     normal tab without an opener or a referrer, while javascript:, relative and #anchor links open nothing; the Run
-#     scripts button runs the scripts, after which a javascript: link runs inside the frame.
+#     normal tab without an opener or a referrer, while javascript:, relative and #anchor links open nothing; Run scripts
+#     ignores a double-click and an early press, and a single press runs the scripts, after which a button's onclick runs
+#     inside the frame and a javascript: link still opens nothing; a page that a running script moves the frame to is not
+#     shown unless it agrees to the frame's CSP, and then it is held to it.
 echo "## detail-clicks"
 clicks=$(python3 "${repo_dir}/scripts/detail_clicks.py" "${browser}" "${work}/clicks" 2>"${work}/detail-clicks.stderr" || true)
 if [[ -z ${clicks} ]]; then

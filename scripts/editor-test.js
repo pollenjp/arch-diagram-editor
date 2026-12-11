@@ -1463,10 +1463,12 @@
     const OK_KEY = 'arch-diagram-editor/allowed-scripts', okList = () => JSON.parse(localStorage.getItem(OK_KEY) || '[]');
     const SB = 'allow-popups allow-popups-to-escape-sandbox', SB_RUN = SB + ' allow-scripts';
     const waitMsg = async (m, ms = 4000) => { for (let t = 0; t < ms && !msgs.includes(m); t += 100) await sleep(100); return msgs.includes(m); };
+    // Run scripts takes a press only DETAIL_RUN_DELAY ms after the button (re)appeared, and not a double-click's 2nd click.
+    const pressRun = async () => { await sleep(DETAIL_RUN_DELAY + 100); runBtn().click(); };
     // Opens a node, presses Run scripts (if asked) and resolves with the frame once it has loaded.
     const openRun = async (id, run) => {
       clickNode(id);
-      if (run) runBtn().click();
+      if (run) await pressRun();
       const fr = dFrame();
       await frameLoaded(fr);
       return fr;
@@ -1491,17 +1493,25 @@
     eq('スクリプトのある HTML の上にだけ「スクリプトを実行する」が出る', [bar().hidden, runBtn().textContent, bar().classList.contains('on'), textOf(document.getElementById('detailScriptsMsg'))],
       [false, 'スクリプトを実行する', false, T('detailScriptsOff')]);
     ok('ボタンの近くに残る危うさ (外へ送れる・偽の画面) の短い文がある', ['外へ送れ', '偽の画面'].every(w => textOf(document.getElementById('detailScriptsRisk')).includes(w)), textOf(document.getElementById('detailScriptsRisk')));
-    eq('押す前: sandbox に allow-scripts は無く、CSP も今のまま', [f.getAttribute('sandbox'), cspOf(f)], [SB, DETAIL_CSP]);
+    eq('押す前: sandbox に allow-scripts は無く、CSP も今のまま (枠の csp 属性も同じ)', [f.getAttribute('sandbox'), cspOf(f), f.getAttribute('csp')], [SB, DETAIL_CSP, DETAIL_CSP]);
     eq('押す前: <script> は枠に入らず、javascript: のリンクは行き先を外す (大文字・空白・タブ入りも)',
       [rd.querySelectorAll('script,noscript').length, rd.getElementById('jsl').hasAttribute('href'), rd.getElementById('jsl').hasAttribute('target'), rd.getElementById('jsl2').hasAttribute('href')], [0, false, false, false]);
     await sleep(300);
     eq('押す前は <script> も on* 属性も動かない', [msgs.filter(m => m.startsWith('run-')), document.getElementById('state')], [[], null]);
     eq('押す前は許可が無い', okList(), []);
+    esc(); esc();
+    clickNode('run');
+    runBtn().click();
+    eq('ボタンが出た直後の押下では許可しない (1 回目のクリックで欄が開き、2 回目がボタンに当たる形)', [okList(), dFrame()?.getAttribute('sandbox')], [[], SB]);
+    await sleep(DETAIL_RUN_DELAY + 100);
+    runBtn().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+    eq('ダブルクリックの 2 回目では、待った後でも許可しない', [okList(), dFrame()?.getAttribute('sandbox')], [[], SB]);
     runBtn().click();
     f = dFrame();
     let loaded = frameLoaded(f);
     eq('押すと sandbox に allow-scripts を足して枠を作り直す (allow-same-origin は付けない)', [f.getAttribute('sandbox'), f.sandbox.contains('allow-same-origin')], [SB_RUN, false]);
-    eq('CSP は inline のスクリプトを許すだけで、ほかは今のまま', cspOf(f), "default-src 'none'; script-src 'unsafe-inline'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'");
+    eq('CSP は inline のスクリプトを許すだけで、ほかは今のまま (枠の csp 属性も同じにし、移った先のページにも求める)', [cspOf(f), f.getAttribute('csp')],
+      ["default-src 'none'; script-src 'unsafe-inline'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'", DETAIL_CSP_SCRIPTS]);
     rd = sdOf(f);
     eq('押した後も、src の script・speculationrules・importmap・noscript は抜き、inline の script と data block を残す', [...rd.querySelectorAll('script,noscript')].map(e => e.id), ['s-inline', 's-data']);
     eq('押した後も javascript: のリンクは行き先を外し (sandbox の枠では許しても動かない)、http(s) のリンクは新しいタブのまま',
@@ -1515,17 +1525,27 @@
       ['スクリプトを止める', true, T('detailScriptsOn'), T('detailFrameNoteRun')]);
     const runHash = sha256Hex(n('run').detail);
     eq('許可はこのブラウザに [図の名前, 本文の SHA-256] で覚える', okList(), [['detail-test', runHash]]);
-    const subtle = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const shaCases = ['', 'abc', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), '説明 🎉 \u0000', n('run').detail, n('evil').detail];
-    eq('SHA-256 は crypto.subtle と同じ値', shaCases.map(sha256Hex), await Promise.all(shaCases.map(subtle)));
+    const u16 = s => { const b = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b[2 * i] = c & 255; b[2 * i + 1] = c >> 8; } return b; };
+    const subtle = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u16(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const shaCases = ['', 'abc', 'a'.repeat(27), 'a'.repeat(28), 'a'.repeat(32), '説明 🎉 \u0000', 'a\ud800b', 'a\ufffdb', n('run').detail, n('evil').detail];
+    eq('SHA-256 (UTF-16 の符号単位) は crypto.subtle と同じ値', shaCases.map(sha256Hex), await Promise.all(shaCases.map(subtle)));
+    ok('対にならないサロゲートと U+FFFD だけが違う本文も、別の許可になる', sha256Hex('a\ud800b') !== sha256Hex('a\ufffdb') && sha256Hex('a\ud800b') !== sha256Hex('a\udbffb'));
     eq('許可は「JSON を出す」にも、このブラウザの図の保存にも入らない', [JSON.stringify(exportData()).includes(runHash), localStorage.getItem(KEY).includes(runHash)], [false, false]);
     ok('許可の置き場は、どんな id の図の保存とも重ならない', ![storageKeyFor({ id: 'allowed-scripts' }), storageKeyFor({ id: '/allowed-scripts' }), storageKeyFor({ title: 'allowed-scripts' })].includes(OK_KEY));
     esc(); esc();
     clickNode('run');
     eq('閉じて開き直しても許可は残る', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB_RUN, 'スクリプトを止める']);
     runBtn().click();
-    eq('「スクリプトを止める」で許可を消し、スクリプトを止めた枠に戻す', [dFrame()?.getAttribute('sandbox'), okList(), runBtn().textContent], [SB, [], 'スクリプトを実行する']);
+    eq('「スクリプトを止める」はすぐ効き、許可を消してスクリプトを止めた枠に戻す', [dFrame()?.getAttribute('sandbox'), okList(), runBtn().textContent], [SB, [], 'スクリプトを実行する']);
+    await pressRun();
+    localStorage.setItem(OK_KEY, '[]');
     runBtn().click();
+    eq('ほかのタブで止めた後に古い表示の「スクリプトを止める」を押しても、許可は付け直さない', [okList(), dFrame()?.getAttribute('sandbox'), runBtn().textContent], [[], SB, 'スクリプトを実行する']);
+    await pressRun();
+    localStorage.removeItem(OK_KEY);
+    window.dispatchEvent(new StorageEvent('storage', { key: OK_KEY }));
+    eq('ほかのタブが許可を消すと (storage の知らせ)、開いている説明もすぐ止まる', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB, 'スクリプトを実行する']);
+    await pressRun();
     localStorage.setItem(OK_KEY, JSON.stringify([['other-diagram', runHash], ...okList()]));
     const ta4 = panel.querySelector('textarea[data-f="detail"]'), runText = n('run').detail;
     ta4.focus(); typeIn(ta4, runText + ' ');
@@ -1661,7 +1681,7 @@
     st.getItem = st.setItem = st.removeItem = () => { throw new DOMException('blocked', 'SecurityError'); };
     try {
       clickNode('run');
-      runBtn().click();
+      await pressRun();
       eq('localStorage が使えなくても、押せばこのページを開いている間はスクリプトが動く', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB_RUN, 'スクリプトを止める']);
       runBtn().click();
       eq('取り消しも効く', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB, 'スクリプトを実行する']);

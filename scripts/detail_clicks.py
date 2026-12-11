@@ -7,9 +7,11 @@ time and with Chromium's default process model, and prints TAP lines ("ok - …"
 - a click on an http(s) link in an HTML description opens a new tab that is a normal page (its own origin, its scripts
   run) with no opener and no referrer, and the description frame stays where it was;
 - a click on a javascript:, relative or #anchor link opens nothing and the frame stays (those targets were removed);
-- a click on Run scripts rebuilds the frame with its scripts running; then a button's onclick runs inside the frame, a
-  javascript: link still opens nothing (Chromium does not run them in a sandboxed frame), and an http(s) link still
-  opens a new tab without an opener.
+- Run scripts ignores a double-click and a press right after it appeared; a single press later rebuilds the frame with
+  its scripts running; then a button's onclick runs inside the frame, a javascript: link still opens nothing (Chromium
+  does not run them in a sandboxed frame), and an http(s) link still opens a new tab without an opener;
+- when a running script moves the frame to another address, the page there is not shown unless it agrees to the frame's
+  CSP (Allow-CSP-From), and when it agrees, that CSP holds it (no fetch, image, external script or eval gets out).
 
     python3 scripts/detail_clicks.py <chromium> <work dir>
 """
@@ -133,9 +135,18 @@ def serve():
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            hits.append({"path": self.path, "referer": self.headers.get("Referer")})
+            hits.append({"path": self.path, "referer": self.headers.get("Referer"),
+                         "required_csp": self.headers.get("Sec-Required-CSP")})
             body = b"<!doctype html><title>opened</title><script>window.__ran = 1</script><p>opened</p>"
+            if self.path.startswith("/moved-"):
+                tag = self.path[len("/moved-"):]
+                body = (f"<!doctype html><p>moved {tag}</p><script>parent.postMessage('moved-{tag}-ran','*');"
+                        f"fetch('/leak-{tag}').catch(()=>{{}});new Image().src='/leakimg-{tag}';"
+                        f"try{{eval(\"fetch('/leakeval-{tag}')\")}}catch(e){{}}</script>"
+                        f"<script src=\"/leakext-{tag}.js\"></script>").encode()
             self.send_response(200)
+            if self.path.startswith("/moved-ok"):
+                self.send_header("Allow-CSP-From", "*")
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -159,9 +170,11 @@ def diagram(port):
            "<button id=\"r-btn\" style=\"font-size:20px\" onclick=\"parent.postMessage('clicks-onclick','*')\">button</button><br>"
            "<a id=\"r-js\" href=\"javascript:parent.postMessage('clicks-js','*')\">javascript</a><br>"
            f'<a id="r-http" href="{opened}?from=run">open</a></p>')
+    move = "<p>moves</p><script>setTimeout(() => {{ location.href = 'http://127.0.0.1:%d/moved-%s' }}, 300)</script>"
+    node = lambda i, html: {"id": i, "label": i, "kind": "service", "group": "g", "detailFormat": "html", "detail": html}
     return {"id": "detail-clicks", "title": "Clicks in descriptions", "groups": [{"id": "g", "label": "g"}],
-            "nodes": [{"id": "links", "label": "links", "kind": "service", "group": "g", "detailFormat": "html", "detail": links},
-                      {"id": "run", "label": "run", "kind": "service", "group": "g", "detailFormat": "html", "detail": run}],
+            "nodes": [node("links", links), node("run", run), node("move-ok", move.replace("{{", "{").replace("}}", "}") % (port, "ok")),
+                      node("move-no", move.replace("{{", "{").replace("}}", "}") % (port, "no"))],
             "edges": [["links", "run"]]}
 
 
@@ -287,9 +300,21 @@ def run(b, page_html, hits):
     ok("No script ran in the frame (the javascript: link lost its target)", ev("window.__m.length") == 0, ev("window.__m"))
 
     # Run scripts
+    def run_button():
+        return ev("(() => { const r = document.getElementById('detailRun').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+
+    def sandbox():
+        return ev("document.getElementById('detailFrame').getAttribute('sandbox')")
+
     click_node("run")
     ok("Before Run scripts, the description's script has not run", ev("window.__m.includes('clicks-ran')") is False, ev("window.__m"))
-    bx, by = ev("(() => { const r = document.getElementById('detailRun').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    bx, by = run_button()
+    for count in (1, 2):  # a double-click, right after the button appeared
+        b.send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": bx, "y": by, "button": "left", "buttons": 1, "clickCount": count}, session=page)
+        b.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": bx, "y": by, "button": "left", "buttons": 0, "clickCount": count}, session=page)
+    time.sleep(1.0)
+    ok("A double-click on Run scripts right after it appeared does not allow the scripts",
+       sandbox() == "allow-popups allow-popups-to-escape-sandbox" and not ev("window.__m.includes('clicks-ran')"), (sandbox(), ev("window.__m")))
     frame = open_frame(lambda: click(bx, by))
     ok("A click on Run scripts rebuilds the frame with allow-scripts (and no allow-same-origin)",
        ev("document.getElementById('detailFrame').getAttribute('sandbox')") == "allow-popups allow-popups-to-escape-sandbox allow-scripts",
@@ -314,6 +339,27 @@ def run(b, page_html, hits):
         seen = opened_page(info, "from=run")
         ok("That tab is a normal page with no opener and no referrer",
            seen and seen["ran"] and seen["noOpener"] and seen["referrer"] == "", seen)
+
+    # A running script moves the frame to another address: the frame's csp attribute decides what happens there.
+    for tag, agrees in (("ok", True), ("no", False)):
+        click_node(f"move-{tag}")
+        time.sleep(1.0)
+        bx, by = run_button()
+        open_frame(lambda: click(bx, by))
+        end = time.monotonic() + 6
+        while time.monotonic() < end and not any(h["path"] == f"/moved-{tag}" for h in hits):
+            time.sleep(0.1)
+        time.sleep(1.5)
+        moved = [h for h in hits if h["path"] == f"/moved-{tag}"]
+        leaks = [h["path"] for h in hits if h["path"].startswith(("/leak-", "/leakimg-", "/leakeval-", "/leakext-")) and tag in h["path"]]
+        ok(f"A running script can move the frame away (the request for the {tag!r} page goes out, asking for the frame's CSP)",
+           len(moved) == 1 and moved[0]["required_csp"] == ev("DETAIL_CSP_SCRIPTS"), moved)
+        if agrees:
+            ok("A page that agrees to the frame's CSP is shown, and the CSP holds it: no fetch, image, external script or eval gets out",
+               ev(f"window.__m.includes('moved-{tag}-ran')") and not leaks, (ev("window.__m"), leaks))
+        else:
+            ok("A page that does not agree to the frame's CSP is not shown (Chromium blocks it)",
+               not ev(f"window.__m.includes('moved-{tag}-ran')") and not leaks, (ev("window.__m"), leaks))
 
 
 if __name__ == "__main__":
