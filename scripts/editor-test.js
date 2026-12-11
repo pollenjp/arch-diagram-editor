@@ -652,12 +652,12 @@
     eq('短いすき間に長いラベル: ラベルは箱に重ならない', labelsOnNodes(domLabelBoxes(), S.nodes), []);
 
     // A label wider than the room between two tall boxes on either side fits nowhere: the line keeps the route it gets
-    // without the label.
+    // without the label. (180 characters against 480px of room, so that it does not fit with any font.)
     const fenced = clone(hopBare);
-    fenced.nodes.push({ id: 'wl', label: '', sub: '', kind: 'service', x: -300, y: -400, w: 60, h: 1200, status: 'keep', note: '' },
-      { id: 'wr', label: '', sub: '', kind: 'service', x: 720, y: -400, w: 60, h: 1200, status: 'keep', note: '' });
+    fenced.nodes.push({ id: 'wl', label: '', sub: '', kind: 'service', x: -60, y: -400, w: 60, h: 1200, status: 'keep', note: '' },
+      { id: 'wr', label: '', sub: '', kind: 'service', x: 480, y: -400, w: 60, h: 1200, status: 'keep', note: '' });
     const fencedBare = clone(fenced);
-    fenced.edges[0].label = 'どこにも入らないほど長いラベル'.repeat(6);
+    fenced.edges[0].label = 'どこにも入らないほど長いラベル'.repeat(12);
     autoRouteEdges(fenced);
     autoRouteEdges(fencedBare);
     eq('どこにも入らないラベル: 元の経路に戻す', routesOf(fenced), routesOf(fencedBare));
