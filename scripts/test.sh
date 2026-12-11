@@ -3,7 +3,8 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, compare, comparePhone)
+#   hashSaved, hashFile, hashBuilt, detail, detailPhone, compare, comparePhone)
+# - Node descriptions: no network traffic from the sandboxed description frame (Chromium NetLog)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -60,13 +61,15 @@ inject() {
     "${head_part}" "'${suite}'" "${test_js}" "${tail_part}" >"${page}"
 }
 
+# run_page <suite> <page> [<query>] [<WIDTH,HEIGHT>] [<extra browser flag>…]
 run_page() {
   local suite_name=$1 page=$2 query=${3:-} size=${4:-1400,900} dump result url
+  local -a extra=("${@:5}")
   dump=${work}/${suite_name}.dom.html
   url="file://${page}${query}"
   "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
     --user-data-dir="${work}/profile-${suite_name}" --window-size="${size}" --virtual-time-budget=20000 \
-    --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
+    "${extra[@]}" --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
   result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
     | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
   echo "## ${suite_name}"
@@ -157,6 +160,40 @@ run_page hashFile "${work}/hash-file.html" "?lang=ja#file=C%3A%5CUsers%5Cme%5CDi
 "${build}" "${repo_dir}/examples/webapp.json" "${work}/hash-built.html" >/dev/null
 inject "${work}/hash-built.html" hashBuilt "${capture_alerts}"
 run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
+
+# 9b. Node descriptions (detail / detailFormat): the panel, text vs. HTML, the sandboxed frame, editing, JSON round trip.
+#     detail runs with a NetLog. No *.probe.invalid host (scripts/fixtures/detail.json points every kind of request at
+#     one) may show up in it, while the page's and an unsandboxed frame's control requests must, so the log is known to
+#     record such traffic. window.__examples holds examples/*.json, to compare with the built-in samples.
+examples_js='window.__examples={'
+for f in "${repo_dir}"/examples/*.json; do
+  ex=$(<"${f}")
+  examples_js+="\"$(basename -- "${f}" .json)\":${ex//</\\u003c},"
+done
+examples_js+='};'
+netlog=${work}/detail.netlog.json
+"${build}" "${fixtures}/detail.json" "${work}/detail.html" >/dev/null
+inject "${work}/detail.html" detail "${capture_alerts}${examples_js}"
+run_page detail "${work}/detail.html" "?lang=ja" 1400,900 --log-net-log="${netlog}"
+echo "## detail-netlog"
+for host in page-control.invalid frame-control.invalid; do
+  if [[ -f ${netlog} ]] && grep -qF "${host}" "${netlog}"; then
+    echo "ok - NetLog records the control request to ${host}"
+  else
+    echo "not ok - NetLog does not record the control request to ${host} (${netlog})"
+    failed=$((failed + 1))
+  fi
+done
+leaked=$(grep -oE '[a-z0-9-]+\.probe\.invalid' "${netlog}" 2>/dev/null | sort -u | tr '\n' ' ' || true)
+if [[ -f ${netlog} && -z ${leaked} ]]; then
+  echo "ok - No request, DNS lookup or preconnect to any *.probe.invalid host from the description frame"
+else
+  echo "not ok - The description frame reached: ${leaked:-(no NetLog)}"
+  failed=$((failed + 1))
+fi
+"${build}" "${fixtures}/detail.json" "${work}/detail-phone.html" >/dev/null
+inject "${work}/detail-phone.html" detailPhone
+run_page detailPhone "${work}/detail-phone.html" "?lang=ja" 500,812
 
 # 10. Headless export CLI tests
 echo "## export"

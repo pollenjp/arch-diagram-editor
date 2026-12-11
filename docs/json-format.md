@@ -74,6 +74,8 @@ Examples live in [`examples/`](../examples/):
 | `status` | Change marker: `"keep"` (default), `"new"`, `"change"`, or `"remove"`. |
 | `layers` | Optional array of layer `id`s (e.g. `["auth", "api"]`). Omitted or empty means "Base" (shared). |
 | `note` | Optional rationale or memo. |
+| `detail` | Optional description, opened in a panel right of the diagram when the node is clicked (see [Descriptions](#descriptions)). Empty or missing means no description. |
+| `detailFormat` | How `detail` is shown: `"text"` (default) or `"html"`. |
 
 ## Edges
 
@@ -98,6 +100,41 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 - `label`: Text drawn beside the line, at a place the editor and the image export pick clear of boxes, other labels and group titles (the place is not stored).
 - `dashed`: Renders as a dashed line for indirect or optional flows.
 - `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
+
+## Descriptions
+
+A node can carry a longer description in `detail`, as plain text (default) or as HTML:
+
+```json
+"nodes": [
+  { "id": "api", "label": "api", "kind": "service",
+    "detail": "Owns /v1/*.\nRunbook: https://example.com/runbooks/api" },
+  { "id": "db", "label": "database", "kind": "db", "detailFormat": "html",
+    "detail": "<h3>Tables</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" }
+]
+```
+
+- **Opening and closing**
+  - Nodes with a description show 📄 in their top-left corner.
+  - Clicking such a node (without dragging it) opens its description in a panel right of the diagram.
+  - ✕, `Esc`, a click on empty canvas, or selecting anything else closes the panel.
+  - While the focus is inside an HTML description, `Esc` goes to the frame, so click outside it or use ✕.
+  - At widths of 760px or less, the panel covers the diagram instead of taking a column.
+  - The side panel edits the description of the selected node (format and text), and **Show description** opens it.
+- **`"text"`**
+  - The text is shown as it is: line breaks and spaces are kept, and nothing in it is read as HTML.
+  - `http://` and `https://` URLs become links that open in a new tab without a referrer.
+- **`"html"`**
+  - The HTML is shown only inside a sandboxed frame (`<iframe sandbox srcdoc>`) and never becomes part of the editor page.
+  - The frame gets no sandbox permissions: no scripts, no access to the editor (no `allow-same-origin`), no forms, popups or navigation of the editor.
+  - A Content Security Policy at the top of the frame lets nothing load from the network: `default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'`.
+  - Before the HTML goes into the frame, the editor removes what could still reach the network or leave the frame: `<script>`, `<iframe>`, `<object>`, `<embed>`, `<link>`, `<meta>`, `<base>`, `<template>` and similar elements, and the targets of links and forms.
+  - Links keep their text and show where they pointed as a tooltip, but do not open.
+  - Style with `<style>` elements or `style` attributes, and use `data:` URLs or inline `<svg>` for images.
+- **Exports**
+  - Export JSON and Load JSON keep `detail` and `detailFormat` (the default `"text"` is left out).
+  - Export Image (SVG / PNG) leaves descriptions and the 📄 mark out.
+  - Export Diff names added, removed and changed descriptions (and format changes) without quoting them.
 
 ## Layers
 
@@ -139,5 +176,6 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Non-empty, unique `id`s across `layers`, `groups`, `nodes`, and `edges`
 - Known `kind`, `group`, `from`/`to`, and `layers` references
 - Valid CSS color values for layer `color`
+- Node `detail` is a string and `detailFormat` is `"text"` or `"html"`
 - Valid `layout` (`"lr"` or `"keep"`) and coordinates when `layout: "keep"`
 - Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)

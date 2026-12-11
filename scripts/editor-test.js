@@ -1272,7 +1272,290 @@
     ok('Fragment is removed', hashGone(), location.href);
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt };
+  // ---- Node descriptions (detail / detailFormat) ----
+  // Both suites run on scripts/fixtures/detail.json built into an HTML file. detail (1400px, ?lang=ja) also runs with a
+  // NetLog: afterwards test.sh fails if any *.probe.invalid host shows up in it, and checks that the page's and an
+  // unsandboxed frame's control requests (page-control.invalid, frame-control.invalid) do. window.__examples holds
+  // examples/*.json (put in by test.sh) to compare with the built-in SAMPLES.
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Resolves true on the frame's load event (false after 3s). Call it before the frame can have loaded.
+  const frameLoaded = f => new Promise(r => {
+    if (!f) { r(false); return; }
+    f.addEventListener('load', () => r(true), { once: true });
+    setTimeout(() => r(false), 3000);
+  });
+  const dPanel = () => document.getElementById('detailPanel');
+  const dOpen = () => !dPanel().hidden;
+  const dFrame = () => document.getElementById('detailFrame');
+  const dMark = id => document.querySelector(`[data-n="${id}"] .dmark`);
+  const clickNode = id => { fresh(); press(nodeAtC(id)); };
+  const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const canon = v => Array.isArray(v) ? v.map(canon)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
+
+  async function detail() {
+    setLang('ja');
+    const msgs = [];
+    window.addEventListener('message', e => msgs.push(String(e.data)));
+    // The page's own control request: shows that the NetLog test.sh reads records this page's traffic.
+    new Image().src = 'http://page-control.invalid/c.png';
+    const n = id => nodeById(id), body = document.getElementById('detailBody'), title = document.getElementById('detailTitle');
+
+    // 1. JSON: reading and checking detail / detailFormat
+    eq('説明: detail と detailFormat を読む ("text" は既定なので持たない)', [n('txt').detail.startsWith('1 行目'), n('txt').detailFormat, n('html').detailFormat], [true, undefined, 'html']);
+    eq('説明: 説明の無い箱は detail も detailFormat も持たない', ['detail' in n('plain'), 'detailFormat' in n('plain')], [false, false]);
+    eq('説明: 本文の無い detailFormat "html" は残す', ['detail' in n('fmtonly'), n('fmtonly').detailFormat], [false, 'html']);
+    eq('説明の無い図の正規化は前と同じ形 (保存の base が変わらない)', JSON.stringify(normalize({ nodes: [{ id: 'a', kind: 'service', x: 0, y: 0 }] }, KINDS).nodes[0]),
+      JSON.stringify({ id: 'a', label: 'a', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'keep', note: '' }));
+    const one = extra => normalize({ nodes: [{ id: 'x', kind: 'service', ...extra }] }, KINDS).nodes[0];
+    eq('detailFormat の "text" と空は既定として省き、空の detail は無いのと同じ',
+      [one({ detail: 'a', detailFormat: 'text' }).detailFormat, one({ detail: 'a', detailFormat: '' }).detailFormat, 'detail' in one({ detail: '' })], [undefined, undefined, false]);
+    throwsWith('知らない detailFormat は誤り', () => one({ detail: 'a', detailFormat: 'markdown' }), 'detailFormat は "text" か "html"');
+    throwsWith('文字列でない detail は誤り', () => one({ detail: ['a'] }), 'detail (説明) は文字列');
+
+    // 2. The 📄 mark
+    eq('説明のある箱にだけ 📄 の印 (空白だけ・形式だけは無し)', ['txt', 'html', 'evil', 'plain', 'blank', 'fmtonly'].map(id => !!dMark(id)), [true, true, true, false, false, false]);
+    const memo = [...document.querySelectorAll('[data-n="txt"] text')].find(t => t.textContent === '💬');
+    const markBox = id => { const b = dMark(id).getBBox(); return [Math.round(b.x - n(id).x), Math.round(b.y - n(id).y), Math.round(b.width), Math.round(b.height)]; };
+    eq('印は箱の左上の紙の絵 (メモのある箱では 💬 の右)', [markBox('html'), markBox('txt')[0], +memo.getAttribute('x') - n('txt').x], [[6, 4, 10, 12], 22, 6]);
+    eq('印は押すのを邪魔しない (pointer-events: none)', getComputedStyle(dMark('html')).pointerEvents, 'none');
+
+    // 3. Opening and closing
+    eq('最初は説明の欄が閉じている', dOpen(), false);
+    const cvW0 = rectOf(cv).width;
+    clickNode('txt');
+    eq('説明のある箱を押すと説明の欄が開く', [dOpen(), sel], [true, { t: 'n', id: 'txt' }]);
+    eq('欄の見出しは箱の名前、形式はテキスト', [title.textContent, document.getElementById('detailFmt').textContent], ['テキストの説明', 'テキスト']);
+    const rp = rectOf(dPanel()), rc = rectOf(cv), ra = rectOf(panel);
+    ok('説明の欄は図の右、右の編集欄の左に、図と同じ高さで並ぶ',
+      rc.right <= rp.left + 0.5 && rp.right <= ra.left + 0.5 && Math.abs(rp.top - rc.top) < 1 && Math.abs(rp.bottom - rc.bottom) < 1,
+      JSON.stringify({ cv: [rc.left, rc.right, rc.top, rc.bottom], detail: [rp.left, rp.right, rp.top, rp.bottom], panel: [ra.left, ra.right] }));
+    ok('開くと図が狭くなり (欄は図に重ならない)、viewBox も合う',
+      rc.width < cvW0 - 200 && Math.abs(+cv.getAttribute('viewBox').split(' ')[2] - rc.width / view.k) < 1, `${cvW0} → ${rc.width}, viewBox ${cv.getAttribute('viewBox')}`);
+    const nr = rectOf(document.querySelector('[data-n="txt"] rect.body'));
+    ok('押した箱は狭くなった図の中に見えたまま', nr.left >= rc.left && nr.right <= rc.right && nr.top >= rc.top && nr.bottom <= rc.bottom, JSON.stringify(nr));
+    const tx = body.querySelector('.dp-text');
+    eq('テキストは文字のまま出す (HTML として読まない)', [tx && tx.textContent, body.querySelectorAll('b,img,script').length, window.__textRan], [n('txt').detail, 0, undefined]);
+    eq('テキストは改行と字下げを残す', tx && getComputedStyle(tx).whiteSpace, 'pre-wrap');
+    eq('URL は新しいタブで開くリンク (後ろの句読点は外し、対の閉じ括弧は残す)', tx && [...tx.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.target, a.rel, a.referrerPolicy]), [
+      ['https://example.com/runbook?a=1&b=2', '_blank', 'noopener noreferrer', 'no-referrer'],
+      ['https://en.wikipedia.org/wiki/Foo_(bar)', '_blank', 'noopener noreferrer', 'no-referrer'],
+      ['http://example.org/x', '_blank', 'noopener noreferrer', 'no-referrer']]);
+    eq('テキストの説明には枠も枠の注意書きも出さない', [dFrame(), document.getElementById('detailNote').hidden], [null, true]);
+    const linkOf = s => [...detailTextEl(s).querySelectorAll('a')].map(a => a.getAttribute('href'));
+    eq('URL の後ろの閉じ括弧は、URL の中の開き括弧と対になる分だけ残す',
+      [linkOf('x http://a))).'), linkOf('(see http://x/a_(b)), ok'), linkOf('http://x/(a))'), linkOf('http://a' + ')'.repeat(3000)), linkOf('http:// と https://?x')],
+      [['http://a'], ['http://x/a_(b)'], ['http://x/(a)'], ['http://a'], []]);
+    eq('閉じるボタンに名前がある', document.getElementById('detailClose').getAttribute('aria-label'), '説明を閉じる (Esc)');
+
+    document.getElementById('detailClose').click();
+    eq('✕ で閉じる (選んだ箱はそのまま)', [dOpen(), sel], [false, { t: 'n', id: 'txt' }]);
+    ok('閉じると図の幅が戻る', Math.abs(rectOf(cv).width - cvW0) < 1, `${cvW0} vs ${rectOf(cv).width}`);
+    clickNode('txt');
+    eq('もう一度押すと開く', dOpen(), true);
+    blur(); key('Escape');
+    eq('Esc で閉じる (選んだ箱はそのまま)', [dOpen(), sel], [false, { t: 'n', id: 'txt' }]);
+    blur(); key('Escape');
+    eq('次の Esc で今までどおり選択が外れる', sel, null);
+    clickNode('txt');
+    fresh(); press(emptyPoint());
+    eq('図の空いた所を押すと閉じる', [dOpen(), sel], [false, null]);
+    clickNode('plain');
+    eq('説明の無い箱を押しても開かない', [dOpen(), sel], [false, { t: 'n', id: 'plain' }]);
+    clickNode('blank');
+    clickNode('fmtonly');
+    eq('空白だけの説明・本文の無い箱も開かない', dOpen(), false);
+    clickNode('txt'); clickNode('plain');
+    eq('開いたまま説明の無い箱を押すと閉じる', [dOpen(), sel], [false, { t: 'n', id: 'plain' }]);
+    clickNode('txt'); clickNode('html');
+    eq('開いたまま別の説明つきの箱を押すと中身が替わる', [dOpen(), title.textContent, !!dFrame(), !!body.querySelector('.dp-text')], [true, 'HTML の説明', true, false]);
+    fresh(); press(centerOf(document.querySelector('rect.ghead')));
+    eq('グループを選ぶと閉じる', [dOpen(), sel && sel.t], [false, 'g']);
+    esc(); esc();
+    const c0 = nodeAtC('txt');
+    dragTo(c0, { x: c0.x + 30, y: c0.y + 10 });
+    eq('箱をドラッグしただけでは開かない', [dOpen(), sel], [false, { t: 'n', id: 'txt' }]);
+    key('z', { ctrl: true });
+    clickNode('txt');
+    blur(); key('Delete');
+    eq('開いた箱を消すと欄も閉じる', [dOpen(), !!n('txt')], [false, false]);
+    key('z', { ctrl: true });
+    eq('Ctrl+Z で箱は戻るが、欄は閉じたまま', [!!n('txt'), dOpen()], [true, false]);
+    esc();
+
+    // 4. HTML: one sandboxed frame with our CSP at the top of srcdoc
+    clickNode('html');
+    let f = dFrame();
+    const htmlLoaded = frameLoaded(f);
+    ok('HTML の説明は説明の欄の iframe に入る', !!f && f.parentElement === body && f.tagName === 'IFRAME');
+    eq('iframe の sandbox は空 (allow-scripts も allow-same-origin も無い)',
+      f && [f.getAttribute('sandbox'), f.sandbox.length, f.sandbox.contains('allow-scripts'), f.sandbox.contains('allow-same-origin')], ['', 0, false, false]);
+    eq('中身は srcdoc だけで渡し (src は無い)、referrer を送らない', f && [f.hasAttribute('src'), f.srcdoc.startsWith('<!doctype html>'), f.getAttribute('referrerpolicy')], [false, true, 'no-referrer']);
+    eq('iframe に名前 (title) がある', f && f.title, 'HTML の説明 の説明 (HTML)');
+    eq('枠の注意書きが出る', document.getElementById('detailNote').textContent, T('detailFrameNote'));
+    const sd = f ? new DOMParser().parseFromString(f.srcdoc, 'text/html') : document;
+    const head = [...sd.head.children];
+    eq('srcdoc の head は charset、CSP の meta、referrer、style の順', head.map(e => e.localName + (e.getAttribute('http-equiv') ? ':' + e.getAttribute('http-equiv') : '')), ['meta', 'meta:Content-Security-Policy', 'meta', 'style']);
+    eq('CSP は外から何も取らせない (画像とフォントは data: だけ、style は inline を許す、form-action・base-uri も none)',
+      head[1] && head[1].getAttribute('content'), "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'");
+    const $ = s => sd.querySelector(s);
+    eq('リンクは行き先を外し、行き先は data-href と title に残す (target・ping も外す)',
+      [$('#lnk')?.hasAttribute('href'), $('#lnk')?.getAttribute('data-href'), $('#lnk')?.title, $('#lnk')?.hasAttribute('target'), $('#lnk')?.hasAttribute('ping')],
+      [false, 'https://example.com/doc', 'https://example.com/doc', false, false]);
+    eq('ページ内のリンクも外し、元の title は残す', [$('#lnk2')?.hasAttribute('href'), $('#lnk2')?.title], [false, '自分の題']);
+    eq('SVG のリンクも外し、SVG の中の #参照は残す', [$('#svglnk')?.hasAttribute('href'), $('#svglnk')?.getAttribute('data-href'), $('#use1')?.getAttribute('href')], [false, 'https://example.com/svg', '#t']);
+    eq('フォームの送り先を外す', [$('#frm')?.hasAttribute('action'), $('#btn')?.hasAttribute('formaction')], [false, false]);
+    eq('data: の画像・inline の style・表はそのまま', [$('#dot')?.getAttribute('src') === GIF, $('p.lead')?.getAttribute('style'), $('td')?.textContent], [true, 'color:rgb(200, 0, 0)', '決済チーム']);
+    eq('HTML の説明は枠の外 (このページ) に入らない', [document.getElementById('t'), document.getElementById('lnk')], [null, null]);
+    await htmlLoaded;
+
+    clickNode('evil');
+    f = dFrame();
+    const evilLoaded = frameLoaded(f);
+    const ed = f ? new DOMParser().parseFromString(f.srcdoc, 'text/html') : document;
+    eq('外へつなぐ・コードを動かす要素は枠に入れる前に抜く',
+      ['script', 'noscript', 'template', 'iframe', 'object', 'embed', 'meta', 'link', 'base', 'set', 'animate'].map(t => ed.body.querySelectorAll(t).length), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    eq('head は自分の 4 つだけ', [...ed.head.children].map(e => e.localName), ['meta', 'meta', 'meta', 'style']);
+    eq('どの要素にも行き先・送り先が残らない', ed.body.querySelectorAll('[href],[target],[ping],[action],[formaction],[http-equiv]').length, 0);
+    eq('枠に渡す srcdoc は読み直しても変える所が無い', f ? tameDetailDoc(new DOMParser().parseFromString(f.srcdoc, 'text/html')) : -1, 0);
+    const nb = new DOMParser().parseFromString('<!doctype html><html><head></head><body><svg><use id="u" href="&#160;#t"/><use id="u2" href=" #t"/>'
+      + '<image id="i" href="&#12288;data:image/png;base64,AAAA"/></svg></body></html>', 'text/html');
+    tameDetailDoc(nb);
+    eq('NBSP・全角空白で始まる SVG の参照は外す (URL の解釈は C0 と空白しか削らない)',
+      [nb.getElementById('u').hasAttribute('href'), nb.getElementById('u2').getAttribute('href'), nb.getElementById('i').hasAttribute('href')], [false, ' #t', false]);
+    const fx = makeDetailFrame('<p>x</p>', { sandbox: ['ALLOW-SAME-ORIGIN', ' allow-same-origin', 'allow-scripts allow-same-origin'] });
+    eq('後から sandbox の値を足す口でも allow-same-origin は付かない (大文字・空白・まとめ書きも)', fx && [fx.getAttribute('sandbox'), fx.sandbox.contains('allow-same-origin')], ['allow-scripts', false]);
+    // Each layer alone stops scripts; a frame with neither runs them, so this check can see a script run at all.
+    const testFrames = [];
+    const testFrame = (tag, sandbox, csp, extra = '') => {
+      const t = document.createElement('iframe');
+      if (sandbox !== null) t.setAttribute('sandbox', sandbox);
+      t.srcdoc = '<!doctype html><html><head>' + (csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : '')
+        + `</head><body><img src="${GIF}" onload="parent.postMessage('${tag}','*')">${extra}</body></html>`;
+      const p = frameLoaded(t);
+      document.body.appendChild(t);
+      testFrames.push(t);
+      return p;
+    };
+    await Promise.all([
+      evilLoaded,
+      testFrame('control-ran', null, null, '<img src="http://frame-control.invalid/c.png">'),
+      testFrame('sandbox-ran', DETAIL_SANDBOX.join(' '), null),
+      testFrame('csp-ran', null, DETAIL_CSP),
+    ]);
+    await sleep(500);
+    ok('素の枠ではスクリプトが動く (この確かめ方でスクリプトが動いたかが分かる)', msgs.includes('control-ran'), msgs.join(', '));
+    eq('sandbox だけでもスクリプトは動かない', msgs.includes('sandbox-ran'), false);
+    eq('CSP だけでもスクリプトは動かない', msgs.includes('csp-ran'), false);
+    eq('説明の枠では <script> も on* 属性も動かない', msgs.filter(m => m.startsWith('evil')), []);
+    testFrames.forEach(t => t.remove());
+
+    // 5. Language and theme
+    clickNode('html');
+    setLang('en');
+    eq('英語に替えると欄の文言も替わる', [document.getElementById('detailFmt').textContent, document.getElementById('detailClose').getAttribute('aria-label'), document.getElementById('detailNote').textContent, dFrame()?.title],
+      ['HTML', 'Close description (Esc)', I18N.en.detailFrameNote, 'Description of HTML の説明 (HTML)']);
+    setLang('ja');
+    document.documentElement.dataset.theme = 'dark'; renderDetail();
+    eq('暗い配色では枠の中も暗い色で描く', [dFrame()?.style.colorScheme, dFrame()?.srcdoc.includes('color-scheme:dark'), dFrame()?.srcdoc.includes('background:' + cssv('--panel'))], ['dark', true, true]);
+    delete document.documentElement.dataset.theme; renderDetail();
+    eq('明るい配色に戻すと枠も戻る', [dFrame()?.style.colorScheme, dFrame()?.srcdoc.includes('color-scheme:light')], ['light', true]);
+    esc(); esc();
+
+    // 6. Editing in the side panel
+    clickNode('plain');
+    const ta = panel.querySelector('textarea[data-f="detail"]'), fs = panel.querySelector('select[data-f="detailFormat"]'), show = panel.querySelector('[data-act="showDetail"]');
+    ok('右の編集欄に形式の選択・本文の欄・「説明の欄で見る」がある', !!ta && !!fs && !!show);
+    eq('説明の無い箱では「説明の欄で見る」を押せない', [show.disabled, fs.value, ta.value], [true, 'text', '']);
+    ta.focus(); typeIn(ta, 'メモ書き https://example.com/x'); blur();
+    eq('書くと箱に説明が入り、📄 が付く', [n('plain').detail, !!dMark('plain'), show.disabled, dOpen()], ['メモ書き https://example.com/x', true, false, false]);
+    key('z', { ctrl: true });
+    eq('書いた説明も Ctrl+Z で戻る', ['detail' in n('plain'), !!dMark('plain')], [false, false]);
+    clickNode('plain');
+    const ta2 = panel.querySelector('textarea[data-f="detail"]'), fs2 = panel.querySelector('select[data-f="detailFormat"]'), show2 = panel.querySelector('[data-act="showDetail"]');
+    ta2.focus(); typeIn(ta2, 'メモ書き');
+    show2.click();
+    eq('「説明の欄で見る」で開く', [dOpen(), body.querySelector('.dp-text')?.textContent], [true, 'メモ書き']);
+    typeIn(ta2, 'メモ書き 2');
+    eq('書き直すと開いた欄もすぐ替わる', body.querySelector('.dp-text')?.textContent, 'メモ書き 2');
+    typeIn(ta2, '<b id="typed">太字</b>');
+    fs2.value = 'html'; fs2.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('形式を HTML にすると枠に替わり、本文の欄は等幅になる', [n('plain').detailFormat, !!dFrame(), ta2.classList.contains('mono'), document.getElementById('typed')], ['html', true, true, null]);
+    fs2.value = 'text'; fs2.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('テキストに戻すと detailFormat を外し、枠も消える', ['detailFormat' in n('plain'), !!dFrame(), body.querySelector('.dp-text')?.textContent], [false, false, '<b id="typed">太字</b>']);
+    typeIn(ta2, '');
+    eq('本文を空にすると detail を外し、欄も閉じる', ['detail' in n('plain'), dOpen(), !!dMark('plain'), show2.disabled], [false, false, false, true]);
+    blur(); esc(); esc();
+
+    // 7. Export Diff names description changes without quoting them
+    const dt0 = diffText();
+    push();
+    n('txt').detail += ' 追記'; delete n('html').detail; n('plain').detail = '新しい説明'; n('evil').detailFormat = 'text';
+    const dt = diffText();
+    ok('変更点に説明の足し・消し・書き換え・形式の変更が出る',
+      dt.includes('**テキストの説明**: 説明を変えた') && dt.includes('**HTML の説明**: 説明を消した') && dt.includes('**説明なし**: 説明を足した')
+        && dt.includes('**外へつなごうとする HTML**: 説明の形式 HTML→テキスト'), dt);
+    eq('変更点に説明の本文は出さない', ['追記', '新しい説明', '赤い段落'].filter(s => dt.includes(s)), []);
+    key('z', { ctrl: true });
+    eq('説明を元に戻すと変更点の文も元どおり (説明の行は出ない)', [diffText() === dt0, dt0.includes('説明を') || dt0.includes('説明の形式')], [true, false]);
+
+    // 8. The image export leaves descriptions out
+    const svgText = imageSvg(S, contentBox(S));
+    eq('画像の書き出しに 📄 の印も説明の本文も入れない', ['dmark', '📄', '赤い段落', '太字にならない', 'probe.invalid'].filter(s => svgText.includes(s)), []);
+    ok('画像には箱の名前は入る', svgText.includes('HTML の説明') && svgText.includes('テキストの説明'));
+
+    // 9. JSON round trip and saving
+    const ex = exportData(), exN = id => ex.nodes.find(x => x.id === id);
+    eq('「JSON を出す」に説明が入る (既定の text と空は出さない)',
+      [exN('txt').detail === n('txt').detail, 'detailFormat' in exN('txt'), exN('html').detailFormat, 'detail' in exN('plain'), exN('fmtonly').detailFormat], [true, false, 'html', false, 'html']);
+    const re = normalize(JSON.parse(JSON.stringify(ex)), KINDS);
+    eq('出した JSON を読み直しても説明は同じ', re.nodes.map(x => [x.id, x.detail, x.detailFormat]), S.nodes.map(x => [x.id, x.detail, x.detailFormat]));
+    eq('このブラウザの保存 (localStorage) にも説明が入る', JSON.parse(localStorage.getItem(KEY)).state.nodes.find(x => x.id === 'html').detail, n('html').detail);
+    document.getElementById('bLoad').click();
+    document.getElementById('mText').value = JSON.stringify({ ...ex, id: 'detail-reloaded' });
+    document.getElementById('mOk').click();
+    eq('出した JSON を「JSON を読む」で開き直しても説明が残る', [META.id, n('html').detail === ex.nodes.find(x => x.id === 'html').detail, !!dMark('html')], ['detail-reloaded', true, true]);
+    clickNode('html');
+    eq('開き直した図でも説明の欄が開く', [dOpen(), !!dFrame()], [true, true]);
+    document.getElementById('bLoad').click();
+    document.getElementById('mText').value = JSON.stringify({ id: 'other', nodes: [{ id: 'html', label: 'ほか', kind: 'service', x: 0, y: 0 }] });
+    document.getElementById('mOk').click();
+    eq('別の図を開くと説明の欄は閉じる', dOpen(), false);
+
+    // 10. The built-in samples equal examples/*.json; the default sample carries a text and an HTML description
+    eq('見本 (SAMPLES) は examples/*.json と同じ', SAMPLES.map(s => [s.id, JSON.stringify(canon(s.data)) === JSON.stringify(canon((window.__examples || {})[s.id]))]), SAMPLES.map(s => [s.id, true]));
+    const ec = SAMPLES.find(s => s.id === 'ecommerce-layers').data.nodes, ecN = id => ec.find(x => x.id === id);
+    eq('既定の見本にテキストと HTML の説明がある', [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
+    eq('見本の HTML の説明もそのまま枠に入る (抜く物が無い)', tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead()}</head><body>${ecN('order').detail}</body></html>`, 'text/html')), 0);
+  }
+
+  // Phone width (500px window pinned to 375px): the description panel covers the canvas row instead of adding a column.
+  function detailPhone() {
+    document.documentElement.style.width = '375px';
+    window.dispatchEvent(new Event('resize'));
+    fit();
+    const sticksOut = () => [...document.querySelectorAll('#app > *, #detailPanel *')]
+      .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).width > 0 && rectOf(x).right > viewW() + 0.5)
+      .map(x => x.id || x.className || x.tagName);
+    eq('Pinned to a phone width', Math.round(viewW()), 375);
+    const wrap = rectOf(document.getElementById('canvasWrap'));
+    clickNode('html');
+    const rp = rectOf(dPanel());
+    eq('Phone: a click opens the description panel', dOpen(), true);
+    ok('Phone: the panel covers the canvas area (no third column)',
+      Math.abs(rp.left - wrap.left) < 1 && Math.abs(rp.right - wrap.right) < 1 && Math.abs(rp.top - wrap.top) < 1 && Math.abs(rp.bottom - wrap.bottom) < 1,
+      JSON.stringify({ wrap, rp }));
+    ok('Phone: the panel is drawn above the canvas', dPanel().contains(document.elementFromPoint(rp.left + rp.width / 2, rp.top + rp.height / 2)));
+    ok('Phone: the side panel stays below', rectOf(panel).top >= rp.bottom - 0.5, JSON.stringify(rectOf(panel)));
+    ok('Phone: the close button is on screen', inView(document.getElementById('detailClose')) && shown(document.getElementById('detailClose')));
+    eq('Phone: nothing sticks out to the right', sticksOut(), []);
+    document.getElementById('detailClose').click();
+    eq('Phone: ✕ closes the panel and the canvas shows again', [dOpen(), document.elementFromPoint(wrap.left + wrap.width / 2, wrap.top + 5)?.closest('#canvasWrap') !== null], [false, true]);
+    document.documentElement.style.width = '';
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, detail, detailPhone };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
