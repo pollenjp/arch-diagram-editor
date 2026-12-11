@@ -30,7 +30,7 @@
     {
       "id": "order", "label": "Order API", "sub": "Checkout / Cart", "kind": "service", "group": "g-core", "layers": ["auth", "flow", "api"],
       "detailFormat": "html",
-      "detail": "<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style=\"margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)\">Payment calls must stay idempotent: one idempotency key per cart.</p>"
+      "detail": "<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style=\"margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)\">Payment calls must stay idempotent: one idempotency key per cart.</p>\n<p>Runbook: <a href=\"https://example.com/runbooks/checkout\" target=\"_blank\" rel=\"noopener noreferrer\">checkout runbook</a></p>"
     },
     { "id": "catalog", "label": "Catalog API", "sub": "Products / Search", "kind": "service", "group": "g-core", "layers": ["api"] },
     { "id": "idp", "label": "IdP / OAuth", "sub": "OIDC / RBAC", "kind": "ext", "group": "g-core", "layers": ["auth"] },
@@ -38,7 +38,11 @@
     { "id": "worker", "label": "Fulfillment Worker", "sub": "Stock / Email", "kind": "job", "group": "g-async", "layers": ["flow", "obs"] },
     { "id": "db", "label": "Primary DB", "sub": "Orders / Users", "kind": "db", "group": "g-data" },
     { "id": "cache", "label": "Cache / Search", "sub": "Redis / Index", "kind": "ai", "group": "g-data", "layers": ["api"] },
-    { "id": "pay", "label": "Payment API", "sub": "External PSP", "kind": "ext", "group": "g-data", "layers": ["api", "flow"] },
+    {
+      "id": "pay", "label": "Payment API", "sub": "External PSP", "kind": "ext", "group": "g-data", "layers": ["api", "flow"],
+      "detailFormat": "html",
+      "detail": "<h3>Retry with backoff</h3>\n<p>Calls to the payment provider that time out or fail with a 5xx are retried, each time waiting up to twice as long as before (with random jitter).</p>\n<p id=\"hint\" style=\"padding:6px 10px;border-left:3px solid #2563eb;background:rgba(37,99,235,.1)\">The calculator below is a small script. It runs only after you press the button above this description.</p>\n<p><label>Retries <input id=\"n\" type=\"number\" min=\"1\" max=\"8\" value=\"4\" style=\"width:4em\"></label> <label>First wait (ms) <input id=\"b\" type=\"number\" min=\"50\" step=\"50\" value=\"200\" style=\"width:6em\"></label></p>\n<table id=\"t\"></table>\n<p>Provider status: <a href=\"https://example.com/status/payments\" target=\"_blank\" rel=\"noopener noreferrer\">status page</a></p>\n<script>\nconst n = document.getElementById(\"n\"), b = document.getElementById(\"b\"), t = document.getElementById(\"t\");\nfunction row(cells, head) {\n  const r = t.insertRow();\n  for (const v of cells) { const c = document.createElement(head ? \"th\" : \"td\"); c.textContent = v; r.appendChild(c); }\n}\nfunction draw() {\n  const k = Math.min(8, Math.max(1, Math.round(+n.value) || 1)), first = Math.max(50, +b.value || 50);\n  let total = 0;\n  t.textContent = \"\";\n  row([\"Retry\", \"Waits up to\"], true);\n  for (let i = 0; i < k; i++) { const w = first * 2 ** i; total += w; row([i + 1, w + \" ms\"]); }\n  row([\"In total\", total + \" ms\"], true);\n}\ndocument.getElementById(\"hint\").remove();\nn.addEventListener(\"input\", draw);\nb.addEventListener(\"input\", draw);\ndraw();\n</script>"
+    },
     { "id": "siem", "label": "Logs & Metrics", "sub": "SIEM / Traces", "kind": "unused", "group": "g-data", "layers": ["obs"] }
   ],
   "edges": [

@@ -126,11 +126,33 @@ English: [json-format.md](json-format.md)
   - `http://`・`https://` の URL は、新しいタブで開く (referrer を送らない) リンクにする。
 - **`"html"`**
   - HTML は閉じた枠 (`<iframe sandbox srcdoc>`) の中だけに出し、エディタのページには入れない。
-  - 枠の sandbox には何も許さない: スクリプトも、エディタへの手出し (`allow-same-origin`) も、フォーム・ポップアップ・エディタの画面を移すことも無し。
+  - 枠の sandbox に許すのは、リンクが新しいタブを開くための `allow-popups` と `allow-popups-to-escape-sandbox` だけ: スクリプトも、エディタへの手出し (`allow-same-origin`) も、フォーム・ダイアログ・ダウンロードも、エディタの画面を移すことも無し。
   - 枠の頭に CSP を入れ、外から何も読ませない: `default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'`。
-  - 枠に入れる前に、それでも外へつなぐ・枠から出る物を抜く (`<script>`・`<iframe>`・`<object>`・`<embed>`・`<link>`・`<meta>`・`<base>`・`<template>` などと、リンクとフォームの行き先)。
-  - リンクは文字を残し、行き先はカーソルを合わせると出るが、押しても開かない。
+  - 枠に入れる前に、それでも外へつなぐ・枠から出る物を抜く (`<script>`・`<noscript>`・`<iframe>`・`<object>`・`<embed>`・`<link>`・`<meta>`・`<base>`・`<template>` などと、フォームの行き先)。
   - 見た目は `<style>` か `style` 属性で、画像は `data:` の URL か `<svg>` で書く。
+- **`"html"` の中のリンク**
+  - `http://`・`https://`・`mailto:` で始まる (絶対の) 行き先のリンクは、`"text"` と同じく、押すと新しいタブで開く。
+  - 開いたタブは普通のページになり、referrer も、エディタや枠への手出しも渡さない (エディタがそのリンクに `target="_blank"` と `rel="noopener noreferrer"` を付ける)。
+  - ほかの行き先 (相対パス・`#…`・`javascript:`・`data:` など) は外し、リンクは文字を残して、行き先はカーソルを合わせると出る。
+  - リンクの文字と行き先は違うことがあるので、カーソルを合わせて、ブラウザが窓の下に出す行き先を確かめる。
+  - どのページのリンクとも同じく、押した時点 (離す前) でブラウザが行き先の名前を引く (DNS) ことがある。
+- **`"html"` の中のスクリプト**
+  - 既定ではスクリプトを止めておく: 枠に `allow-scripts` は無く、`<script>` は枠に入れる前に抜く。
+  - HTML にスクリプト (`<script>` か `on…` のイベント属性) があると、説明の欄の上に **「スクリプトを実行する」** のボタンと、動かすと残る危うさの短い文が出る。
+  - ボタンを押すと、枠を `allow-scripts` 付きで作り直し、CSP に `script-src 'unsafe-inline'` を足して、inline のスクリプトとイベント属性を動かす。
+  - `allow-same-origin` は付けないので、動いたスクリプトもエディタ・図・このページの保存・ほかの箱には触れない。
+  - 許可はこのブラウザ (`localStorage`) に、図 (`id`、無ければ `title`) と説明の本文そのもの (SHA-256 のハッシュ) の組で覚える。
+  - **「スクリプトを止める」** で許可を取り消す。
+  - 本文を変える (1 文字でも)・形式を変える・箱を消すと許可は消え、元に戻す (Ctrl+Z) でも戻らない。
+  - 図の JSON では許可できない: `"allowScripts": true` のような欄は形式に無く、読むときに捨て、「JSON を出す」にも許可は入らない。
+  - スクリプトを動かしている間も、CSP が `fetch`・`XMLHttpRequest`・WebSocket・外の画像・フォント・スクリプト・スタイルシート・worker・フォームの送信を止め、動くのは inline のスクリプトだけ (`src` も `eval` も無し)。
+  - そのときも `<script src>`・import map・speculation rules・`<noscript>` は抜き、`javascript:` のリンクは動かず (sandbox の枠では無視される)、フォームは送られず、`alert()`・`confirm()`・`prompt()` も出ないので、ボタンのクリックと `input` のイベントで書く。
+- **動いたスクリプトにまだできること** (Chromium で測った)
+  - 枠の中の物と、開いたことを外へ送れる: 枠ごと別のアドレスへ移る (`location = …`) か、自分で作った `<link rel="preconnect">`・`<link rel="dns-prefetch">`・`<link rel="prerender">`・入れ子の枠・WebRTC から。
+  - 枠の中に偽の画面 (ログインの欄など) を出せる。
+  - 枠の中を押したときに、新しいタブを開ける。
+  - スクリプトは、信頼できる説明でだけ動かす。
+  - 「画像を出す」と「変更点を出す」ではスクリプトを動かさない (画像には説明を入れず、変更点は説明を変えたことだけを書く)。
 - **書き出し**
   - 「JSON を出す」と「JSON を読む」は `detail` と `detailFormat` を残す (既定の `"text"` は省く)。
   - 「画像を出す」(SVG / PNG) には、説明も 📄 の印も入れない。

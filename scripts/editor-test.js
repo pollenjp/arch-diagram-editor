@@ -1389,8 +1389,8 @@
     let f = dFrame();
     const htmlLoaded = frameLoaded(f);
     ok('HTML の説明は説明の欄の iframe に入る', !!f && f.parentElement === body && f.tagName === 'IFRAME');
-    eq('iframe の sandbox は空 (allow-scripts も allow-same-origin も無い)',
-      f && [f.getAttribute('sandbox'), f.sandbox.length, f.sandbox.contains('allow-scripts'), f.sandbox.contains('allow-same-origin')], ['', 0, false, false]);
+    eq('iframe の sandbox は新しいタブを開く 2 つだけ (allow-scripts も allow-same-origin も無い)',
+      f && [f.getAttribute('sandbox'), f.sandbox.length, f.sandbox.contains('allow-scripts'), f.sandbox.contains('allow-same-origin')], ['allow-popups allow-popups-to-escape-sandbox', 2, false, false]);
     eq('中身は srcdoc だけで渡し (src は無い)、referrer を送らない', f && [f.hasAttribute('src'), f.srcdoc.startsWith('<!doctype html>'), f.getAttribute('referrerpolicy')], [false, true, 'no-referrer']);
     eq('iframe に名前 (title) がある', f && f.title, 'HTML の説明 の説明 (HTML)');
     eq('枠の注意書きが出る', document.getElementById('detailNote').textContent, T('detailFrameNote'));
@@ -1400,9 +1400,9 @@
     eq('CSP は外から何も取らせない (画像とフォントは data: だけ、style は inline を許す、form-action・base-uri も none)',
       head[1] && head[1].getAttribute('content'), "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'");
     const $ = s => sd.querySelector(s);
-    eq('リンクは行き先を外し、行き先は data-href と title に残す (target・ping も外す)',
-      [$('#lnk')?.hasAttribute('href'), $('#lnk')?.getAttribute('data-href'), $('#lnk')?.title, $('#lnk')?.hasAttribute('target'), $('#lnk')?.hasAttribute('ping')],
-      [false, 'https://example.com/doc', 'https://example.com/doc', false, false]);
+    eq('http(s) のリンクは行き先を残し、新しいタブで開く (target は _blank に、opener も referrer も渡さず、ping は外す)',
+      [$('#lnk')?.getAttribute('href'), $('#lnk')?.target, $('#lnk')?.rel, $('#lnk')?.hasAttribute('ping'), $('#lnk')?.hasAttribute('data-href')],
+      ['https://example.com/doc', '_blank', 'noopener noreferrer', false, false]);
     eq('ページ内のリンクも外し、元の title は残す', [$('#lnk2')?.hasAttribute('href'), $('#lnk2')?.title], [false, '自分の題']);
     eq('SVG のリンクも外し、SVG の中の #参照は残す', [$('#svglnk')?.hasAttribute('href'), $('#svglnk')?.getAttribute('data-href'), $('#use1')?.getAttribute('href')], [false, 'https://example.com/svg', '#t']);
     eq('フォームの送り先を外す', [$('#frm')?.hasAttribute('action'), $('#btn')?.hasAttribute('formaction')], [false, false]);
@@ -1417,15 +1417,18 @@
     eq('外へつなぐ・コードを動かす要素は枠に入れる前に抜く',
       ['script', 'noscript', 'template', 'iframe', 'object', 'embed', 'meta', 'link', 'base', 'set', 'animate'].map(t => ed.body.querySelectorAll(t).length), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     eq('head は自分の 4 つだけ', [...ed.head.children].map(e => e.localName), ['meta', 'meta', 'meta', 'style']);
-    eq('どの要素にも行き先・送り先が残らない', ed.body.querySelectorAll('[href],[target],[ping],[action],[formaction],[http-equiv]').length, 0);
+    eq('どの要素にも送り先が残らない', ed.body.querySelectorAll('[ping],[action],[formaction],[http-equiv],[attributionsrc]').length, 0);
+    eq('行き先が残るのは、新しいタブで開く http(s) のリンクだけ (SVG のリンクは外す)', [...ed.querySelectorAll('[href],[target]')].map(e => [e.localName, e.getAttribute('href'), e.target, e.rel]),
+      [['a', 'http://anchor.probe.invalid/', '_blank', 'noopener noreferrer']]);
     eq('枠に渡す srcdoc は読み直しても変える所が無い', f ? tameDetailDoc(new DOMParser().parseFromString(f.srcdoc, 'text/html')) : -1, 0);
     const nb = new DOMParser().parseFromString('<!doctype html><html><head></head><body><svg><use id="u" href="&#160;#t"/><use id="u2" href=" #t"/>'
       + '<image id="i" href="&#12288;data:image/png;base64,AAAA"/></svg></body></html>', 'text/html');
     tameDetailDoc(nb);
     eq('NBSP・全角空白で始まる SVG の参照は外す (URL の解釈は C0 と空白しか削らない)',
       [nb.getElementById('u').hasAttribute('href'), nb.getElementById('u2').getAttribute('href'), nb.getElementById('i').hasAttribute('href')], [false, ' #t', false]);
-    const fx = makeDetailFrame('<p>x</p>', { sandbox: ['ALLOW-SAME-ORIGIN', ' allow-same-origin', 'allow-scripts allow-same-origin'] });
-    eq('後から sandbox の値を足す口でも allow-same-origin は付かない (大文字・空白・まとめ書きも)', fx && [fx.getAttribute('sandbox'), fx.sandbox.contains('allow-same-origin')], ['allow-scripts', false]);
+    const fx = makeDetailFrame('<p>x</p><script>1<\/script>', { sandbox: ['allow-same-origin', 'allow-scripts'], scripts: true, allowScripts: true });
+    eq('makeDetailFrame に何を渡しても sandbox は増えない (スクリプトを動かすのは見る人の許可だけ)', fx && [fx.getAttribute('sandbox'), fx.srcdoc.includes('<script')], ['allow-popups allow-popups-to-escape-sandbox', false]);
+    eq('sandbox の値は 2 通りで、どちらにも allow-same-origin は無い', [DETAIL_SANDBOX, DETAIL_SANDBOX_SCRIPTS], [['allow-popups', 'allow-popups-to-escape-sandbox'], ['allow-popups', 'allow-popups-to-escape-sandbox', 'allow-scripts']]);
     // Each layer alone stops scripts; a frame with neither runs them, so this check can see a script run at all.
     const testFrames = [];
     const testFrame = (tag, sandbox, csp, extra = '') => {
@@ -1450,6 +1453,112 @@
     eq('CSP だけでもスクリプトは動かない', msgs.includes('csp-ran'), false);
     eq('説明の枠では <script> も on* 属性も動かない', msgs.filter(m => m.startsWith('evil')), []);
     testFrames.forEach(t => t.remove());
+
+    // 4b. Links and scripts in HTML descriptions. Scripts run only after the viewer presses "Run scripts"; the permission
+    // is [diagram, SHA-256 of the text] in localStorage, never from the JSON. Every *.probe.invalid request that the
+    // allowed scripts below try must stay blocked (test.sh reads the NetLog); *.residual.invalid shows what still passes.
+    const sdOf = fr => new DOMParser().parseFromString(fr ? fr.srcdoc : '', 'text/html');
+    const cspOf = fr => sdOf(fr).head.children[1]?.getAttribute('content');
+    const bar = () => document.getElementById('detailScripts'), runBtn = () => document.getElementById('detailRun');
+    const OK_KEY = 'arch-diagram-editor/allowed-scripts', okList = () => JSON.parse(localStorage.getItem(OK_KEY) || '[]');
+    const SB = 'allow-popups allow-popups-to-escape-sandbox', SB_RUN = SB + ' allow-scripts';
+    const waitMsg = async (m, ms = 4000) => { for (let t = 0; t < ms && !msgs.includes(m); t += 100) await sleep(100); return msgs.includes(m); };
+    // Opens a node, presses Run scripts (if asked) and resolves with the frame once it has loaded.
+    const openRun = async (id, run) => {
+      clickNode(id);
+      if (run) runBtn().click();
+      const fr = dFrame();
+      await frameLoaded(fr);
+      return fr;
+    };
+
+    clickNode('links');
+    f = dFrame();
+    const ld = sdOf(f), la = id => { const a = ld.getElementById(id); return a && [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]; };
+    eq('http(s)・mailto のリンク (area も) は行き先を残し、新しいタブで開く', ['l-https', 'l-http', 'l-mail', 'l-area'].map(la), [
+      ['https://example.com/doc?q=1#h', '_blank', 'noopener noreferrer'], ['http://example.org/', '_blank', 'noopener noreferrer'],
+      ['mailto:team@example.com?subject=hi', '_blank', 'noopener noreferrer'], ['https://example.com/area', '_blank', 'noopener noreferrer']]);
+    eq('行き先は書き切った URL にし、target と rel は上書きし、referrerpolicy・download・ping は外す',
+      [...la('l-up'), ...['referrerpolicy', 'download', 'ping'].map(k => ld.getElementById('l-up').hasAttribute(k))], ['https://example.com/A', '_blank', 'noopener noreferrer', false, false, false]);
+    eq('相対・#・data:・file:・blob:・// で始まる行き先は外し、title に出す (この画面の URL で解かれるため)',
+      ['l-rel', 'l-hash', 'l-data', 'l-file', 'l-blob', 'l-proto'].map(id => { const a = ld.getElementById(id); return [a.hasAttribute('href'), a.hasAttribute('target'), a.getAttribute('data-href') === a.title && a.title]; }),
+      [[false, false, 'docs/a.html'], [false, false, '#top'], [false, false, 'data:text/html,hi'], [false, false, 'file:///etc/hosts'], [false, false, 'blob:https://example.com/x'], [false, false, '//example.com/p']]);
+    eq('スクリプトの無い HTML にはボタンを出さず、sandbox にも allow-scripts は無い', [bar().hidden, f.getAttribute('sandbox'), document.getElementById('detailNote').textContent], [true, SB, T('detailFrameNote')]);
+    eq('リンクの説明も、読み直して変える所が無い srcdoc で渡す', tameDetailDoc(sdOf(f)), 0);
+
+    f = await openRun('run');
+    let rd = sdOf(f);
+    eq('スクリプトのある HTML の上にだけ「スクリプトを実行する」が出る', [bar().hidden, runBtn().textContent, bar().classList.contains('on'), textOf(document.getElementById('detailScriptsMsg'))],
+      [false, 'スクリプトを実行する', false, T('detailScriptsOff')]);
+    ok('ボタンの近くに残る危うさ (外へ送れる・偽の画面) の短い文がある', ['外へ送れ', '偽の画面'].every(w => textOf(document.getElementById('detailScriptsRisk')).includes(w)), textOf(document.getElementById('detailScriptsRisk')));
+    eq('押す前: sandbox に allow-scripts は無く、CSP も今のまま', [f.getAttribute('sandbox'), cspOf(f)], [SB, DETAIL_CSP]);
+    eq('押す前: <script> は枠に入らず、javascript: のリンクは行き先を外す (大文字・空白・タブ入りも)',
+      [rd.querySelectorAll('script,noscript').length, rd.getElementById('jsl').hasAttribute('href'), rd.getElementById('jsl').hasAttribute('target'), rd.getElementById('jsl2').hasAttribute('href')], [0, false, false, false]);
+    await sleep(300);
+    eq('押す前は <script> も on* 属性も動かない', [msgs.filter(m => m.startsWith('run-')), document.getElementById('state')], [[], null]);
+    eq('押す前は許可が無い', okList(), []);
+    runBtn().click();
+    f = dFrame();
+    let loaded = frameLoaded(f);
+    eq('押すと sandbox に allow-scripts を足して枠を作り直す (allow-same-origin は付けない)', [f.getAttribute('sandbox'), f.sandbox.contains('allow-same-origin')], [SB_RUN, false]);
+    eq('CSP は inline のスクリプトを許すだけで、ほかは今のまま', cspOf(f), "default-src 'none'; script-src 'unsafe-inline'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'");
+    rd = sdOf(f);
+    eq('押した後も、src の script・speculationrules・importmap・noscript は抜き、inline の script と data block を残す', [...rd.querySelectorAll('script,noscript')].map(e => e.id), ['s-inline', 's-data']);
+    eq('押した後も javascript: のリンクは行き先を外し (sandbox の枠では許しても動かない)、http(s) のリンクは新しいタブのまま',
+      [['jsl', 'jsl2', 'safe'].map(id => [rd.getElementById(id).hasAttribute('href'), rd.getElementById(id).getAttribute('target')]), rd.getElementById('safe').rel],
+      [[[false, null], [false, null], [true, '_blank']], 'noopener noreferrer']);
+    eq('押した後の srcdoc も、読み直して変える所が無い', tameDetailDoc(sdOf(f), true), 0);
+    await loaded;
+    ok('押すと動く (<script> と on* 属性)', await waitMsg('run-script') && await waitMsg('run-onload'), msgs.join(', '));
+    eq('動いたスクリプトもこのページには触れない (枠の外に要素が増えない)', [document.getElementById('state'), document.getElementById('img1')], [null, null]);
+    eq('ボタンは「スクリプトを止める」に替わり、帯と注意書きも替わる', [runBtn().textContent, bar().classList.contains('on'), textOf(document.getElementById('detailScriptsMsg')), document.getElementById('detailNote').textContent],
+      ['スクリプトを止める', true, T('detailScriptsOn'), T('detailFrameNoteRun')]);
+    const runHash = sha256Hex(n('run').detail);
+    eq('許可はこのブラウザに [図の名前, 本文の SHA-256] で覚える', okList(), [['detail-test', runHash]]);
+    const subtle = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const shaCases = ['', 'abc', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), '説明 🎉 \u0000', n('run').detail, n('evil').detail];
+    eq('SHA-256 は crypto.subtle と同じ値', shaCases.map(sha256Hex), await Promise.all(shaCases.map(subtle)));
+    eq('許可は「JSON を出す」にも、このブラウザの図の保存にも入らない', [JSON.stringify(exportData()).includes(runHash), localStorage.getItem(KEY).includes(runHash)], [false, false]);
+    ok('許可の置き場は、どんな id の図の保存とも重ならない', ![storageKeyFor({ id: 'allowed-scripts' }), storageKeyFor({ id: '/allowed-scripts' }), storageKeyFor({ title: 'allowed-scripts' })].includes(OK_KEY));
+    esc(); esc();
+    clickNode('run');
+    eq('閉じて開き直しても許可は残る', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB_RUN, 'スクリプトを止める']);
+    runBtn().click();
+    eq('「スクリプトを止める」で許可を消し、スクリプトを止めた枠に戻す', [dFrame()?.getAttribute('sandbox'), okList(), runBtn().textContent], [SB, [], 'スクリプトを実行する']);
+    runBtn().click();
+    localStorage.setItem(OK_KEY, JSON.stringify([['other-diagram', runHash], ...okList()]));
+    const ta4 = panel.querySelector('textarea[data-f="detail"]'), runText = n('run').detail;
+    ta4.focus(); typeIn(ta4, runText + ' ');
+    eq('本文を変えると許可は消え (ほかの図の許可は残る)、スクリプトは止まる', [okList(), dFrame()?.getAttribute('sandbox'), runBtn().textContent], [[['other-diagram', runHash]], SB, 'スクリプトを実行する']);
+    blur(); key('z', { ctrl: true });
+    eq('Ctrl+Z で本文を戻しても許可は戻らない', [n('run').detail === runText, dOpen(), dFrame()?.getAttribute('sandbox'), okList().length], [true, true, SB, 1]);
+    eq('ほかの図で許可した同じ本文は、この図では動かない', scriptsAllowed(runText), false);
+    localStorage.setItem(OK_KEY, '{"detail-test":["' + runHash + '"]}');
+    eq('壊れた許可の保存は無いものとして読む', [scriptsAllowed(runText), scriptPermissions()], [false, []]);
+    localStorage.setItem(OK_KEY, JSON.stringify([['detail-test', runHash.toUpperCase()], ['detail-test'], 'x']));
+    eq('形の違う許可は読まない', scriptsAllowed(runText), false);
+    localStorage.removeItem(OK_KEY);
+    saveScriptPermissions(Array.from({ length: SCRIPT_OK_MAX + 5 }, (_, i) => ['d' + i, runHash]));
+    eq(`許可は新しい ${SCRIPT_OK_MAX} 件までにする`, [okList().length, okList()[0][0]], [SCRIPT_OK_MAX, 'd5']);
+    localStorage.removeItem(OK_KEY);
+    esc(); esc();
+
+    // Allowed scripts still reach nothing: the evil description (its frames, links, meta… are taken out as before) and a
+    // probe that tries fetch, XHR, WebSocket, images, CSS, fonts, scripts, workers, nested frames, <link>s, media, forms,
+    // popups, WebTransport, speculation rules and pings at *.probe.invalid.
+    f = await openRun('evil', true);
+    const ed2 = sdOf(f);
+    eq('許可しても、外へつなぐ要素は枠に入れる前に抜く', ['iframe', 'object', 'embed', 'meta', 'link', 'base', 'template', 'noscript', 'set', 'animate'].map(t => ed2.body.querySelectorAll(t).length), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    ok('許可すると、その説明の <script> も on* 属性も動く', await waitMsg('evil-script') && await waitMsg('evil-onload') && await waitMsg('evil-body'), msgs.join(', '));
+    f = await openRun('runprobe', true);
+    ok('外へつなごうとするスクリプトも動き終わる (外へ届いていないかは test.sh が NetLog で見る)', await waitMsg('runprobe-done'), msgs.join(', '));
+    // What a running script can still reach, recorded in the NetLog (test.sh prints the *.residual.invalid hosts it saw).
+    f = await openRun('resbg', true);
+    ok('残る通り道を試すスクリプトも動く', await waitMsg('resbg-done'), msgs.join(', '));
+    await openRun('resnav', true);
+    await sleep(1200);
+    localStorage.removeItem(OK_KEY);
+    esc(); esc();
 
     // 5. Language and theme
     clickNode('html');
@@ -1522,12 +1631,44 @@
     document.getElementById('mText').value = JSON.stringify({ id: 'other', nodes: [{ id: 'html', label: 'ほか', kind: 'service', x: 0, y: 0 }] });
     document.getElementById('mOk').click();
     eq('別の図を開くと説明の欄は閉じる', dOpen(), false);
+    // The JSON cannot allow scripts: fields that say so are not part of a node and are dropped.
+    const runText9 = ex.nodes.find(x => x.id === 'run').detail;
+    document.getElementById('bLoad').click();
+    document.getElementById('mText').value = JSON.stringify({ id: 'json-allows', allowScripts: true, scripts: 'allow', allowedScripts: [['json-allows', sha256Hex(runText9)]],
+      nodes: [{ id: 'run', label: 'JSON が許すと書く', kind: 'service', x: 0, y: 0, detailFormat: 'html', detail: runText9,
+        allowScripts: true, scripts: true, sandbox: 'allow-scripts allow-same-origin', allow: 'scripts' }] });
+    document.getElementById('mOk').click();
+    clickNode('run');
+    eq('JSON の欄 (allowScripts など) では許可されない: ボタンが出て、スクリプトは止まったまま',
+      [META.id, dOpen(), bar().hidden, runBtn().textContent, dFrame()?.getAttribute('sandbox'), okList()], ['json-allows', true, false, 'スクリプトを実行する', SB, []]);
+    eq('許可を書いた欄は箱にも図にも残らない', [['allowScripts', 'scripts', 'sandbox', 'allow'].filter(k => k in n('run')), 'allowScripts' in exportData(), 'allowedScripts' in exportData()], [[], false, false]);
+    esc(); esc();
 
     // 10. The built-in samples equal examples/*.json; the default sample carries a text and an HTML description
     eq('見本 (SAMPLES) は examples/*.json と同じ', SAMPLES.map(s => [s.id, JSON.stringify(canon(s.data)) === JSON.stringify(canon((window.__examples || {})[s.id]))]), SAMPLES.map(s => [s.id, true]));
     const ec = SAMPLES.find(s => s.id === 'ecommerce-layers').data.nodes, ecN = id => ec.find(x => x.id === id);
     eq('既定の見本にテキストと HTML の説明がある', [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
     eq('見本の HTML の説明もそのまま枠に入る (抜く物が無い)', tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead()}</head><body>${ecN('order').detail}</body></html>`, 'text/html')), 0);
+    const pay = ecN('pay');
+    eq('既定の見本に、スクリプトを使う HTML の説明が 1 つある (Payment API)', [pay.detailFormat, ec.filter(x => x.detailFormat === 'html' && detailHasScripts(x.detail)).map(x => x.id)], ['html', ['pay']]);
+    eq('見本のスクリプトの説明も、許したときはそのまま枠に入る (抜く物が無い)',
+      tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead(true)}</head><body>${pay.detail}</body></html>`, 'text/html'), true), 0);
+    eq('見本の HTML の説明のリンクは、新しいタブで開く形で書いてある', [...new DOMParser().parseFromString(ecN('order').detail + pay.detail, 'text/html').querySelectorAll('a')].map(a => [a.target, a.rel]),
+      [['_blank', 'noopener noreferrer'], ['_blank', 'noopener noreferrer']]);
+
+    // 11. Where localStorage is blocked, a permission lasts while the page is open (the diagram is json-allows from 9)
+    const st = Storage.prototype, saved = [st.getItem, st.setItem, st.removeItem];
+    st.getItem = st.setItem = st.removeItem = () => { throw new DOMException('blocked', 'SecurityError'); };
+    try {
+      clickNode('run');
+      runBtn().click();
+      eq('localStorage が使えなくても、押せばこのページを開いている間はスクリプトが動く', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB_RUN, 'スクリプトを止める']);
+      runBtn().click();
+      eq('取り消しも効く', [dFrame()?.getAttribute('sandbox'), runBtn().textContent], [SB, 'スクリプトを実行する']);
+    } finally {
+      [st.getItem, st.setItem, st.removeItem] = saved;
+    }
+    esc(); esc();
   }
 
   // Phone width (500px window pinned to 375px): the description panel covers the canvas row instead of adding a column.
@@ -1552,6 +1693,11 @@
     eq('Phone: nothing sticks out to the right', sticksOut(), []);
     document.getElementById('detailClose').click();
     eq('Phone: ✕ closes the panel and the canvas shows again', [dOpen(), document.elementFromPoint(wrap.left + wrap.width / 2, wrap.top + 5)?.closest('#canvasWrap') !== null], [false, true]);
+    clickNode('run');
+    const runB = document.getElementById('detailRun');
+    ok('Phone: the Run scripts bar and its button are on screen', !document.getElementById('detailScripts').hidden && inView(runB) && shown(runB));
+    eq('Phone: with the bar, nothing sticks out to the right', sticksOut(), []);
+    document.getElementById('detailClose').click();
     document.documentElement.style.width = '';
   }
 

@@ -4,7 +4,8 @@
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
 #   hashSaved, hashFile, hashBuilt, detail, detailPhone, compare, comparePhone)
-# - Node descriptions: no network traffic from the sandboxed description frame (Chromium NetLog)
+# - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
+#   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -115,10 +116,11 @@ run_page layers "${work}/layers.html" "?lang=ja"
 
 # 6. Edge labels keep off the boxes after auto-routing: every examples/*.json and scripts/fixtures/label-column.json (a column
 #    of boxes joined by straight vertical lines with Japanese labels). The diagrams go to the standalone page in <head> as
-#    window.LABEL_CASES, so one browser run checks them all.
+#    window.LABEL_CASES, so one browser run checks them all ('<' as \u003c, since a description may hold a </script>).
 label_cases='window.LABEL_CASES=['
 for label_json in "${repo_dir}"/examples/*.json "${fixtures}/label-column.json"; do
-  label_cases+="{name:'$(basename -- "${label_json}" .json)',data:$(<"${label_json}")},"
+  label_data=$(<"${label_json}")
+  label_cases+="{name:'$(basename -- "${label_json}" .json)',data:${label_data//</\\u003c}},"
 done
 label_cases+='];'
 cp "${repo_dir}/index.html" "${work}/labels.html"
@@ -161,10 +163,15 @@ run_page hashFile "${work}/hash-file.html" "?lang=ja#file=C%3A%5CUsers%5Cme%5CDi
 inject "${work}/hash-built.html" hashBuilt "${capture_alerts}"
 run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
 
-# 9b. Node descriptions (detail / detailFormat): the panel, text vs. HTML, the sandboxed frame, editing, JSON round trip.
-#     detail runs with a NetLog. No *.probe.invalid host (scripts/fixtures/detail.json points every kind of request at
-#     one) may show up in it, while the page's and an unsandboxed frame's control requests must, so the log is known to
-#     record such traffic. window.__examples holds examples/*.json, to compare with the built-in samples.
+# 9b. Node descriptions (detail / detailFormat): the panel, text vs. HTML, the sandboxed frame, links, Run scripts,
+#     editing, JSON round trip. detail runs with a NetLog. No *.probe.invalid host (scripts/fixtures/detail.json points
+#     every kind of request at one, also from descriptions whose scripts the suite allows) may show up in it, while the
+#     page's and an unsandboxed frame's control requests must, and so must the navigation that an allowed script can
+#     always make (navigate.residual.invalid), so the log is known to record such traffic. The other *.residual.invalid
+#     hosts are what an allowed script can still reach; they are listed, not failed. Sandboxed frames stay in the page's
+#     process here: --virtual-time-budget does not drive an out-of-process frame, whose scripts would stall (the clicks
+#     in 9c run with the default process model, in real time). window.__examples holds examples/*.json, to compare
+#     with the built-in samples.
 examples_js='window.__examples={'
 for f in "${repo_dir}"/examples/*.json; do
   ex=$(<"${f}")
@@ -174,9 +181,9 @@ examples_js+='};'
 netlog=${work}/detail.netlog.json
 "${build}" "${fixtures}/detail.json" "${work}/detail.html" >/dev/null
 inject "${work}/detail.html" detail "${capture_alerts}${examples_js}"
-run_page detail "${work}/detail.html" "?lang=ja" 1400,900 --log-net-log="${netlog}"
+run_page detail "${work}/detail.html" "?lang=ja" 1400,900 --log-net-log="${netlog}" --disable-features=IsolateSandboxedIframes
 echo "## detail-netlog"
-for host in page-control.invalid frame-control.invalid; do
+for host in page-control.invalid frame-control.invalid navigate.residual.invalid; do
   if [[ -f ${netlog} ]] && grep -qF "${host}" "${netlog}"; then
     echo "ok - NetLog records the control request to ${host}"
   else
@@ -190,6 +197,25 @@ if [[ -f ${netlog} && -z ${leaked} ]]; then
 else
   echo "not ok - The description frame reached: ${leaked:-(no NetLog)}"
   failed=$((failed + 1))
+fi
+residual=$(grep -oE '[a-z0-9-]+\.residual\.invalid' "${netlog}" 2>/dev/null | sort -u | tr '\n' ' ' || true)
+echo "# note - With its scripts allowed, a description can still reach: ${residual:-(nothing)}"
+
+# 9c. Real clicks (CDP over a pipe, in real time, default process model): a link in an HTML description opens a new,
+#     normal tab without an opener or a referrer, while javascript:, relative and #anchor links open nothing; the Run
+#     scripts button runs the scripts, after which a javascript: link runs inside the frame.
+echo "## detail-clicks"
+clicks=$(python3 "${repo_dir}/scripts/detail_clicks.py" "${browser}" "${work}/clicks" 2>"${work}/detail-clicks.stderr" || true)
+if [[ -z ${clicks} ]]; then
+  echo "not ok - detail-clicks: no output (${work}/detail-clicks.stderr)"
+  failed=$((failed + 1))
+else
+  printf '%s\n' "${clicks}"
+  failed=$((failed + $(grep -c '^not ok' <<<"${clicks}" || true)))
+  if ! grep -q '^# done$' <<<"${clicks}"; then
+    echo "not ok - detail-clicks: missing # done marker"
+    failed=$((failed + 1))
+  fi
 fi
 "${build}" "${fixtures}/detail.json" "${work}/detail-phone.html" >/dev/null
 inject "${work}/detail-phone.html" detailPhone
