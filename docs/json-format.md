@@ -45,7 +45,7 @@ Examples live in [`examples/`](../examples/):
 | `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
 | `kinds` | Optional | Replaces the 8 built-in node kinds (see [Kinds](#kinds)). |
 | `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
-| `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`). Defaults to auto bounding box with 30px padding. |
+| `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points with 30px padding, widened where an edge label would be cut. |
 | `layout` | Optional | `"lr"` (auto left-to-right column layout) or `"keep"` (use explicit coordinates). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
 | `groups` | Optional | Group containers (see [Groups](#groups)). |
 | `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
@@ -95,6 +95,7 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 
 - `from` / `to`: Must reference existing node `id`s.
 - `id`: Defaults to `e<index>`. Used by Export Diff to match edges.
+- `label`: Text drawn beside the line, at a place the editor and the image export pick clear of boxes, other labels and group titles (the place is not stored).
 - `dashed`: Renders as a dashed line for indirect or optional flows.
 - `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
 

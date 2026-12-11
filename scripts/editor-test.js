@@ -76,6 +76,38 @@
     });
     return { nonOrtho, pen };
   };
+  // ---- Edge label helpers: a label's box is its glyph ink, measured here with its own font, plus the 2px halo of
+  //      the paint-order stroke (stroke-width 4) ----
+  const inkCtx = document.createElement('canvas').getContext('2d');
+  const inkBox = (s, font, x, y) => {
+    inkCtx.font = font;
+    inkCtx.textAlign = 'center';
+    inkCtx.textBaseline = 'alphabetic';
+    const m = inkCtx.measureText(s);
+    return { x0: x - m.actualBoundingBoxLeft - 2, x1: x + m.actualBoundingBoxRight + 2, y0: y - m.actualBoundingBoxAscent - 2, y1: y + m.actualBoundingBoxDescent + 2 };
+  };
+  const domLabelBoxes = () => [...document.querySelectorAll('#cv g.edge')].flatMap(g => {
+    const t = g.querySelector('text');
+    if (!t) return [];
+    const cs = getComputedStyle(t);
+    return [{ id: g.dataset.e, text: t.textContent, box: inkBox(t.textContent, `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, +t.getAttribute('x'), +t.getAttribute('y')) }];
+  });
+  const svgLabelBoxes = svg => {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml'), fam = doc.querySelector('svg').getAttribute('font-family');
+    return [...doc.querySelectorAll('g.edge')].flatMap(g => {
+      const t = g.querySelector('text');
+      if (!t) return [];
+      return [{ id: g.getAttribute('data-e'), text: t.textContent, box: inkBox(t.textContent, `${t.getAttribute('font-size')}px ${fam}`, +t.getAttribute('x'), +t.getAttribute('y')) }];
+    });
+  };
+  const boxesHit = (a, b) => a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
+  const nodeRect = n => ({ x0: n.x, y0: n.y, x1: n.x + n.w, y1: n.y + n.h });
+  const labelsOnNodes = (labels, nodes) => labels.flatMap(l => nodes.filter(n => boxesHit(l.box, nodeRect(n))).map(n => `${l.id} "${l.text}" × ${n.id}`));
+  const labelsOnLabels = labels => labels.flatMap((l, i) => labels.slice(i + 1).filter(m => boxesHit(l.box, m.box)).map(m => `${l.id} × ${m.id}`));
+  const crossesBox = (a, b, B) => Array.from({ length: 401 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / 400, y: a.y + (b.y - a.y) * i / 400 }))
+    .some(p => p.x > B.x0 && p.x < B.x1 && p.y > B.y0 && p.y < B.y1);
+  const routesOf = st => st.edges.map(e => JSON.stringify(e.pts || null));
+  const withoutLabels = st => { const c = clone(st); c.edges.forEach(e => { e.label = ''; e.note = ''; }); return c; };
 
   // ---- Test suites ----
   function interact() {
@@ -559,6 +591,134 @@
       [null, 6, 5]);
     blur(); key('z', { ctrl: true });
     eq('自動配線も Ctrl+Z で元に戻せる', S.edges.every(e => !e.pts), true);
+  }
+
+  // Edge labels keep off the boxes. test.sh hands every examples/*.json and scripts/fixtures/label-column.json (a column
+  // of boxes joined by straight vertical lines with Japanese labels) to the standalone page as window.LABEL_CASES.
+  function labels() {
+    setLang('ja');
+    const cases = window.LABEL_CASES || [];
+    eq('検査する図: examples の 5 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layers']);
+    cases.forEach(({ name, data }) => {
+      loadDocument(clone(data), { mode: 'new', restoreSaved: false });
+      autoRouteEdges(S);
+      render();
+      const dom = domLabelBoxes(), svg = svgLabelBoxes(imageSvg(S, contentBox(S)));
+      ok(`${name}: ラベルが全部描かれる`, dom.length > 0 && dom.length === S.edges.filter(e => e.label).length && svg.length === dom.length, `${dom.length} / ${svg.length}`);
+      eq(`${name}: 自動配線の後、画面のラベルは箱に重ならない`, labelsOnNodes(dom, S.nodes), []);
+      eq(`${name}: 自動配線の後、画像のラベルも箱に重ならない`, labelsOnNodes(svg, S.nodes), []);
+      eq(`${name}: ラベルどうしも重ならない`, labelsOnLabels(dom), []);
+      eq(`${name}: 自動配線は直交で箱を貫通しないまま`, checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+    });
+
+    // The column: labels of straight vertical lines sit beside the line (clear of the line and its arrowhead wings),
+    // at the vertical middle of the gap between the two boxes.
+    const col = cases.find(c => c.name === 'label-column');
+    loadDocument(clone(col.data), { mode: 'new', restoreSaved: false });
+    autoRouteEdges(S);
+    render();
+    const colBoxes = new Map(domLabelBoxes().map(l => [l.id, l.box]));
+    ['client-tool', 'relay-app-a', 'relay-app-b', 'app-db'].forEach(id => {
+      const e = S.edges.find(x => x.id === id), a = nodeById(e.from), b = nodeById(e.to), poly = edgePoly(e, a, b, null), bx = colBoxes.get(id);
+      const lineX = poly[0].x, mid = (a.y + a.h + b.y) / 2;
+      ok(`縦に並んだ図: ${id} はまっすぐな縦の線`, poly.every(p => p.x === lineX) && poly[0].y === a.y + a.h && poly[poly.length - 1].y === b.y, JSON.stringify(poly));
+      ok(`縦に並んだ図: ${id} のラベルは線の右か左にあり、線と矢じりを隠さない`, !!bx && (bx.x0 >= lineX + 6 || bx.x1 <= lineX - 6), JSON.stringify({ lineX, bx }));
+      ok(`縦に並んだ図: ${id} のラベルは箱のすき間の上下の中ほど`, !!bx && Math.abs((bx.y0 + bx.y1) / 2 - mid) <= 1.5 && bx.y0 >= a.y + a.h && bx.y1 <= b.y, JSON.stringify({ mid, bx }));
+    });
+    const fr = contentBox(S), outside = svgLabelBoxes(imageSvg(S, fr)).filter(l => l.box.x0 < fr.x || l.box.x1 > fr.x + fr.w || l.box.y0 < fr.y || l.box.y1 > fr.y + fr.h);
+    eq('縦に並んだ図: 枠の無い図の画像は、線の横に出したラベルも枠に入れる', outside.map(l => l.id), []);
+    const colSt = normalize(clone(col.data), KINDS), colBare = withoutLabels(colSt);
+    autoRouteEdges(colSt);
+    autoRouteEdges(colBare);
+    eq('ラベルの入る線は、ラベルの無い図と同じ経路のまま', routesOf(colSt), routesOf(colBare));
+
+    // A long label on a short hop between two boxes side by side cannot sit beside the straight line, so the line is
+    // routed again along a run long enough for the label.
+    const hopSt = {
+      groups: [],
+      nodes: [
+        { id: 'a', label: 'A', sub: '', kind: 'service', x: 40, y: 200, w: 170, h: 60, status: 'keep', note: '' },
+        { id: 'b', label: 'B', sub: '', kind: 'service', x: 270, y: 200, w: 170, h: 60, status: 'keep', note: '' }
+      ],
+      edges: [{ id: 'hop', from: 'a', to: 'b', label: 'とても長い名前のラベルがここに入ります', dashed: false, status: 'keep', note: '' }]
+    };
+    const hopBare = withoutLabels(hopSt);
+    autoRouteEdges(hopSt);
+    autoRouteEdges(hopBare);
+    loadDocument(clone(hopSt), { mode: 'new', restoreSaved: false });
+    ok('短いすき間に長いラベル: 経路を探し直す', routesOf(S)[0] !== routesOf(hopBare)[0], routesOf(S)[0]);
+    eq('短いすき間に長いラベル: 探し直した経路も直交で箱を貫通しない', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+    eq('短いすき間に長いラベル: ラベルは箱に重ならない', labelsOnNodes(domLabelBoxes(), S.nodes), []);
+
+    // A label wider than the room between two tall boxes on either side fits nowhere: the line keeps the route it gets
+    // without the label.
+    const fenced = clone(hopBare);
+    fenced.nodes.push({ id: 'wl', label: '', sub: '', kind: 'service', x: -300, y: -400, w: 60, h: 1200, status: 'keep', note: '' },
+      { id: 'wr', label: '', sub: '', kind: 'service', x: 720, y: -400, w: 60, h: 1200, status: 'keep', note: '' });
+    const fencedBare = clone(fenced);
+    fenced.edges[0].label = 'どこにも入らないほど長いラベル'.repeat(6);
+    autoRouteEdges(fenced);
+    autoRouteEdges(fencedBare);
+    eq('どこにも入らないラベル: 元の経路に戻す', routesOf(fenced), routesOf(fencedBare));
+
+    // Lines that do not go through auto-routing keep their route; only the label moves.
+    const handSt = {
+      groups: [],
+      nodes: [
+        { id: 'u', label: 'U', sub: '', kind: 'service', x: 100, y: 100, w: 170, h: 60, status: 'keep', note: '' },
+        { id: 'd', label: 'D', sub: '', kind: 'service', x: 100, y: 185, w: 170, h: 60, status: 'keep', note: '' }
+      ],
+      edges: [{ id: 'hand', from: 'u', to: 'd', label: '手で引いた縦の線のラベル', dashed: false, status: 'keep', note: '' }]
+    };
+    loadDocument(clone(handSt), { mode: 'new', restoreSaved: false });
+    eq('自動配線しない線: 経路 (pts) は変えない', S.edges[0].pts, undefined);
+    eq('自動配線しない縦の線でも、ラベルは箱に重ならない', labelsOnNodes(domLabelBoxes(), S.nodes), []);
+
+    // A diagram with its own frame: labels of vertical lines at the right edge take the side inside the drawing, so the
+    // image does not cut them.
+    const box = (id, x, y, extra) => ({ id, label: id, sub: '', kind: 'service', x, y, w: 170, h: 60, status: 'keep', note: '', ...extra });
+    const framed = {
+      groups: [],
+      nodes: [box('l1', 40, 40), box('r1', 300, 40), box('r2', 300, 125), box('r3', 300, 210)],
+      edges: [{ id: 'f1', from: 'r1', to: 'r2', label: 'ずっと右の端までのびるラベル', dashed: false, status: 'keep', note: '' },
+        { id: 'f2', from: 'r2', to: 'r3', label: 'もう一本のながいラベル', dashed: false, status: 'keep', note: '' }]
+    };
+    const ffr = { x: 10, y: 10, w: 490, h: 290 };
+    const cut = svgLabelBoxes(imageSvg(framed, ffr)).filter(l => l.box.x0 < ffr.x || l.box.x1 > ffr.x + ffr.w || l.box.y0 < ffr.y || l.box.y1 > ffr.y + ffr.h);
+    eq('frame のある図: 縦の線のラベルは図の内側の横に置き、枠で切れない', cut.map(l => l.id), []);
+
+    // A narrow channel between two tall boxes: neither side of the vertical line has room, but the line itself does.
+    const channel = {
+      groups: [],
+      nodes: [box('t', 115, -100), box('b', 115, 340), box('L', -10, -40, { h: 380 }), box('R', 240, -40, { h: 380 })],
+      edges: [{ id: 'ch', from: 't', to: 'b', label: 'HTTPS', dashed: false, status: 'keep', note: '' }]
+    };
+    loadDocument(clone(channel), { mode: 'new', restoreSaved: false });
+    eq('細い溝を通る縦の線: 両側に余地が無ければ、線の上に置いて箱を避ける', labelsOnNodes(domLabelBoxes(), S.nodes), []);
+
+    // A nearly vertical line (not quite straight down) also gets its label beside the line, not across it.
+    const steep = {
+      groups: [],
+      nodes: [box('p', 100, 100), box('q', 100, 200, { w: 200 })],
+      edges: [{ id: 'st', from: 'p', to: 'q', label: 'ほぼ縦の線のラベル', dashed: false, status: 'keep', note: '' }]
+    };
+    loadDocument(clone(steep), { mode: 'new', restoreSaved: false });
+    const sPoly = edgePoly(S.edges[0], nodeById('p'), nodeById('q'), null), sBox = domLabelBoxes()[0].box;
+    ok('ほぼ縦の線: 線は少し傾いている', sPoly.length === 2 && sPoly[0].x !== sPoly[1].x, JSON.stringify(sPoly));
+    eq('ほぼ縦の線: ラベルは線の横に置き、線を覆わない', crossesBox(sPoly[0], sPoly[1], sBox), false);
+
+    // Label widths come from the text as measured (canvas measureText), and fall back to the old estimate (11.5px per
+    // wide character, 6.5px otherwise) where it cannot be measured.
+    const wideNarrow = ['WWWWWWWWWW', 'iiiiiiiiii'].map(s => edgeLabelPositions([{ poly: [{ x: 0, y: 0 }, { x: 600, y: 0 }], lbl: s }], [], [])[0]);
+    ok('ラベルの幅は測った字の幅 (W は i より広い)', wideNarrow.every(p => p && p.box) && (wideNarrow[0].box.x1 - wideNarrow[0].box.x0) > 2 * (wideNarrow[1].box.x1 - wideNarrow[1].box.x0), JSON.stringify(wideNarrow));
+    const savedCtx = txtCtx;
+    txtCtx = false;
+    txtCache.clear();
+    const est = edgeLabelPositions([{ poly: [{ x: 0, y: 0 }, { x: 600, y: 0 }], lbl: 'あいう' }], [], [])[0];
+    txtCtx = savedCtx;
+    txtCache.clear();
+    eq('測れないときは見積もりの幅 (全角 3 字 = 34.5px と縁 8px)', est && est.box && Math.round((est.box.x1 - est.box.x0) * 10) / 10, 42.5);
   }
 
   function standalone() {
@@ -1112,7 +1272,7 @@
     ok('Fragment is removed', hashGone(), location.href);
   }
 
-  const suites = { interact, tricky, stale, broken, layers, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt };
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

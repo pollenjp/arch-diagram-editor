@@ -2,8 +2,8 @@
 # shellcheck shell=bash
 #
 # Full test suite for arch-diagram-editor:
-# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, standalone, header, hashGzip, hashSaved,
-#   hashFile, hashBuilt, compare, comparePhone)
+# - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
+#   hashSaved, hashFile, hashBuilt, compare, comparePhone)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
@@ -110,18 +110,30 @@ run_page broken "${work}/broken.html" "?lang=ja"
 inject "${work}/layers.html" layers
 run_page layers "${work}/layers.html" "?lang=ja"
 
-# 6. Standalone mode (unembedded index.html): default sample, i18n (LANG menu), samples, Load JSON, Download JSON, toolbar, LOCAL ONLY badge
+# 6. Edge labels keep off the boxes after auto-routing: every examples/*.json and scripts/fixtures/label-column.json (a column
+#    of boxes joined by straight vertical lines with Japanese labels). The diagrams go to the standalone page in <head> as
+#    window.LABEL_CASES, so one browser run checks them all.
+label_cases='window.LABEL_CASES=['
+for label_json in "${repo_dir}"/examples/*.json "${fixtures}/label-column.json"; do
+  label_cases+="{name:'$(basename -- "${label_json}" .json)',data:$(<"${label_json}")},"
+done
+label_cases+='];'
+cp "${repo_dir}/index.html" "${work}/labels.html"
+inject "${work}/labels.html" labels "${label_cases}"
+run_page labels "${work}/labels.html" "?lang=ja"
+
+# 7. Standalone mode (unembedded index.html): default sample, i18n (LANG menu), samples, Load JSON, Download JSON, toolbar, LOCAL ONLY badge
 cp "${repo_dir}/index.html" "${work}/standalone.html"
 inject "${work}/standalone.html" standalone
 run_page standalone "${work}/standalone.html" "?lang=en"
 
-# 7. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
+# 8. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
 #    remembered expanded toolbar, LANG menu, LOCAL ONLY tooltip, canvas hint, full-width canvas
 cp "${repo_dir}/index.html" "${work}/header.html"
 inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open')"
 run_page header "${work}/header.html" "?lang=ja" 500,812
 
-# 8. Diagram passed in the URL fragment (#load= gzip/plain/broken, saved edits of the same id, #file= bar, built HTML).
+# 9. Diagram passed in the URL fragment (#load= gzip/plain/broken, saved edits of the same id, #file= bar, built HTML).
 #    window.alert is replaced in <head> so that error messages can be checked without a dialog.
 capture_alerts="window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));"
 incoming_json='{"id":"url-incoming","title":"URL で渡した図","groups":[{"id":"ug","label":"受け取り"}],"nodes":[{"id":"u1","label":"受け口","kind":"service","group":"ug"},{"id":"u2","label":"保存先","kind":"db","group":"ug"}],"edges":[["u1","u2","書く"]]}'
@@ -146,7 +158,7 @@ run_page hashFile "${work}/hash-file.html" "?lang=ja#file=C%3A%5CUsers%5Cme%5CDi
 inject "${work}/hash-built.html" hashBuilt "${capture_alerts}"
 run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
 
-# 9. Headless export CLI tests
+# 10. Headless export CLI tests
 echo "## export"
 check() {
   local label=$1
@@ -284,7 +296,7 @@ else
   echo "# pwsh not available; skipping export.ps1 parity checks"
 fi
 
-# 10. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
+# 11. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
 #    compare: wide window, opened without ?lang= and with Japanese saved in localStorage (the detection must pick it up).
 #    comparePhone: 500px window (narrow-screen layout), pinned to 375px and 320px like the header suite.
 if [[ -f ${exp}/sh/out/compare.html ]]; then
@@ -300,7 +312,7 @@ else
   failed=$((failed + 1))
 fi
 
-# 11. build.sh / build.ps1 checks
+# 12. build.sh / build.ps1 checks
 echo "## build"
 if "${build}" "${work}/no-such.json" "${work}/x.html" 2>/dev/null; then
   echo "not ok - missing JSON did not fail"

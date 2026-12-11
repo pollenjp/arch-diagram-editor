@@ -823,6 +823,12 @@ const W=170,H=60;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const isNum=v=>typeof v==='number'&&isFinite(v);
 const okColor=c=>typeof c==='string'&&/^[#\w(),.%\s-]+$/.test(c)&&!/url\s*\(/i.test(c);
+// Text measuring for edge labels and group titles (declared before the start-up auto-routing below uses them).
+// A measured box is the glyph ink plus LBL_PAD: the 2px halo of the paint-order stroke and 1px of air.
+const IMG_FONT='"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif';
+const LBL_FONT='11px '+IMG_FONT, GTITLE_FONT='700 12px '+IMG_FONT, LBL_PAD=3, LBL_SIDE=10, LBL_HEAD=18, LBL_DETOUR=400, LBL_TRIES=16;
+let txtCtx=null;
+const txtCache=new Map();
 
 let STANDALONE=false;
 function readData(){
@@ -982,7 +988,8 @@ function applyView(){const r=cv.getBoundingClientRect();cv.setAttribute('viewBox
 function fit(){
   const xs=[],ys=[];[...S.nodes,...S.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
   if(!xs.length){view={x:0,y:0,k:1};applyView();return}
-  const r=cv.getBoundingClientRect(),pad=40,minx=Math.min(...xs)-pad,miny=Math.min(...ys)-pad,w=Math.max(...xs)+pad-minx,h=Math.max(...ys)+pad-miny;
+  const pad=40,b=withLabels({x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad},S,8);
+  const r=cv.getBoundingClientRect(),minx=b.x0,miny=b.y0,w=b.x1-minx,h=b.y1-miny;
   view.k=Math.min(r.width/w,r.height/h,1.4); view.x=minx-(r.width/view.k-w)/2; view.y=miny-(r.height/view.k-h)/2; applyView();
 }
 function border(n,px,py){const cx=n.x+n.w/2,cy=n.y+n.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return{x:cx,y:cy};
@@ -1022,63 +1029,234 @@ function edgeLabelPos(poly){
   const a=poly[best],b=poly[best+1];
   return{x:(a.x+b.x)/2,y:(a.y+b.y)/2-4};
 }
-function edgeLabelPositions(items,nodes){
-  const boxes=[], out=[];
-  const estW=s=>{let w=0;for(const ch of s)w+=ch.charCodeAt(0)>127?11.5:6.5;return Math.max(20,w)+8};
-  const hits=(x,y,w)=>{
-    const x0=x-w/2,x1=x+w/2,y0=y-11,y1=y+3;
-    let c=0;
-    for(let i=0;i<boxes.length;i++){const b=boxes[i];if(x1>b.x0&&x0<b.x1&&y1>b.y0&&y0<b.y1)c+=2}
-    for(let i=0;i<nodes.length;i++){const n=nodes[i];if(x1>n.x&&x0<n.x+n.w&&y1>n.y&&y0<n.y+n.h)c+=1}
-    return c;
-  };
-  items.forEach(({poly,lbl})=>{
-    if(!lbl){out.push(null);return}
-    const base=edgeLabelPos(poly), w=estW(lbl);
-    let best=base, bestHits=hits(base.x,base.y,w);
-    if(bestHits>0&&poly.length>2){
-      let ortho=true;
-      for(let i=0;i<poly.length-1;i++)if(Math.abs(poly[i+1].x-poly[i].x)>0.5&&Math.abs(poly[i+1].y-poly[i].y)>0.5){ortho=false;break}
-      if(ortho){
-        const segs=[];
-        for(let i=0;i<poly.length-1;i++){
-          const a=poly[i],b=poly[i+1],len=Math.abs(b.x-a.x)+Math.abs(b.y-a.y),isH=Math.abs(b.y-a.y)<=0.5;
-          if(len>=32)segs.push({a,b,score:len*(isH?1.35:1)});
-        }
-        segs.sort((p,q)=>q.score-p.score);
-        const ts=[0.5,0.35,0.65,0.25,0.75];
-        outer:for(let si=0;si<segs.length;si++){
-          const {a,b}=segs[si];
-          for(let ti=0;ti<ts.length;ti++){
-            const t=ts[ti], cx=a.x+(b.x-a.x)*t, cy=a.y+(b.y-a.y)*t-4;
-            const h=hits(cx,cy,w);
-            if(h<bestHits){bestHits=h;best={x:cx,y:cy};if(h===0)break outer}
-          }
-        }
-      }
+// ---- Edge labels: beside their line, off the boxes, other labels and group titles ----
+// The box of a text around its anchor (text-anchor middle, alphabetic baseline): l/r/a/d reach left, right, above and
+// below the anchor, LBL_PAD included. Measured (canvas measureText) in the font the text is drawn with, the same in the
+// editor and in exported images; where that fails, the old estimate (11.5px a wide character, else 6.5px; 20px at least).
+function textExtent(s,font){
+  const k=font+'\n'+s;let m=txtCache.get(k);if(m)return m;
+  try{
+    if(txtCtx===null){const c=document.createElement('canvas');txtCtx=(c.getContext&&c.getContext('2d'))||false}
+    if(txtCtx){txtCtx.font=font;txtCtx.textAlign='center';txtCtx.textBaseline='alphabetic';
+      const t=txtCtx.measureText(s),h=t.width/2,a=t.actualBoundingBoxAscent,d=t.actualBoundingBoxDescent;
+      if(t.width>0&&isFinite(t.width)&&isFinite(a)&&isFinite(d))
+        m={l:Math.max(h,t.actualBoundingBoxLeft||0)+LBL_PAD,r:Math.max(h,t.actualBoundingBoxRight||0)+LBL_PAD,a:Math.max(a,0)+LBL_PAD,d:Math.max(d,0)+LBL_PAD}}
+  }catch(e){txtCtx=false}
+  if(!m){let w=0;for(const ch of s)w+=ch.charCodeAt(0)>127?11.5:6.5;const h=Math.max(20,w)/2+4;m={l:h,r:h,a:12,d:4}}
+  if(txtCache.size>2000)txtCache.clear();
+  txtCache.set(k,m);return m;
+}
+// The line without repeated points and without bends that do not bend (a straight line stored with a bend in its
+// middle is one run, not two).
+function straightPoly(poly){
+  const out=[];
+  poly.forEach(p=>{
+    const b=out[out.length-1];
+    if(b&&Math.abs(b.x-p.x)<0.01&&Math.abs(b.y-p.y)<0.01)return;
+    const a=out[out.length-2];
+    if(a){const cr=(p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x),dot=(b.x-a.x)*(p.x-b.x)+(b.y-a.y)*(p.y-b.y);
+      if(Math.abs(cr)<=0.5*Math.hypot(p.x-a.x,p.y-a.y)&&dot>0){out[out.length-1]=p;return}}
+    out.push(p);
+  });
+  return out.length?out:poly.slice(0,1);
+}
+// The straight runs of a line, the one edgeLabelPos() picks first, then the others from the longest
+// (horizontal runs count 1.35 times). steep: vertical or nearly so (labels go beside it, not across it).
+function lineRuns(poly){
+  const runs=[];let ortho=true;
+  for(let k=0;k<poly.length-1;k++){
+    const a=poly[k],b=poly[k+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    if(Math.abs(dx)>0.5&&Math.abs(dy)>0.5)ortho=false;
+    if(len>0.5)runs.push({k,a,b,len,h:Math.abs(dy)<=0.5,v:Math.abs(dx)<=0.5,steep:Math.abs(dx)<=0.2*Math.abs(dy)});
+  }
+  const sc=r=>r.len*(r.h?1.35:1);
+  let base=null;
+  if(poly.length<=2||!ortho){const mk=Math.floor((poly.length-1)/2);base=runs.find(r=>r.k===mk)||null}
+  else{let best=-1;runs.forEach(r=>{const s=sc(r)*(poly.length>3&&(r.k===0||r.k===poly.length-2)&&r.len<40?0.35:1);if(s>best){best=s;base=r}})}
+  return base?[base,...runs.filter(r=>r!==base).sort((p,q)=>sc(q)-sc(p))]:runs;
+}
+// The open interval of s where X0<x0+ux*s<X1 and Y0<y0+uy*s<Y1, or null.
+function sOpen(x0,y0,ux,uy,X0,X1,Y0,Y1){
+  let lo=-Infinity,hi=Infinity,s0,s1;
+  if(Math.abs(ux)<1e-9){if(x0<=X0||x0>=X1)return null}
+  else{s0=(X0-x0)/ux;s1=(X1-x0)/ux;if(s0>s1){const t=s0;s0=s1;s1=t}lo=s0;hi=s1}
+  if(Math.abs(uy)<1e-9){if(y0<=Y0||y0>=Y1)return null}
+  else{s0=(Y0-y0)/uy;s1=(Y1-y0)/uy;if(s0>s1){const t=s0;s0=s1;s1=t}if(s0>lo)lo=s0;if(s1<hi)hi=s1}
+  return lo<hi?[lo,hi]:null;
+}
+// Does the segment a-b run through the inside of box B (running along its edge does not count)?
+function segInBox(a,b,B){
+  if(Math.max(a.x,b.x)<=B.x0||Math.min(a.x,b.x)>=B.x1||Math.max(a.y,b.y)<=B.y0||Math.min(a.y,b.y)>=B.y1)return false;
+  const dx=b.x-a.x,dy=b.y-a.y;let t0=0,t1=1,s0,s1;
+  if(Math.abs(dx)>=1e-9){s0=(B.x0-a.x)/dx;s1=(B.x1-a.x)/dx;if(s0>s1){const t=s0;s0=s1;s1=t}if(s0>t0)t0=s0;if(s1<t1)t1=s1}
+  if(Math.abs(dy)>=1e-9){s0=(B.y0-a.y)/dy;s1=(B.y1-a.y)/dy;if(s0>s1){const t=s0;s0=s1;s1=t}if(s0>t0)t0=s0;if(s1<t1)t1=s1}
+  return t0<t1;
+}
+function rectHit(B,R){return B.x1>R.x0&&B.x0<R.x1&&B.y1>R.y0&&B.y0<R.y1}
+function rectArea(B,R){return Math.max(0,Math.min(B.x1,R.x1)-Math.max(B.x0,R.x0))*Math.max(0,Math.min(B.y1,R.y1)-Math.max(B.y0,R.y0))}
+// Where the arrowhead at the end of a line is drawn (as big as the one of a new/changed line: 18px long, 9px each side).
+function arrowBox(poly){
+  const n=poly.length;if(n<2)return null;
+  const p=poly[n-1],q=poly[n-2],dx=p.x-q.x,dy=p.y-q.y,len=Math.hypot(dx,dy);if(len<0.5)return null;
+  const ux=dx/len,uy=dy/len,bx=p.x-ux*LBL_HEAD,by=p.y-uy*LBL_HEAD,hw=LBL_HEAD/2;
+  const xs=[p.x+ux*2,bx-uy*hw,bx+uy*hw],ys=[p.y+uy*2,by+ux*hw,by-ux*hw];
+  return{x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)};
+}
+// How far box B reaches out of `area` (0 when inside or without an area).
+function outside(B,area){return area?Math.max(0,area.x0-B.x0)+Math.max(0,B.x1-area.x1)+Math.max(0,area.y0-B.y0)+Math.max(0,B.y1-area.y1):0}
+// One label of line `own`. It keeps the spot edgeLabelPos() gives (the middle of the longest straight run, 4px above
+// it; the middle of a slanted line) unless that lands on a box, a placed label or a group title. A label of a vertical
+// (or nearly vertical) run moves beside the line (LBL_SIDE away, at the vertical middle of the run) so that it hides
+// neither the line nor its arrowhead. Otherwise every run of the line is tried on both sides (above/below a horizontal
+// run, right/left of a vertical one, either side of a slanted one) and, as a last resort, on the line itself: the
+// positions that keep off the boxes, the labels, the titles and the line's own arrowhead, and among them the one that
+// crosses the fewest lines, arrowheads and group title bands, stays inside the drawing (env.area) and lies nearest to
+// the middle of a long run.
+function placeLabel(poly,ext,own,env){
+  const runs=lineRuns(poly), base=runs[0];
+  // Only what lies near this line can touch a box tried for its label.
+  const E=ext.l+ext.r+ext.a+ext.d+LBL_SIDE+4, Z={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
+  poly.forEach(p=>{Z.x0=Math.min(Z.x0,p.x-E);Z.y0=Math.min(Z.y0,p.y-E);Z.x1=Math.max(Z.x1,p.x+E);Z.y1=Math.max(Z.y1,p.y+E)});
+  const near=R=>R&&rectHit(Z,R), hard=env.hard.filter(near), soft=env.soft.filter(near), segs=env.segs.filter(near);
+  const heads=env.heads.map((H,j)=>j===own||near(H)?H:null);
+  const boxAt=(x,y)=>({x0:x-ext.l,y0:y-ext.a,x1:x+ext.r,y1:y+ext.d});
+  const done=(x,y)=>{x=Math.round(x*10)/10;y=Math.round(y*10)/10;return{x,y,box:boxAt(x,y)}};
+  if(!base||!base.steep){const p=edgeLabelPos(poly),B=boxAt(p.x,p.y);if(!hard.some(R=>rectHit(B,R)))return done(p.x,p.y)}
+  const lanes=[];
+  runs.forEach((r,rank)=>{
+    const ux=(r.b.x-r.a.x)/r.len,uy=(r.b.y-r.a.y)/r.len,w=ext.l+ext.r,h=ext.a+ext.d,eu=Math.abs(ux)*w/2+Math.abs(uy)*h/2;
+    if(r.h){const x0=Math.min(r.a.x,r.b.x);[r.a.y-4,r.a.y+1+ext.a].forEach((y0,side)=>lanes.push({r,rank,side,x0,y0,ux:1,uy:0,lo:ext.l,hi:r.len-ext.r,mid:r.len/2,along:ext.l+ext.r}))}
+    else if(r.v){const y0=Math.min(r.a.y,r.b.y);[r.a.x+LBL_SIDE+ext.l,r.a.x-LBL_SIDE-ext.r].forEach((x0,side)=>lanes.push({r,rank,side,x0,y0,ux:0,uy:1,lo:ext.a,hi:r.len-ext.d,mid:r.len/2+(ext.a-ext.d)/2,along:ext.a+ext.d}))}
+    else{
+      const dist=Math.abs(uy)*w/2+Math.abs(ux)*h/2+(r.steep?LBL_SIDE:3),up=ux>0?-1:1;
+      [up,-up].forEach((sg,side)=>lanes.push({r,rank,side,x0:r.a.x-uy*sg*dist-(ext.r-ext.l)/2,y0:r.a.y+ux*sg*dist+(ext.a-ext.d)/2,ux,uy,lo:eu,hi:r.len-eu,mid:r.len/2,along:2*eu}));
     }
-    boxes.push({x0:best.x-w/2,x1:best.x+w/2,y0:best.y-11,y1:best.y+3});
-    out.push(best);
+    // On the line itself: hides the line, so only where neither side has room (or both sides cross other lines; a
+    // vertical line almost never).
+    lanes.push({r,rank,side:2,cover:r.steep?400:200,x0:r.a.x-(ext.r-ext.l)/2,y0:r.a.y+(ext.a-ext.d)/2,ux,uy,lo:eu,hi:r.len-eu,mid:r.len/2,along:2*eu});
+  });
+  const blockers=heads[own]?[...hard,heads[own]]:hard;
+  let best=null;
+  lanes.forEach(L=>{
+    let lo=L.lo,hi=L.hi;if(lo>hi)lo=hi=L.mid;
+    const forb=[];
+    blockers.forEach(R=>{const iv=sOpen(L.x0,L.y0,L.ux,L.uy,R.x0-ext.r,R.x1+ext.l,R.y0-ext.d,R.y1+ext.a);if(iv)forb.push(iv)});
+    forb.sort((p,q)=>p[0]-q[0]);
+    const free=[];let cur=lo;
+    for(const [f0,f1] of forb){if(cur>hi)break;if(f1<=cur)continue;if(f0>=cur)free.push([cur,Math.min(f0,hi)]);cur=Math.max(cur,f1)}
+    if(cur<=hi)free.push([cur,hi]);
+    free.forEach(([f0,f1])=>{
+      const air=Math.min(4,(f1-f0)/2), s=Math.max(f0+(f0>lo+1e-6?air:0),Math.min(f1-(f1<hi-1e-6?air:0),L.mid));
+      const x=L.x0+L.ux*s,y=L.y0+L.uy*s,B=boxAt(x,y),Bi={x0:B.x0+1,y0:B.y0+1,x1:B.x1-1,y1:B.y1-1};
+      let c=L.rank*12+L.side*10+(L.cover||0)+Math.abs(s-L.mid)*0.5+Math.max(0,L.along-L.r.len)*1.5;
+      const o=outside(B,env.area);if(o>0)c+=300+o*3;
+      segs.forEach(g=>{if((g.i!==own||g.k!==L.r.k)&&segInBox(g.a,g.b,Bi))c+=g.i===own?250:120});
+      heads.forEach((H,j)=>{if(j!==own&&H&&rectHit(B,H))c+=250});
+      soft.forEach(R=>{if(rectHit(B,R))c+=30});
+      if(!best||c<best.c)best={c,x,y};
+    });
+  });
+  if(best)return done(best.x,best.y);
+  // Nowhere free: the spot that covers the least (boxes weigh most).
+  const tryAt=(x,y,c)=>{const B=boxAt(x,y),o=outside(B,env.area);
+    hard.forEach(R=>{if(rectHit(B,R))c+=(R.n?10000:3000)+rectArea(B,R)*(R.n?50:10)});
+    if(heads[own]&&rectHit(B,heads[own]))c+=500;
+    if(o>0)c+=300+o*3;
+    if(!best||c<best.c)best={c,x,y}};
+  const p=edgeLabelPos(poly);tryAt(p.x,p.y,base&&base.steep?200:0);
+  lanes.forEach(L=>{const lo=Math.min(L.lo,L.hi),hi=Math.max(L.lo,L.hi);[0.5,0,1,0.25,0.75].forEach(f=>{const s=L.lo>L.hi?L.mid:lo+(hi-lo)*f;tryAt(L.x0+L.ux*s,L.y0+L.uy*s,L.rank*12+L.side*10+(L.cover||0))})});
+  return done(best.x,best.y);
+}
+// Spots ({x, y, box}, or null without a label) for the labels of items [{poly, lbl}]. Each label keeps off the boxes,
+// the group titles and the labels placed before it, and prefers to stay inside the drawing (the boxes, groups and lines
+// with the 30px margin of an image without a frame); labels of shorter lines (less room to move) are placed first.
+function edgeLabelPositions(items,nodes,groups){
+  const hard=nodes.map(n=>({x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h,n:1})), soft=[], segs=[], heads=[];
+  const area={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity}, grow=(x0,y0,x1,y1)=>{area.x0=Math.min(area.x0,x0-30);area.y0=Math.min(area.y0,y0-30);area.x1=Math.max(area.x1,x1+30);area.y1=Math.max(area.y1,y1+30)};
+  nodes.forEach(n=>grow(n.x,n.y,n.x+n.w,n.y+n.h));
+  (groups||[]).forEach(g=>{
+    grow(g.x,g.y,g.x+g.w,g.y+g.h);
+    soft.push({x0:g.x,y0:g.y,x1:g.x+g.w,y1:g.y+28});
+    if(g.label){const t=textExtent(g.label,GTITLE_FONT);hard.push({x0:g.x+10-LBL_PAD,y0:g.y+18-t.a,x1:g.x+10+t.l+t.r-LBL_PAD,y1:g.y+18+t.d,n:0})}
+  });
+  const polys=items.map(it=>straightPoly(it.poly));
+  polys.forEach((poly,i)=>{for(let k=0;k<poly.length-1;k++){const a=poly[k],b=poly[k+1];
+    segs.push({i,k,a,b,x0:Math.min(a.x,b.x),y0:Math.min(a.y,b.y),x1:Math.max(a.x,b.x),y1:Math.max(a.y,b.y)})}
+    poly.forEach(p=>grow(p.x,p.y,p.x,p.y));heads.push(arrowBox(poly))});
+  const env={hard,soft,segs,heads,area:isFinite(area.x0)?area:null}, out=items.map(()=>null), lens=polys.map(polyLen);
+  items.map((it,i)=>i).filter(i=>items[i].lbl).sort((p,q)=>lens[p]-lens[q]||p-q).forEach(i=>{
+    const spot=placeLabel(polys[i],textExtent(items[i].lbl,LBL_FONT),i,env);
+    hard.push({...spot.box,n:0});
+    out[i]=spot;
   });
   return out;
 }
 
 // ---- PCB-style orthogonal auto-routing ----
+// Routes every edge (routeEdges), then gives lines whose label still lands on a box another try: such a line is routed
+// again with other sides of its two boxes (boxes side by side: over the top or under the bottom first; boxes above one
+// another: around the right or the left first). Other lines that share a side of those boxes follow the pins that move.
+// The first try that frees the label, leaves fewer labels on boxes and makes a detour of at most LBL_DETOUR is kept;
+// when none does, the line keeps its first route. Each try routes the whole diagram again, so big diagrams get fewer
+// tries (at least 2, at most LBL_TRIES).
 function autoRouteEdges(st){
-  const nodes=st.nodes||[], groups=st.groups||[], edges=st.edges||[];
+  const nodes=st.nodes||[], edges=st.edges||[];
   if(!edges.length||!nodes.length)return st;
+  let best=routeEdges(st,null);
+  if(edges.some(e=>e.label||e.note)){
+    let cur=labelsOnBoxes(st,best), tries=Math.max(2,Math.min(LBL_TRIES,Math.floor(240/edges.length)));
+    const sides=new Map(), nb=new Map(nodes.map(n=>[n.id,n]));
+    const across=[['T','T'],['B','B'],['R','R'],['L','L']], along=[['R','R'],['L','L'],['T','T'],['B','B']];
+    for(const e of [...cur.edges]){
+      const item=best.items.get(e), a=nb.get(e.from), b=nb.get(e.to);
+      if(!item||!cur.edges.has(e))continue;
+      const len0=polyLen(best.polys.get(e)), stacked=a.x<b.x+b.w&&b.x<a.x+a.w;
+      let pick=null;
+      for(const sd of stacked?along:across){
+        if(sd[0]===item.sideA&&sd[1]===item.sideB)continue;
+        if(tries--<=0)break;
+        sides.set(e,sd);
+        const r=routeEdges(st,sides), t=labelsOnBoxes(st,r);
+        if(!t.edges.has(e)&&t.count<cur.count&&polyLen(r.polys.get(e))-len0<=LBL_DETOUR){pick={sd,r,t};break}
+      }
+      if(pick){sides.set(e,pick.sd);best=pick.r;cur=pick.t}else sides.delete(e);
+    }
+  }
+  best.pts.forEach((pts,e)=>{if(pts)e.pts=pts;else delete e.pts});
+  return st;
+}
+function polyLen(poly){let s=0;for(let i=0;i<poly.length-1;i++)s+=Math.hypot(poly[i+1].x-poly[i].x,poly[i+1].y-poly[i].y);return s}
+// Labels on boxes with the routes r: how many (label, box) pairs overlap, and the lines whose label does.
+function labelsOnBoxes(st,r){
+  const nodeMap=new Map(st.nodes.map(n=>[n.id,n])), items=[], owners=[], edges=new Set();
+  st.edges.forEach(e=>{const a=nodeMap.get(e.from),b=nodeMap.get(e.to);if(!a||!b)return;
+    items.push({poly:r.polys.get(e)||edgePoly(e,a,b,null),lbl:(e.label||'')+(e.note?' 💬':'')});owners.push(e)});
+  let count=0;
+  edgeLabelPositions(items,st.nodes,st.groups||[]).forEach((p,i)=>{
+    if(!p)return;
+    const B={x0:p.box.x0+1,y0:p.box.y0+1,x1:p.box.x1-1,y1:p.box.y1-1};
+    st.nodes.forEach(n=>{if(rectHit(B,{x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h})){count++;edges.add(owners[i])}});
+  });
+  return{count,edges};
+}
+// One routing pass. sides: Map(edge -> [side at from, side at to]) to use instead of chooseSides. Returns, per edge,
+// the bends to store (pts; null = a straight line without bends), the polyline as drawn, and the sides used.
+function routeEdges(st,sides){
+  const nodes=st.nodes||[], groups=st.groups||[], edges=st.edges||[];
+  const res={pts:new Map(),polys:new Map(),items:new Map()};
   const nodeMap=new Map(nodes.map(n=>[n.id,n]));
   const valid=[];
   edges.forEach((e,idx)=>{
     const a=nodeMap.get(e.from), b=nodeMap.get(e.to);
     if(!a||!b)return;
     if(a===b){
-      e.pts=[{x:Math.round(a.x+a.w+18),y:Math.round(a.y+a.h*0.35)},{x:Math.round(a.x+a.w+18),y:Math.round(a.y-18)},{x:Math.round(a.x+a.w*0.65),y:Math.round(a.y-18)}];
+      const pts=[{x:Math.round(a.x+a.w+18),y:Math.round(a.y+a.h*0.35)},{x:Math.round(a.x+a.w+18),y:Math.round(a.y-18)},{x:Math.round(a.x+a.w*0.65),y:Math.round(a.y-18)}];
+      res.pts.set(e,pts);res.polys.set(e,edgePoly({pts},a,b,null));
       return;
     }
     valid.push({e,idx,a,b});
   });
-  if(!valid.length)return st;
+  if(!valid.length)return res;
 
   const BASE_PAD=12;
   const pads=new Map(nodes.map(n=>[n.id,{L:BASE_PAD,R:BASE_PAD,T:BASE_PAD,B:BASE_PAD}]));
@@ -1161,7 +1339,7 @@ function autoRouteEdges(st){
   const sideSlots=new Map();
   const slotOf=(nid,side)=>{const k=nid+'\0'+side;if(!sideSlots.has(k))sideSlots.set(k,[]);return sideSlots.get(k)};
   valid.forEach(item=>{
-    const [sA,sB]=chooseSides(item.a,item.b);
+    const [sA,sB]=(sides&&sides.get(item.e))||chooseSides(item.a,item.b);
     item.sideA=sA; item.sideB=sB;
     slotOf(item.a.id,sA).push({item,end:'A',self:item.a,other:item.b});
     slotOf(item.b.id,sB).push({item,end:'B',self:item.b,other:item.a});
@@ -1559,20 +1737,22 @@ function autoRouteEdges(st){
   valid.forEach(item=>{
     const poly=simplifyPoly(item.poly);
     const inner=poly.slice(1,-1);
+    let pts=null;
     if(inner.length){
-      item.e.pts=inner;
+      pts=inner;
     }else{
       const p1=poly[0], p2=poly[poly.length-1];
       const ba=border(item.a,item.b.x+item.b.w/2,item.b.y+item.b.h/2);
       const bb=border(item.b,item.a.x+item.a.w/2,item.a.y+item.a.h/2);
-      if(Math.abs(p1.x-ba.x)<0.5&&Math.abs(p1.y-ba.y)<0.5&&Math.abs(p2.x-bb.x)<0.5&&Math.abs(p2.y-bb.y)<0.5){
-        delete item.e.pts;
-      }else{
-        item.e.pts=[{x:Math.round((p1.x+p2.x)/2),y:Math.round((p1.y+p2.y)/2)}];
+      if(!(Math.abs(p1.x-ba.x)<0.5&&Math.abs(p1.y-ba.y)<0.5&&Math.abs(p2.x-bb.x)<0.5&&Math.abs(p2.y-bb.y)<0.5)){
+        pts=[{x:Math.round((p1.x+p2.x)/2),y:Math.round((p1.y+p2.y)/2)}];
       }
     }
+    res.pts.set(item.e,pts);
+    res.polys.set(item.e,edgePoly({pts:pts||undefined},item.a,item.b,null));
+    res.items.set(item.e,{sideA:item.sideA,sideB:item.sideB});
   });
-  return st;
+  return res;
 }
 function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
 function bendsOf(ids){return S.edges.filter(e=>e.pts&&e.pts.length&&ids.has(e.from)&&ids.has(e.to)).map(e=>({e,orig:clone(e.pts)}))}
@@ -1608,7 +1788,7 @@ function render(){
     eItems.push({e,poly,lbl,ev});
   });
   const visNodes=S.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
-  const eLblPos=edgeLabelPositions(eItems,visNodes);
+  const eLblPos=edgeLabelPositions(eItems,visNodes,S.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'));
   eItems.forEach(({e,poly,lbl,ev},idx)=>{
     const isSel=sel&&sel.t==='e'&&sel.id===e.id;
     const isRel=ev!=='dim'&&(SN.has(e.from)||SN.has(e.to));
@@ -2034,15 +2214,28 @@ function loadSample(sampleId){
 
 // ---- Export Image (SVG / PNG) ----
 function okFrame(f){return !!f&&typeof f==='object'&&!Array.isArray(f)&&isNum(f.x)&&isNum(f.y)&&isNum(f.w)&&isNum(f.h)&&f.w>0&&f.h>0}
+// The boxes of the edge labels of st as an exported image draws them (all boxes, groups and lines shown).
+function edgeLabelBoxes(st){
+  const nb=new Map(st.nodes.map(n=>[n.id,n])), items=[];
+  st.edges.forEach(e=>{const a=nb.get(e.from),b=nb.get(e.to);if(a&&b)items.push({poly:edgePoly(e,a,b,null),lbl:e.label||''})});
+  return edgeLabelPositions(items,st.nodes,st.groups||[]).filter(Boolean).map(p=>p.box);
+}
+// Grows box b ({x0,y0,x1,y1}) so that every edge label of st keeps `air` px inside it.
+function withLabels(b,st,air){
+  edgeLabelBoxes(st).forEach(l=>{b.x0=Math.min(b.x0,l.x0-air);b.y0=Math.min(b.y0,l.y0-air);b.x1=Math.max(b.x1,l.x1+air);b.y1=Math.max(b.y1,l.y1+air)});
+  return b;
+}
+// Frame of an image without its own frame: boxes, groups and bends with a 30px margin, grown where an edge label
+// would be cut.
 function contentBox(st){
   const xs=[],ys=[];[...st.nodes,...st.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
   st.edges.forEach(e=>(e.pts||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
   if(!xs.length)return{x:0,y:0,w:400,h:300};
-  const P=30,x=Math.floor(Math.min(...xs)-P),y=Math.floor(Math.min(...ys)-P);
-  return{x,y,w:Math.ceil(Math.max(...xs)+P)-x,h:Math.ceil(Math.max(...ys)+P)-y};
+  const P=30,b=withLabels({x0:Math.min(...xs)-P,y0:Math.min(...ys)-P,x1:Math.max(...xs)+P,y1:Math.max(...ys)+P},st,8);
+  const x=Math.floor(b.x0),y=Math.floor(b.y0);
+  return{x,y,w:Math.ceil(b.x1)-x,h:Math.ceil(b.y1)-y};
 }
 const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff'};
-const IMG_FONT='"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif';
 function imageSvg(st,fr,opt){
   const C=LIGHT,xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const tag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xe(v)}"`).join('')}`+(body==null?'/>':`>${body}</${t}>`);
@@ -2074,7 +2267,7 @@ function imageSvg(st,fr,opt){
     const a=nb(e.from),b=nb(e.to);if(!a||!b)return;
     imgEdges.push({e,poly:edgePoly(e,a,b,null),lbl:e.label||'',ev})});
   const imgVisNodes=st.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
-  const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes);
+  const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes,st.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'));
   imgEdges.forEach(({e,poly,lbl,ev},idx)=>{const s=e.status,lCol=layerColorOf(st,e,vis.lv);
     const stroke=stColor(s)||lCol||C.edge;
     const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;

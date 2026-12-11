@@ -1,0 +1,22 @@
+{
+  "id": "fixture-label-column",
+  "title": "縦に並んだ箱をまっすぐな縦の線でつなぎ、日本語のラベルを付けた図",
+  "groups": [
+    { "id": "g-user", "label": "利用者側" },
+    { "id": "g-server", "label": "サーバ側" }
+  ],
+  "nodes": [
+    { "id": "client", "label": "クライアント", "kind": "actor", "group": "g-user" },
+    { "id": "tool", "label": "接続ツール", "kind": "service", "group": "g-user" },
+    { "id": "relay", "label": "中継サーバ", "sub": "受け口", "kind": "entry", "group": "g-server" },
+    { "id": "app", "label": "アプリ", "sub": "内側の網", "kind": "service", "group": "g-server" },
+    { "id": "db", "label": "データベース", "sub": "保存先", "kind": "db", "group": "g-server" }
+  ],
+  "edges": [
+    { "id": "client-tool", "from": "client", "to": "tool", "label": "接続の準備を始める" },
+    { "id": "tool-relay", "from": "tool", "to": "relay", "label": "HTTPS" },
+    { "id": "relay-app-a", "from": "relay", "to": "app", "label": "接続を受け付ける" },
+    { "id": "relay-app-b", "from": "relay", "to": "app", "label": "要求をそのまま中継する" },
+    { "id": "app-db", "from": "app", "to": "db", "label": "読み書きする (WWW MMM)" }
+  ]
+}
