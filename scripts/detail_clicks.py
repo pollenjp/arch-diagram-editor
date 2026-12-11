@@ -238,19 +238,28 @@ def run(b, page_html, hits):
         return open_frame(lambda: click(x, y))
 
     def click_in_frame(frame, sel):
-        """Clicks the element `sel` in the frame (coordinates: the frame's own box plus the frame's place in the page)."""
-        end = time.monotonic() + 8
+        """Clicks the element `sel` in the frame (coordinates: the frame's own box plus the frame's place in the page).
+
+        Presses only once the mouse at that point hovers `sel` inside the frame, so that a click is known to reach the
+        frame (a new frame takes a moment before it gets input) and a test that expects nothing to happen is meaningful.
+        """
+        end = time.monotonic() + 10
         while True:
             root = b.send("DOM.getDocument", {"depth": 0}, session=frame)["root"]["nodeId"]
             node = b.send("DOM.querySelector", {"nodeId": root, "selector": sel}, session=frame)["nodeId"]
-            if node or time.monotonic() > end:
-                break
+            if node:
+                q = b.send("DOM.getBoxModel", {"nodeId": node}, session=frame)["model"]["border"]
+                fx, fy = ev("(() => { const r = document.getElementById('detailFrame').getBoundingClientRect(); return [r.left, r.top]; })()")
+                x, y = fx + (q[0] + q[4]) / 2, fy + (q[1] + q[5]) / 2
+                b.send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y}, session=page)
+                hovered = b.send("Runtime.evaluate", {"expression": f"document.querySelector({json.dumps(sel)}).matches(':hover')",
+                                                      "returnByValue": True}, session=frame)["result"].get("value")
+                if hovered:
+                    break
+            if time.monotonic() > end:
+                raise RuntimeError(f"the mouse never reached {sel} in the frame")
             time.sleep(0.2)
-        if not node:
-            raise RuntimeError(f"{sel} is not in the frame")
-        q = b.send("DOM.getBoxModel", {"nodeId": node}, session=frame)["model"]["border"]
-        fx, fy = ev("(() => { const r = document.getElementById('detailFrame').getBoundingClientRect(); return [r.left, r.top]; })()")
-        click(fx + (q[0] + q[4]) / 2, fy + (q[1] + q[5]) / 2)
+        click(x, y)
 
     def frame_url(frame):
         return b.send("Runtime.evaluate", {"expression": "location.href", "returnByValue": True}, session=frame)["result"].get("value")
