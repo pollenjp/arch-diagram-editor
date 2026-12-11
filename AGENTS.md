@@ -13,6 +13,7 @@ Key paths:
 - `scripts/build.sh`, `scripts/build.ps1` — Embed a diagram JSON into `index.html` (must stay byte-identical across Bash and PowerShell).
 - `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter (must stay byte-identical across Bash and PowerShell).
 - `scripts/editor-test.js`, `scripts/test.sh` — Headless Chromium end-to-end test suite.
+- `scripts/detail_clicks.py` — Real clicks (DevTools protocol over a pipe, standard library only) on the links and the Run scripts button of HTML descriptions; run by `scripts/test.sh`.
 - `scripts/test_build_ps1.py` — Verifies UTF-8 BOM on `scripts/*.ps1` and validates `examples/*.json`.
 - `docs/images/make_readme_svgs.py` — Generates animated SVGs for `README.md` and `README.ja.md`.
 - `nix/flake.nix`, `nix/flake.lock` — Reproducible devShell with Chromium, PowerShell, Python, ImageMagick, shellcheck, and shfmt.
@@ -44,5 +45,5 @@ nix develop path:./nix --command shfmt -d scripts/*.sh
 - Keep `README.md` / `README.ja.md` and `docs/json-format.md` / `docs/json-format.ja.md` in sync when changing features or JSON schema.
 - Never edit `docs/images/readme-*.svg` by hand; update `docs/images/make_readme_svgs.py` and regenerate.
 - All diagram processing in `index.html` must remain 100% client-side with zero network uploads.
-- Show HTML node descriptions (`detailFormat: "html"`) only through `makeDetailFrame()` in `index.html` (a sandboxed `<iframe srcdoc>` with `DETAIL_SANDBOX`, `DETAIL_CSP` and `tameDetailDoc()`); never put description HTML into the editor page itself. The `detail` suite of `scripts/test.sh` checks the frame, and its NetLog check fails if the frame reaches the network.
+- Show HTML node descriptions (`detailFormat: "html"`) only through `makeDetailFrame()` in `index.html` (a sandboxed `<iframe srcdoc>` with `DETAIL_SANDBOX` / `DETAIL_SANDBOX_SCRIPTS`, `DETAIL_CSP` / `DETAIL_CSP_SCRIPTS` (also as its `csp` attribute) and `tameDetailDoc()`); never put description HTML into the editor page itself. Never add `allow-same-origin` to that frame, and let its scripts run only with the viewer's permission (`allowScripts()`, called only by the Run scripts button; never from the diagram JSON). The `detail` suite of `scripts/test.sh` checks the frame, its NetLog check fails if the frame reaches a `*.probe.invalid` host (also with scripts allowed), and `scripts/detail_clicks.py` clicks its links and Run scripts for real.
 - Keep the built-in `SAMPLES` in `index.html` identical to `examples/*.json` (the `detail` suite compares them).

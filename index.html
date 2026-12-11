@@ -115,6 +115,16 @@ aside .detail-hint{color:var(--muted);font-size:11px;line-height:1.5;margin-top:
 .dp-text a{color:var(--accent)}
 .dp-warn{margin:12px 14px 0;padding:6px 10px;border:1px solid var(--s-change);border-radius:6px;font-size:12px;line-height:1.6}
 #detailFrame{display:block;width:100%;height:100%;border:0;background:var(--panel)}
+/* Shown above the frame only for an HTML description with scripts: Run scripts / Stop scripts and what running them risks. */
+#detailScripts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.5}
+#detailScripts[hidden]{display:none}
+#detailScripts p{margin:0}
+#detailScriptsMsg{flex:1 1 160px;min-width:0;font-weight:600}
+#detailRun{flex:none;font-size:12px;padding:4px 10px}
+#detailRun:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#detailScriptsRisk{flex:1 1 100%;color:var(--muted);font-size:11px}
+#detailScripts.on{box-shadow:inset 3px 0 0 var(--s-change)}
+#detailScripts.on #detailRun{border-color:var(--s-change)}
 #detailNote{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.5}
 #detailNote[hidden]{display:none}
 .legend{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px;line-height:1.7}
@@ -281,6 +291,7 @@ svg#cv.panning{cursor:grabbing}
   </div>
   <section id="detailPanel" hidden aria-labelledby="detailTitle">
     <div class="dp-head"><svg class="doc-icon dp-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><h2 id="detailTitle"></h2><span id="detailFmt"></span><button type="button" id="detailClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+    <div id="detailScripts" hidden><p id="detailScriptsMsg"></p><button type="button" id="detailRun"></button><p id="detailScriptsRisk"></p></div>
     <div id="detailBody"></div>
     <div id="detailNote" hidden></div>
   </section>
@@ -419,10 +430,17 @@ const I18N={
     detailPhText:'例: 役割・持ち主・手順。改行はそのまま出し、http(s):// の URL は新しいタブで開くリンクにする',
     detailPhHtml:'例: <h3>役割</h3><ul><li>…</li></ul>',
     detailHintText:'テキストは文字のまま出す (HTML として読まない)。',
-    detailHintHtml:'HTML は閉じた枠 (iframe の sandbox) の中だけに出す。スクリプト・外への通信・リンクで移ることは止める。',
+    detailHintHtml:'HTML は閉じた枠 (iframe の sandbox) の中だけに出す。外への通信は止め、リンクは新しいタブで開く。スクリプトは止めておき、見る人が説明の欄のボタンで許したときだけ動かす。',
     detailClose:'説明を閉じる (Esc)',
     detailFrameTitle:n=>`${n} の説明 (HTML)`,
-    detailFrameNote:'閉じた枠の中だけで表示しています。スクリプト・外への通信・リンクで移ることは止めています (リンクの行き先はカーソルを合わせると出ます)。',
+    detailFrameNote:'閉じた枠の中だけで表示しています。スクリプトと外への通信は止めています。リンクは新しいタブで開きます (referrer は送りません)。',
+    detailFrameNoteRun:'スクリプトはこの枠の中だけで動いています。説明そのものは fetch や画像などで外から読めませんが、上の注意も読んでください。リンクは新しいタブで開きます。',
+    detailScriptsOff:'この説明にはスクリプトがあります (止めています)。',
+    detailScriptsOn:'この説明のスクリプトを動かしています。',
+    detailRun:'スクリプトを実行する', detailStop:'スクリプトを止める',
+    detailRunTitle:'この図のこの説明にだけ、このブラウザで許可します (本文が変わると許可は消えます)',
+    detailStopTitle:'許可を取り消して、スクリプトを止めます',
+    detailScriptsRisk:'スクリプトはこの枠の中だけで動き、図・このページの保存・ほかの箱には触れません。ただし、枠の中の物と開いたことを外へ送れ (枠ごと別のアドレスへ移るなど)、偽の画面やほかのサイトも出せます。信頼できる説明だけで動かしてください。',
     detailFailed:'この HTML は安全に出せなかったので、文字のまま出しています。',
     legendCtx:'端点 (線の接続先として自動表示)',
     modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
@@ -569,10 +587,17 @@ const I18N={
     detailPhText:'e.g. role, owner, runbook. Line breaks are kept; http(s):// URLs become links that open in a new tab',
     detailPhHtml:'e.g. <h3>Role</h3><ul><li>…</li></ul>',
     detailHintText:'Text is shown as plain text (never read as HTML).',
-    detailHintHtml:'HTML is shown only inside a closed frame (sandboxed iframe). Scripts, network access and leaving through links are blocked.',
+    detailHintHtml:'HTML is shown only inside a closed frame (sandboxed iframe): network access is blocked and links open in a new tab. Scripts stay stopped until the viewer allows them with the button in the description panel.',
     detailClose:'Close description (Esc)',
     detailFrameTitle:n=>`Description of ${n} (HTML)`,
-    detailFrameNote:'Shown only inside a closed frame: scripts, network access and leaving through links are blocked (hover over a link to see where it points).',
+    detailFrameNote:'Shown only inside a closed frame: scripts and network access are blocked. Links open in a new tab (no referrer is sent).',
+    detailFrameNoteRun:'Scripts run only inside this frame. The description itself cannot load anything from the network (fetch, images, …), but read the warning above. Links open in a new tab.',
+    detailScriptsOff:'This description has scripts (stopped).',
+    detailScriptsOn:'The scripts of this description are running.',
+    detailRun:'Run scripts', detailStop:'Stop scripts',
+    detailRunTitle:'Allow scripts for this description of this diagram, in this browser only (any change to the text takes the permission away)',
+    detailStopTitle:'Take the permission back and stop the scripts',
+    detailScriptsRisk:'Scripts run only inside this frame and cannot touch the diagram, the storage of this page or other nodes. But they can send what is in the frame, and the fact that you opened it, to other sites (for example by moving the frame to another address), and they can show fake screens or another site in the frame. Run only descriptions you trust.',
     detailFailed:'This HTML could not be shown safely, so it is shown as plain text.',
     legendCtx:'Endpoint (auto-shown for active edges)',
     modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
@@ -679,14 +704,16 @@ const SAMPLES=[
         {id:'web',label:'Storefront',sub:'SSR / SPA',kind:'service',group:'g-core'},
         {id:'order',label:'Order API',sub:'Checkout / Cart',kind:'service',group:'g-core',layers:['auth','flow','api'],
           detailFormat:'html',
-          detail:'<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style="margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)">Payment calls must stay idempotent: one idempotency key per cart.</p>'},
+          detail:'<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style="margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)">Payment calls must stay idempotent: one idempotency key per cart.</p>\n<p>Runbook: <a href="https://example.com/runbooks/checkout" target="_blank" rel="noopener noreferrer">checkout runbook</a></p>'},
         {id:'catalog',label:'Catalog API',sub:'Products / Search',kind:'service',group:'g-core',layers:['api']},
         {id:'idp',label:'IdP / OAuth',sub:'OIDC / RBAC',kind:'ext',group:'g-core',layers:['auth']},
         {id:'queue',label:'Order Queue',sub:'Event Bus',kind:'job',group:'g-async',layers:['flow']},
         {id:'worker',label:'Fulfillment Worker',sub:'Stock / Email',kind:'job',group:'g-async',layers:['flow','obs']},
         {id:'db',label:'Primary DB',sub:'Orders / Users',kind:'db',group:'g-data'},
         {id:'cache',label:'Cache / Search',sub:'Redis / Index',kind:'ai',group:'g-data',layers:['api']},
-        {id:'pay',label:'Payment API',sub:'External PSP',kind:'ext',group:'g-data',layers:['api','flow']},
+        {id:'pay',label:'Payment API',sub:'External PSP',kind:'ext',group:'g-data',layers:['api','flow'],
+          detailFormat:'html',
+          detail:'<h3>Retry with backoff</h3>\n<p>Calls to the payment provider that time out or fail with a 5xx are retried, each time waiting up to twice as long as before (with random jitter).</p>\n<p id="hint" style="padding:6px 10px;border-left:3px solid #2563eb;background:rgba(37,99,235,.1)">The calculator below is a small script. It runs only after you press the button above this description.</p>\n<p><label>Retries <input id="n" type="number" min="1" max="8" value="4" style="width:4em"></label> <label>First wait (ms) <input id="b" type="number" min="50" step="50" value="200" style="width:6em"></label></p>\n<table id="t"></table>\n<p>Provider status: <a href="https://example.com/status/payments" target="_blank" rel="noopener noreferrer">status page</a></p>\n<script>\nconst n = document.getElementById("n"), b = document.getElementById("b"), t = document.getElementById("t");\nfunction row(cells, head) {\n  const r = t.insertRow();\n  for (const v of cells) { const c = document.createElement(head ? "th" : "td"); c.textContent = v; r.appendChild(c); }\n}\nfunction draw() {\n  const k = Math.min(8, Math.max(1, Math.round(+n.value) || 1)), first = Math.max(50, +b.value || 50);\n  let total = 0;\n  t.textContent = "";\n  row(["Retry", "Waits up to"], true);\n  for (let i = 0; i < k; i++) { const w = first * 2 ** i; total += w; row([i + 1, w + " ms"]); }\n  row(["In total", total + " ms"], true);\n}\ndocument.getElementById("hint").remove();\nn.addEventListener("input", draw);\nb.addEventListener("input", draw);\ndraw();\n<\/script>'},
         {id:'siem',label:'Logs & Metrics',sub:'SIEM / Traces',kind:'unused',group:'g-data',layers:['obs']}
       ],
       edges:[
@@ -1014,8 +1041,10 @@ function showLoadError(errs){
   box.append(h,ul,p);
   document.body.appendChild(box);
 }
-function storageKeyFor(meta){return 'arch-diagram-editor:'+(meta.id||meta.title||'default')}
-function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+(meta.id||meta.title||'default')}
+// The name a diagram is saved under in this browser (also the diagram that a permission for description scripts belongs to).
+function diagramName(meta){return meta.id||meta.title||'default'}
+function storageKeyFor(meta){return 'arch-diagram-editor:'+diagramName(meta)}
+function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
 
 let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='';
 const kindsStyleEl=document.createElement('style');
@@ -1051,7 +1080,7 @@ let view={x:0,y:0,k:1}, sel=null, connectMode=false, connectSrc=null, autoRoute=
 const cv=document.getElementById('cv'), panel=document.getElementById('panel'), hint=document.getElementById('hint');
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:S}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:S}))}catch(e){}pruneScriptPermissions()}
 function newId(p){const used=new Set([...S.nodes,...S.edges,...S.groups].map(o=>o.id));let id;do{id=p+(seq++)}while(used.has(id));return id}
 function push(){hist.push(JSON.stringify(S)); if(hist.length>200)hist.shift()}
 function undo(){if(!hist.length)return; S=JSON.parse(hist.pop()); if(!Array.isArray(S.layers))S.layers=[];
@@ -2908,82 +2937,220 @@ layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal
 // the node is clicked (pressed without dragging), and closes with ✕, Esc, a press on empty canvas or any other selection.
 // Text goes in with textContent and is never parsed as HTML. HTML goes into a sandboxed iframe that makeDetailFrame()
 // builds — the only place that turns a description into a frame — with three layers:
-//   1. sandbox="" (no tokens): no scripts, an opaque origin (no allow-same-origin), no forms, popups, top navigation,
-//      modals or downloads, and no meta refresh.
+//   1. sandbox: only allow-popups and allow-popups-to-escape-sandbox, so that a link can open a normal new tab. No
+//      scripts, an opaque origin (never allow-same-origin), no forms, top navigation, modals or downloads, no meta refresh.
 //   2. A CSP <meta> at the top of srcdoc: nothing is fetched (default-src 'none'); images and fonts only from data:,
-//      inline styles allowed, no form targets, no <base>.
+//      inline styles allowed, no form targets, no <base>. The frame's csp attribute (CSP Embedded Enforcement, honored
+//      by Chromium-based browsers) asks the same policy of any page the frame moves to: one that does not agree to it
+//      (Allow-CSP-From) is not shown, one that does is held to it.
 //   3. tameDetailDoc(): before the HTML goes in, what can still reach the network in spite of 1 and 2 is taken out —
 //      nested frames start a preconnect and a DNS lookup before CSP blocks them, <link rel=preconnect> resolves DNS —
-//      and link targets are removed, so a click in the frame cannot leave it.
+//      and form targets are removed. Links keep only absolute http(s) and mailto targets, which open in a new tab without
+//      an opener or a referrer; any other target (relative, #anchor, javascript:, data:…) is removed. (javascript: links
+//      would not run in a sandboxed frame anyway, not even with allow-scripts: Chromium 151 ignores them.)
+// Scripts in a description stay stopped until the viewer presses "Run scripts" above the frame. That permission lives in
+// this browser only, per diagram and per exact description text (SHA-256), and never comes from the diagram JSON. With
+// it the frame is rebuilt with allow-scripts and a CSP that also allows inline scripts, and tameDetailDoc() keeps inline
+// scripts and event handler attributes; the rest of 1–3 stays. Without allow-same-origin a script cannot reach this
+// page, its storage or other nodes, and CSP still blocks fetch, XHR, WebSocket, images, fonts, workers and other loads.
+// It can still send data out — by moving its own frame to another address, or through a <link rel=preconnect|
+// dns-prefetch|prerender>, a nested frame or WebRTC that it creates (seen in a NetLog) — and draw a fake screen inside
+// the frame; the panel says so next to the button. (A tab that it opens cannot move this page or the frame either.)
+// "Run scripts" ignores a press that is a later click of a double-click or comes right after the button appeared: a
+// diagram decides where its nodes sit, and could put one where the button shows up after the first click.
 const appEl=document.getElementById('app'), detailPanel=document.getElementById('detailPanel'), detailBody=document.getElementById('detailBody'),
-  detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose');
-let detailFor=null, detailKey='';
-// Sandbox tokens of the description frame: none. A later, viewer-approved mode adds its tokens through makeDetailFrame's
-// opt.sandbox (allowing scripts would also need a script-src in DETAIL_CSP).
-const DETAIL_SANDBOX=Object.freeze([]);
+  detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose'),
+  detailScriptsBar=document.getElementById('detailScripts'), detailRun=document.getElementById('detailRun');
+let detailFor=null, detailKey='', detailRunOn=false, detailRunReady=0;
+const DETAIL_RUN_DELAY=700; // ms after the frame (and with it the button) was (re)built before Run scripts takes a press
+// Sandbox tokens of the description frame while its scripts are stopped (links may open a normal new tab) and after the
+// viewer allowed them. Neither ever has allow-same-origin: with scripts it would let the HTML reach into this page.
+const DETAIL_SANDBOX=Object.freeze(['allow-popups','allow-popups-to-escape-sandbox']);
+const DETAIL_SANDBOX_SCRIPTS=Object.freeze([...DETAIL_SANDBOX,'allow-scripts']);
 const DETAIL_CSP="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
-// Elements that load another document, run code, or can refresh, prefetch, preconnect or rebase links. <template> is here
-// because DOMParser leaves <template shadowrootmode> inert while the frame attaches it as a shadow root, whose content
-// tameDetailDoc() would never see.
-const DETAIL_DROP='script,noscript,template,iframe,frame,frameset,object,embed,applet,portal,fencedframe,meta,link,base';
-const SVG_NS='http://www.w3.org/2000/svg';
+const DETAIL_CSP_SCRIPTS="default-src 'none'; script-src 'unsafe-inline'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
+// Elements that load another document, or can refresh, prefetch, preconnect or rebase links. <template> is here because
+// DOMParser leaves <template shadowrootmode> inert while the frame attaches it as a shadow root, whose content
+// tameDetailDoc() would never see; <noscript> because a frame that runs scripts parses its content as text, unlike
+// DOMParser. <script> has its own rule (scriptKind).
+const DETAIL_DROP='noscript,template,iframe,frame,frameset,object,embed,applet,portal,fencedframe,meta,link,base';
+// Attributes never kept: targets, pings and report URLs, downloads, referrer policies (a kept link gets its own target).
+const DETAIL_ATTR_DROP=/^(target|formtarget|ping|action|formaction|http-equiv|download|attributionsrc|referrerpolicy)$/;
+const SVG_NS='http://www.w3.org/2000/svg', HTML_NS='http://www.w3.org/1999/xhtml';
 function isDarkTheme(){const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)}
 // The head every description frame gets: our CSP first, then base styles in the editor's current colors.
-function detailHead(){
+function detailHead(scripts=false){
   const col=(v,f)=>{const c=cssv(v);return /^[#\w(),.%\s-]+$/.test(c)?c:f};
   const css=`html{color-scheme:${isDarkTheme()?'dark':'light'};background:${col('--panel','#ffffff')};color:${col('--ink','#1e293b')};font:13px/1.65 ${IMG_FONT}}`
     +'body{margin:0;padding:12px 14px;overflow-wrap:anywhere}img,svg,video,canvas{max-width:100%;height:auto}'
     +`table{border-collapse:collapse}th,td{border:1px solid ${col('--line','#d5dbe3')};padding:4px 8px;text-align:left;vertical-align:top}`
     +'pre,code,kbd,samp{font-family:ui-monospace,Consolas,monospace;font-size:12px}pre{white-space:pre-wrap}'
     +'h1,h2,h3,h4{line-height:1.3;margin:.9em 0 .4em}h1{font-size:18px}h2{font-size:16px}h3{font-size:14px}'
-    +`a[data-href]{color:${col('--accent','#2563eb')};text-decoration:underline dotted;cursor:help}`;
-  return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${DETAIL_CSP}"><meta name="referrer" content="no-referrer"><style>${css}</style>`;
+    +`a[href]{color:${col('--accent','#2563eb')}}a[data-href]{color:${col('--accent','#2563eb')};text-decoration:underline dotted;cursor:help}`;
+  return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${scripts?DETAIL_CSP_SCRIPTS:DETAIL_CSP}"><meta name="referrer" content="no-referrer"><style>${css}</style>`;
+}
+// What a <script> would do once scripts run: 'js' (inline JavaScript, classic or module), 'data' (a data block, which
+// never runs) or 'load' (it fetches or prefetches something: src / href, an import map, speculation rules, a web bundle).
+function scriptKind(e){
+  if(e.hasAttribute('src')||e.hasAttribute('href')||e.hasAttribute('xlink:href'))return 'load';
+  const t=(e.hasAttribute('type')?e.getAttribute('type'):e.getAttribute('language')?'text/'+e.getAttribute('language'):'').trim().toLowerCase();
+  if(t===''||t==='module'||/^(text|application)\/(x-)?(java|ecma)script$|^text\/(jscript|livescript|javascript1\.[0-5])$/.test(t))return 'js';
+  return /^(importmap|speculationrules|webbundle)$/.test(t)?'load':'data';
+}
+// The target that a link in an HTML description keeps: an absolute http(s) or mailto URL, written out in full so that it
+// cannot resolve against this page. null for anything else (a relative path or #anchor would resolve against the
+// editor's own address).
+function detailLinkTarget(v){
+  let u;try{u=new URL(v)}catch(e){return null}
+  return /^(https?|mailto):$/.test(u.protocol)?u.href:null;
 }
 // Takes out what could navigate or connect (see layer 3 above) and returns how many things it changed (0 = already tame).
-function tameDetailDoc(doc){
+// scripts: the viewer allowed this description's scripts, so inline JavaScript and on* attributes stay.
+function tameDetailDoc(doc,scripts=false){
   let n=0;
   const body=doc.body;
   body.querySelectorAll(DETAIL_DROP).forEach(e=>{e.remove();n++});
+  body.querySelectorAll('script').forEach(e=>{if(!scripts||scriptKind(e)==='load'){e.remove();n++}});
   // SVG animation can set a link target without any script.
   body.querySelectorAll('animate,set').forEach(e=>{if(/href\s*$/i.test(e.getAttribute('attributeName')||'')){e.remove();n++}});
   for(const e of [doc.documentElement,body,...body.querySelectorAll('*')]){
+    const tag=e.localName, link=e.namespaceURI===HTML_NS&&(tag==='a'||tag==='area');
     for(const {name} of [...e.attributes]){
       const k=name.toLowerCase();
       if(k==='href'||k==='xlink:href'){
         // Strip only what the URL parser strips (C0 controls and space), not what String#trim() also takes (NBSP, U+3000…).
-        const v=e.getAttribute(name).replace(/^[\x00-\x20]+|[\x00-\x20]+$/g,''), tag=e.localName;
+        const raw=e.getAttribute(name), v=raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g,'');
         // References inside an SVG image stay: #id (<use>, gradients…) and data: images on <image> / <feImage>.
         if(e.namespaceURI===SVG_NS&&tag!=='a'&&(v.startsWith('#')||(/^(image|feImage)$/.test(tag)&&/^data:image\//i.test(v))))continue;
+        const t=link&&k==='href'?detailLinkTarget(v):null;
+        if(t){if(raw!==t){e.setAttribute(name,t);n++}continue}
         e.removeAttribute(name);n++;
-        // A link keeps its text and shows where it pointed as a tooltip, but no longer goes anywhere.
+        // A link without a kept target (SVG links never keep one) keeps its text and shows where it pointed as a tooltip.
         if((tag==='a'||tag==='area')&&v){e.setAttribute('data-href',v);if(!e.hasAttribute('title'))e.setAttribute('title',v)}
-      }else if(/^(target|formtarget|ping|action|formaction|http-equiv)$/.test(k)){e.removeAttribute(name);n++}
+      }else if(DETAIL_ATTR_DROP.test(k)&&!(link&&k==='target')){e.removeAttribute(name);n++}
     }
+    if(!link)continue;
+    // A kept link opens a new, normal tab that gets neither this frame as its opener nor a referrer; a link that lost
+    // its target gets no target either.
+    if(e.hasAttribute('href')){
+      if(e.getAttribute('target')!=='_blank'){e.setAttribute('target','_blank');n++}
+      if(e.getAttribute('rel')!=='noopener noreferrer'){e.setAttribute('rel','noopener noreferrer');n++}
+    }else if(e.hasAttribute('target')){e.removeAttribute('target');n++}
   }
   return n;
 }
-// Returns the srcdoc for an HTML description, or null if it cannot be made safe. The string handed to the frame is
-// always one that DOMParser (the same HTML parser, with scripting off as in the frame) just parsed into a tame document:
-// the first parse that needs no change wins, so a serialize / re-parse round trip cannot bring anything back.
-function detailSrcdoc(html){
-  const head=detailHead();
+// The srcdoc for an HTML description and the tame document it was parsed into, or null if it cannot be made safe. The
+// string handed to the frame is always one that DOMParser (the same HTML parser, with scripting off) just parsed into a
+// tame document: the first parse that needs no change wins, so a serialize / re-parse round trip cannot bring anything
+// back. A frame that runs scripts parses with scripting on; the one element that then parses differently, <noscript>,
+// is always dropped.
+function tameDetailHtml(html,scripts=false){
+  const head=detailHead(scripts);
   let src=`<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
   for(let i=0;i<4;i++){
     const doc=new DOMParser().parseFromString(src,'text/html');
     if(doc.head.innerHTML!==head)return null;
-    if(!tameDetailDoc(doc))return src;
+    if(!tameDetailDoc(doc,scripts))return {src,doc};
     src='<!doctype html>'+doc.documentElement.outerHTML;
   }
   return null;
 }
-// The one place that builds the frame for an HTML description. opt.sandbox: extra tokens for a later, viewer-approved
-// mode (none today); allow-same-origin is never added (with scripts it would let the HTML reach into this page).
+function detailSrcdoc(html,scripts=false){const t=tameDetailHtml(html,scripts);return t?t.src:null}
+// Whether the description, tamed as if scripts were allowed, has anything that would run: a JavaScript <script> or an
+// event handler attribute. Only then does the panel offer "Run scripts". (Memo per text: parsing is not free and
+// renderDetail runs after every change.)
+const detailScriptsMemo=new Map();
+function detailHasScripts(html){
+  let v=detailScriptsMemo.get(html);
+  if(v===undefined){
+    const t=tameDetailHtml(html,true);v=false;
+    if(t)for(const e of [t.doc.documentElement,t.doc.body,...t.doc.body.querySelectorAll('*')]){
+      if(e.localName==='script'&&scriptKind(e)==='js'||[...e.attributes].some(a=>/^on./i.test(a.name)&&a.name.toLowerCase() in e)){v=true;break}
+    }
+    if(detailScriptsMemo.size>32)detailScriptsMemo.clear();
+    detailScriptsMemo.set(html,v);
+  }
+  return v;
+}
+
+// ---- Scripts in HTML descriptions: the viewer's permission ----
+// A permission is the pair [diagram name, SHA-256 of the description text], kept in this browser only — not in the
+// diagram, not in Export JSON — and written only by the Run / Stop button. Another text has another hash, so a changed
+// description is stopped again, and pruneScriptPermissions() (on every save) drops this diagram's pairs whose text is
+// gone, so an undo does not bring a permission back either. The key never equals a diagram's own key
+// ('arch-diagram-editor:' + name), whatever the diagram's id is.
+const SCRIPT_OK_KEY='arch-diagram-editor/allowed-scripts', SCRIPT_OK_MAX=200;
+let scriptOk=[], scriptOkStore=true;
+const okPair=p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='string'&&typeof p[1]==='string'&&/^[0-9a-f]{64}$/.test(p[1]);
+function scriptPermissions(){
+  if(!scriptOkStore)return scriptOk; // no localStorage: this page keeps them until it is closed
+  let raw;try{raw=localStorage.getItem(SCRIPT_OK_KEY)}catch(e){scriptOkStore=false;return scriptOk}
+  let v=null;try{v=JSON.parse(raw)}catch(e){}
+  return scriptOk=Array.isArray(v)?v.filter(okPair):[];
+}
+function saveScriptPermissions(list){
+  scriptOk=list.slice(-SCRIPT_OK_MAX);
+  if(scriptOkStore)try{if(scriptOk.length)localStorage.setItem(SCRIPT_OK_KEY,JSON.stringify(scriptOk));else localStorage.removeItem(SCRIPT_OK_KEY)}catch(e){scriptOkStore=false}
+}
+function scriptsAllowed(html){const d=diagramName(META),h=detailHash(html);return scriptPermissions().some(p=>p[0]===d&&p[1]===h)}
+function allowScripts(html,on){
+  const d=diagramName(META),h=detailHash(html),list=scriptPermissions().filter(p=>p[0]!==d||p[1]!==h);
+  if(on)list.push([d,h]);
+  saveScriptPermissions(list);
+}
+function pruneScriptPermissions(){
+  const d=diagramName(META),list=scriptPermissions();
+  if(!list.some(p=>p[0]===d))return;
+  const used=new Set(S.nodes.filter(n=>n.detailFormat==='html'&&hasDetail(n)).map(n=>detailHash(n.detail)));
+  const keep=list.filter(p=>p[0]!==d||used.has(p[1]));
+  if(keep.length<list.length)saveScriptPermissions(keep);
+}
+// Hashes of description texts, most recently used last; pruneScriptPermissions() looks up every HTML description on each
+// save, so the memo keeps at least that many.
+const detailHashMemo=new Map();
+function detailHash(s){
+  let h=detailHashMemo.get(s);
+  if(h)detailHashMemo.delete(s);else h=sha256Hex(s);
+  detailHashMemo.set(s,h);
+  for(const k of detailHashMemo.keys()){if(detailHashMemo.size<=2*S.nodes.length+64)break;detailHashMemo.delete(k)}
+  return h;
+}
+// SHA-256 of a string's UTF-16 code units (little-endian) as hex, so that any change to the text changes it (UTF-8 would
+// turn every lone surrogate into the same U+FFFD). Synchronous, and also where crypto.subtle is missing (plain http://).
+const SHA256_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,
+  0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,
+  0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,
+  0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,
+  0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,
+  0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256Hex(s){
+  const len=s.length*2,size=(len+72)&~63,m=new Uint8Array(size),dv=new DataView(m.buffer);
+  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);m[2*i]=c&255;m[2*i+1]=c>>>8}
+  m[len]=0x80;
+  dv.setUint32(size-8,Math.floor(len/0x20000000));dv.setUint32(size-4,len*8>>>0);
+  const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
+  const r=(x,k)=>x>>>k|x<<32-k;
+  for(let o=0;o<size;o+=64){
+    for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];w[i]=(r(x,7)^r(x,18)^x>>>3)+w[i-7]+(r(y,17)^r(y,19)^y>>>10)+w[i-16]}
+    let [a,c1,c2,d,e,f,g,k]=h;
+    for(let i=0;i<64;i++){
+      const t1=k+(r(e,6)^r(e,11)^r(e,25))+(e&f^~e&g)+SHA256_K[i]+w[i]|0,t2=(r(a,2)^r(a,13)^r(a,22))+(a&c1^a&c2^c1&c2)|0;
+      k=g;g=f;f=e;e=d+t1|0;d=c2;c2=c1;c1=a;a=t1+t2|0;
+    }
+    [a,c1,c2,d,e,f,g,k].forEach((v,i)=>{h[i]=h[i]+v|0});
+  }
+  return h.map(v=>(v>>>0).toString(16).padStart(8,'0')).join('');
+}
+
+// The one place that builds the frame for an HTML description. Its scripts run only if the viewer allowed this text in
+// this diagram (scriptsAllowed) — nothing passed in can turn them on — and allow-same-origin is never added.
 function makeDetailFrame(html,opt={}){
-  const src=detailSrcdoc(html);if(src==null)return null;
+  const scripts=detailHasScripts(html)&&scriptsAllowed(html), src=detailSrcdoc(html,scripts);if(src==null)return null;
   const f=document.createElement('iframe');
   f.id='detailFrame';
-  const extra=(opt.sandbox||[]).flatMap(t=>String(t).toLowerCase().split(/\s+/)).filter(t=>t&&t!=='allow-same-origin');
-  f.setAttribute('sandbox',[...DETAIL_SANDBOX,...extra].join(' '));
+  f.setAttribute('sandbox',(scripts?DETAIL_SANDBOX_SCRIPTS:DETAIL_SANDBOX).join(' '));
+  f.setAttribute('csp',scripts?DETAIL_CSP_SCRIPTS:DETAIL_CSP);
   f.setAttribute('referrerpolicy','no-referrer');
   f.title=opt.title||'';
   f.style.colorScheme=isDarkTheme()?'dark':'light';
@@ -3012,16 +3179,18 @@ function renderDetail(){
   const n=detailFor==null?null:nodeById(detailFor), wasOpen=!detailPanel.hidden;
   if(!hasDetail(n)){
     detailFor=null;
-    if(wasOpen){detailPanel.hidden=true;appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';applyView()}
+    if(wasOpen){detailPanel.hidden=true;appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true;applyView()}
     return;
   }
   const html=n.detailFormat==='html', title=document.getElementById('detailTitle');
   title.textContent=n.label;title.title=n.label;
   document.getElementById('detailFmt').textContent=T('detailFmt')[html?'html':'text'];
   detailClose.title=T('detailClose');detailClose.setAttribute('aria-label',T('detailClose'));
-  const key=[n.id,html,n.detail,LANG,html&&isDarkTheme()].join('\u0000');
+  // Does the HTML have scripts, and did the viewer allow them? The frame is rebuilt when the answer changes.
+  const has=html&&detailHasScripts(n.detail), on=has&&scriptsAllowed(n.detail);
+  const key=[n.id,html,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
   if(key!==detailKey){
-    detailKey=key;detailBody.textContent='';
+    detailKey=key;detailBody.textContent='';detailRunReady=performance.now()+DETAIL_RUN_DELAY;
     const f=html?makeDetailFrame(n.detail):null;
     if(f)detailBody.append(f);
     else{
@@ -3032,9 +3201,29 @@ function renderDetail(){
   }
   const f=document.getElementById('detailFrame');
   if(f)f.title=T('detailFrameTitle',n.label);
-  detailNote.hidden=!f;detailNote.textContent=f?T('detailFrameNote'):'';
+  detailScriptsBar.hidden=!(f&&has);detailRunOn=!!(f&&on);
+  if(f&&has){
+    detailScriptsBar.classList.toggle('on',on);
+    document.getElementById('detailScriptsMsg').textContent=T(on?'detailScriptsOn':'detailScriptsOff');
+    detailRun.textContent=T(on?'detailStop':'detailRun');detailRun.title=T(on?'detailStopTitle':'detailRunTitle');
+    document.getElementById('detailScriptsRisk').textContent=T('detailScriptsRisk');
+  }
+  detailNote.hidden=!f;detailNote.textContent=f?T(on?'detailFrameNoteRun':'detailFrameNote'):'';
   if(!wasOpen){detailPanel.hidden=false;appEl.classList.add('detail-open');applyView()}
 }
+// Run scripts / Stop scripts: the only thing that writes a permission — a press by the viewer, never the diagram JSON.
+// It does what the button shows (another tab may have changed the stored permissions since). Stop always works; Run
+// takes only a deliberate press: not a later click of a double-click, not one right after the button appeared.
+detailRun.addEventListener('click',ev=>{
+  const n=detailFor==null?null:nodeById(detailFor);
+  if(!hasDetail(n)||n.detailFormat!=='html'||!detailHasScripts(n.detail))return;
+  if(detailRunOn)allowScripts(n.detail,false);
+  else if(ev.detail<=1&&performance.now()>=detailRunReady)allowScripts(n.detail,true);
+  else return;
+  renderDetail();
+});
+// Another tab changed the permissions: show the open description the way they now say.
+window.addEventListener('storage',e=>{if(e.key===SCRIPT_OK_KEY||e.key===null)renderDetail()});
 // Pans so that the node is fully in view (the canvas just got narrower, or the description was opened from the panel).
 function revealNode(n){
   const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -3063,8 +3252,8 @@ function syncDetail(){
   renderDetail();
 }
 detailClose.addEventListener('click',()=>closeDetail());
-// The editor treats Space as "pan" on keydown; let Space press the close button instead.
-detailClose.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()});
+// The editor treats Space as "pan" on keydown; let Space press the panel's buttons instead.
+[detailClose,detailRun].forEach(b=>b.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()}));
 
 // ---- Header: one-line toolbar with an expand button, LANG menu, LOCAL ONLY badge ----
 // The toolbar never wraps. Tools that do not fit on the first row move (in order) to #toolbarOverflow,

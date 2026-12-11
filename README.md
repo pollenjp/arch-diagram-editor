@@ -17,7 +17,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
-- **Node descriptions (text or HTML)** — Give a node a longer description in `detail`; nodes that have one show 📄, and clicking such a node opens the description in a panel right of the diagram (✕, `Esc` or a click on empty canvas closes it). Text stays plain text (URLs become links that open in a new tab). HTML is shown only inside a sandboxed frame with no scripts and no network access. See [Descriptions](docs/json-format.md#descriptions).
+- **Node descriptions (text or HTML)** — Give a node a longer description in `detail`; nodes that have one show 📄, and clicking such a node opens the description in a panel right of the diagram (✕, `Esc` or a click on empty canvas closes it). Text stays plain text (URLs become links that open in a new tab). HTML is shown only inside a sandboxed frame without network access: its links open in a new tab, and its scripts run only after the viewer presses **Run scripts** above it (remembered in this browser for that diagram and that exact text). See [Descriptions](docs/json-format.md#descriptions).
 - **Interactive editing** — Drag nodes (5px snap) and groups (header moves contained nodes), marquee or Shift+click multi-select, connect edges (`E`), wrap groups (`G`), reconnect edge endpoints, add/remove bend points by double-clicking, duplicate (`Ctrl+D`), and undo (`Ctrl+Z`).
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
@@ -134,7 +134,7 @@ Minimal example:
 }
 ```
 
-`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame).
+`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them).
 
 ## Local CLI Tools (Optional)
 
