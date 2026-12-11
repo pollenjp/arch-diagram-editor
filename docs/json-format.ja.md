@@ -74,6 +74,8 @@ English: [json-format.md](json-format.md)
 | `status` | 変更の印: `"keep"` (既定)・`"new"`・`"change"`・`"remove"`。 |
 | `layers` | 所属レイヤー `id` の配列 (複数指定可)。省略または空配列は「共通」扱い。 |
 | `note` | メモ (意図・理由など)。 |
+| `detail` | 説明。箱を押したときに図の右の欄に開く ([説明](#説明-detail))。空または省略は説明なし。 |
+| `detailFormat` | `detail` の出し方: `"text"` (既定) または `"html"`。 |
 
 ## エッジ (`edges`)
 
@@ -98,6 +100,41 @@ English: [json-format.md](json-format.md)
 - `label`: 線の横に出す字で、置き場所はエディタと画像の書き出しが箱・ほかのラベル・グループの題を避けて決める (置き場所は保存しない)。
 - `dashed`: `true` で破線 (間接・任意の流れ)。
 - `pts`: 中間の関節座標 `[{ "x", "y" }, ...]`。
+
+## 説明 (`detail`)
+
+箱には `detail` で長めの説明を持たせられる。テキスト (既定) か HTML で書く:
+
+```json
+"nodes": [
+  { "id": "api", "label": "api", "kind": "service",
+    "detail": "/v1/* を受け持つ。\n手順書: https://example.com/runbooks/api" },
+  { "id": "db", "label": "database", "kind": "db", "detailFormat": "html",
+    "detail": "<h3>表</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" }
+]
+```
+
+- **開き方と閉じ方**
+  - 説明のある箱は、左上に 📄 の印が付く。
+  - 印の付いた箱を (動かさずに) 押すと、図の右の欄に説明が開く。
+  - ✕・`Esc`・図の空いた所を押す・ほかを選ぶと閉じる。
+  - HTML の説明の中にフォーカスがあると `Esc` は枠の中に届くので、枠の外を押すか ✕ で閉じる。
+  - 幅 760px 以下では、欄は列を足さずに図の上に重ねて開く。
+  - 箱を選んだときの右の編集欄で説明 (形式と本文) を書け、**「説明の欄で見る」** で開ける。
+- **`"text"`**
+  - 文字のまま出す (改行と空白は残し、HTML としては読まない)。
+  - `http://`・`https://` の URL は、新しいタブで開く (referrer を送らない) リンクにする。
+- **`"html"`**
+  - HTML は閉じた枠 (`<iframe sandbox srcdoc>`) の中だけに出し、エディタのページには入れない。
+  - 枠の sandbox には何も許さない: スクリプトも、エディタへの手出し (`allow-same-origin`) も、フォーム・ポップアップ・エディタの画面を移すことも無し。
+  - 枠の頭に CSP を入れ、外から何も読ませない: `default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'`。
+  - 枠に入れる前に、それでも外へつなぐ・枠から出る物を抜く (`<script>`・`<iframe>`・`<object>`・`<embed>`・`<link>`・`<meta>`・`<base>`・`<template>` などと、リンクとフォームの行き先)。
+  - リンクは文字を残し、行き先はカーソルを合わせると出るが、押しても開かない。
+  - 見た目は `<style>` か `style` 属性で、画像は `data:` の URL か `<svg>` で書く。
+- **書き出し**
+  - 「JSON を出す」と「JSON を読む」は `detail` と `detailFormat` を残す (既定の `"text"` は省く)。
+  - 「画像を出す」(SVG / PNG) には、説明も 📄 の印も入れない。
+  - 「変更点を出す」は、説明を足した・消した・変えた (形式を変えた) ことだけを書き、本文は出さない。
 
 ## レイヤー (`layers`)
 
@@ -139,5 +176,6 @@ English: [json-format.md](json-format.md)
 - `layers`・`groups`・`nodes`・`edges` それぞれで `id` が空でなく重複しないこと
 - `kind`・`group`・`from`/`to`・`layers` の参照先がすべて定義済みであること
 - レイヤーの `color` が安全な CSS 色であること
+- ノードの `detail` が文字列で、`detailFormat` が `"text"` または `"html"` であること
 - `layout` が `"lr"` または `"keep"` であり、`"keep"` 時に全座標が揃っていること
 - `frame` の 4 値が数値で `w > 0`・`h > 0` であること

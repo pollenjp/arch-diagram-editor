@@ -44,3 +44,5 @@ nix develop path:./nix --command shfmt -d scripts/*.sh
 - Keep `README.md` / `README.ja.md` and `docs/json-format.md` / `docs/json-format.ja.md` in sync when changing features or JSON schema.
 - Never edit `docs/images/readme-*.svg` by hand; update `docs/images/make_readme_svgs.py` and regenerate.
 - All diagram processing in `index.html` must remain 100% client-side with zero network uploads.
+- Show HTML node descriptions (`detailFormat: "html"`) only through `makeDetailFrame()` in `index.html` (a sandboxed `<iframe srcdoc>` with `DETAIL_SANDBOX`, `DETAIL_CSP` and `tameDetailDoc()`); never put description HTML into the editor page itself. The `detail` suite of `scripts/test.sh` checks the frame, and its NetLog check fails if the frame reaches the network.
+- Keep the built-in `SAMPLES` in `index.html` identical to `examples/*.json` (the `detail` suite compares them).

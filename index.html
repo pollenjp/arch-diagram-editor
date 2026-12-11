@@ -25,7 +25,11 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:13px}
-#app{display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:1fr 300px;height:100vh}
+#app{display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:1fr 300px;height:100vh;--detail-w:clamp(280px,30vw,480px)}
+/* The canvas, the description panel (while open) and the side panel always sit in the 1fr row, also when the layer bar is hidden. */
+#canvasWrap{grid-row:3;grid-column:1}
+#panel{grid-row:3;grid-column:-2/-1}
+#app.detail-open{grid-template-columns:minmax(0,1fr) var(--detail-w) 300px}
 /* Header: title | one-line toolbar | expand button | LOCAL ONLY + LANG; tools that do not fit wait in the overflow row below. */
 header{grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
   grid-template-areas:"title tools more end" "over over over over";align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -89,12 +93,39 @@ aside label{display:block;color:var(--muted);font-size:12px;margin:10px 0 3px}
 aside input[type=text],aside textarea,aside select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 aside textarea{min-height:60px;resize:vertical}
 aside .row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+aside .dfmt{display:flex;gap:6px;align-items:center}
+aside .dfmt select{width:auto;flex:1 1 auto;min-width:0}
+aside textarea.detail-src{min-height:120px}
+aside textarea.mono{font:12px/1.5 ui-monospace,Consolas,monospace}
+aside .detail-hint{color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
+/* Node description panel: opens right of the canvas only when a node with a description is clicked. */
+#detailPanel{grid-row:3;grid-column:2;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+#detailPanel[hidden]{display:none}
+.dp-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line)}
+.dp-head h2{flex:1;min-width:0;margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-icon{display:inline-block;width:13px;height:13px;vertical-align:-2px;color:var(--accent)}
+.dp-icon{flex:none;width:16px;height:16px;vertical-align:0}
+#detailFmt{flex:none;padding:1px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:11px;white-space:nowrap}
+#detailClose{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0}
+#detailClose svg{width:14px;height:14px}
+#detailClose:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#detailBody{flex:1;min-height:0;overflow:auto}
+#detailBody.dp-html{overflow:hidden}
+.dp-text{margin:0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;tab-size:4}
+.dp-text a{color:var(--accent)}
+.dp-warn{margin:12px 14px 0;padding:6px 10px;border:1px solid var(--s-change);border-radius:6px;font-size:12px;line-height:1.6}
+#detailFrame{display:block;width:100%;height:100%;border:0;background:var(--panel)}
+#detailNote{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.5}
+#detailNote[hidden]{display:none}
 .legend{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px;line-height:1.7}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
 .node rect.body{stroke:var(--groupline);stroke-width:1.2}
 .node text{fill:var(--ink);pointer-events:none}
 .node .sub{fill:var(--muted);font-size:11px}
 .node.sel rect.body{stroke:var(--accent);stroke-width:2.5}
+.node .dmark{pointer-events:none}
+.node .dmark path{fill:var(--panel);stroke:var(--accent);stroke-width:1.2;stroke-linejoin:round}
+.node .dmark path.dm-ink{fill:none;stroke-width:1}
 .node.src rect.body{stroke:var(--accent);stroke-width:3;stroke-dasharray:5 3}
 .node.st-new rect.body{stroke:var(--s-new);stroke-width:2.5}
 .node.st-change rect.body{stroke:var(--s-change);stroke-width:2.5}
@@ -159,7 +190,9 @@ svg#cv.panning{cursor:grabbing}
 #dropOverlay strong{font-size:16px;color:var(--accent)}
 #dropOverlay span{font-size:12px;color:var(--muted)}
 @media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}
-  #hint.idle{display:none}}
+  #hint.idle{display:none}
+  /* No room for a third column: the description panel covers the canvas row, the side panel stays below. */
+  #app.detail-open{grid-template-columns:1fr} #panel{grid-row:4;grid-column:1} #detailPanel{grid-column:1;z-index:3;border-left:0}}
 /* ---- Layer management ---- */
 #layerBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
 #layerBar[hidden]{display:none}
@@ -246,6 +279,11 @@ svg#cv.panning{cursor:grabbing}
     </div>
     <div id="hint" class="idle"></div>
   </div>
+  <section id="detailPanel" hidden aria-labelledby="detailTitle">
+    <div class="dp-head"><svg class="doc-icon dp-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><h2 id="detailTitle"></h2><span id="detailFmt"></span><button type="button" id="detailClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+    <div id="detailBody"></div>
+    <div id="detailNote" hidden></div>
+  </section>
   <aside id="panel"></aside>
 </div>
 <div id="modal"><div class="box">
@@ -296,6 +334,8 @@ svg#cv.panning{cursor:grabbing}
 <script>
 // ---- i18n ----
 const LANG_KEY='arch-diagram-editor:lang';
+// The description mark (a page, 📄) as inline SVG, so it looks the same on every OS (also drawn on nodes and in the panel).
+const DOC_ICON='<svg class="doc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
 const I18N={
   ja:{
     appTitle:'構成図エディタ',
@@ -359,6 +399,7 @@ const I18N={
       +'・「線をつなぐ」(E キー) → 元 → 先 の順に押す<br>・「配線を整える」で線を回路基板のように直交配線に整える。「自動配線」を ON にすると箱や線を変えた後に自動で整える<br>'
       +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
+      +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
       +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (すべてブラウザ内で完結し、外部送信は一切ありません)<br>'
       +'・Delete で消す、Ctrl+Z で戻す<br>・手を入れたら「変更点を出す」でコピーして会話に貼ってください<br>・状態はこのブラウザに自動で残ります',
@@ -373,6 +414,16 @@ const I18N={
     actGroupDup:'中の箱ごと複製', actGroupDel:'グループだけ消す (中の箱は残る)',
     edgeHint:'両端の丸を別の箱へドラッグすると付け替わる。線の上でダブルクリックで関節 (四角) を足し、四角はドラッグで動き、ダブルクリックで外れる',
     groupHint:'右下の角をドラッグで大きさを変える',
+    fDetail:'説明 (箱を押すと図の右に開く)', fDetailFmt:'説明の形式', detailFmt:{text:'テキスト',html:'HTML'},
+    actShowDetail:'説明の欄で見る',
+    detailPhText:'例: 役割・持ち主・手順。改行はそのまま出し、http(s):// の URL は新しいタブで開くリンクにする',
+    detailPhHtml:'例: <h3>役割</h3><ul><li>…</li></ul>',
+    detailHintText:'テキストは文字のまま出す (HTML として読まない)。',
+    detailHintHtml:'HTML は閉じた枠 (iframe の sandbox) の中だけに出す。スクリプト・外への通信・リンクで移ることは止める。',
+    detailClose:'説明を閉じる (Esc)',
+    detailFrameTitle:n=>`${n} の説明 (HTML)`,
+    detailFrameNote:'閉じた枠の中だけで表示しています。スクリプト・外への通信・リンクで移ることは止めています (リンクの行き先はカーソルを合わせると出ます)。',
+    detailFailed:'この HTML は安全に出せなかったので、文字のまま出しています。',
     legendCtx:'端点 (線の接続先として自動表示)',
     modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
     modalDiffTitle:'変更点 (会話に貼ってください)', modalJsonTitle:'今の図の JSON', modalLoadTitle:'JSON を読み込む (.json ファイル選択 / 貼付け)',
@@ -387,7 +438,7 @@ const I18N={
     imgSvg:'SVG を保存', imgPng:'PNG を保存', imgClose:'閉じる', imgSvgErr:'SVG を画像にできませんでした',
     imgInfoFrame:f=>`枠: 図の JSON の frame (${f})。同じ frame の図は、同じ座標の箱が同じ画素に重なる。`,
     imgInfoAuto:f=>`枠: 中身の外接矩形 (${f})。2 枚を重ねたいときは、図の JSON に同じ frame を入れて組み直す。`,
-    imgInfoTail:' 白背景。選択の枠・つかみ・メモの 💬 は入れず、印・線のラベル・関節は入れる。',
+    imgInfoTail:' 白背景。選択の枠・つかみ・メモの 💬・説明の 📄 は入れず、印・線のラベル・関節は入れる。',
     lbTitle:'レイヤー:', lbEmpty:'まだありません', lbAddFirst:'＋ レイヤーを追加', lbAll:'すべて', lbBase:'共通',
     lbBaseTip:'レイヤー未指定 (共通) の要素を表示/非表示',
     lbChipTip:'クリック: 切替 (複数重ね可) / ダブルクリック・Alt+クリック: 単独表示',
@@ -411,6 +462,8 @@ const I18N={
     diffLayerChg:(a,b)=>`レイヤー ${a}→${b}`, diffEndChg:(a,b)=>`向き/つなぎ先 ${a} → ${b}`,
     diffLabelChg:(a,b)=>`ラベル「${a}」→「${b}」`, diffToDash:'破線に', diffToSolid:'実線に', diffStatus:s=>`印: ${s}`,
     diffEmptyGroup:'(空)', diffSep:'、',
+    diffHasDetail:'説明あり', diffDetailAdd:'説明を足した', diffDetailDel:'説明を消した', diffDetailChg:'説明を変えた',
+    diffDetailFmt:(a,b)=>`説明の形式 ${a}→${b}`,
     errTitle:'図の JSON に誤りがあります', errGuide:'図の JSON を直して、HTML を組み直すか再度読み込んでください。',
     errParse:m=>'図の JSON を読めません: '+m,
     errObj:'図の JSON は { … } のオブジェクトにしてください',
@@ -423,6 +476,8 @@ const I18N={
     errDupId:(w,id)=>`${w}の id 「${id}」が重なっています`,
     errKindUnknown:(id,k,ks)=>`箱「${id}」の種類「${k}」は kinds にありません (使える種類: ${ks})`,
     errGroupUnknown:(id,g)=>`箱「${id}」の group「${g}」は groups にありません`,
+    errDetailType:id=>`箱「${id}」の detail (説明) は文字列にしてください`,
+    errDetailFormat:(id,v)=>`箱「${id}」の detailFormat は "text" か "html" にしてください (今は ${v})`,
     errEdgeNode:(eid,a,b,id)=>`線「${eid}」(${a} → ${b}) の「${id}」は nodes にありません`,
     errLayout:v=>`layout は "lr" か "keep" にしてください (今は ${v})`,
     errKeepPos:id=>`layout が "keep" なのに「${id}」に x・y がありません`,
@@ -495,6 +550,7 @@ const I18N={
       +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
       +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
+      +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
       +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (100% local in your browser — nothing is uploaded).<br>'
       +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
     multiTitle:n=>`${n} nodes selected`,
@@ -508,6 +564,16 @@ const I18N={
     actGroupDup:'Duplicate with nodes', actGroupDel:'Delete group only (keep nodes)',
     edgeHint:'Drag endpoint circles to reconnect. Double-click edge to add a bend point; double-click a bend to remove it.',
     groupHint:'Drag the bottom-right corner to resize.',
+    fDetail:'Description (opens right of the diagram when the node is clicked)', fDetailFmt:'Description format', detailFmt:{text:'Text',html:'HTML'},
+    actShowDetail:'Show description',
+    detailPhText:'e.g. role, owner, runbook. Line breaks are kept; http(s):// URLs become links that open in a new tab',
+    detailPhHtml:'e.g. <h3>Role</h3><ul><li>…</li></ul>',
+    detailHintText:'Text is shown as plain text (never read as HTML).',
+    detailHintHtml:'HTML is shown only inside a closed frame (sandboxed iframe). Scripts, network access and leaving through links are blocked.',
+    detailClose:'Close description (Esc)',
+    detailFrameTitle:n=>`Description of ${n} (HTML)`,
+    detailFrameNote:'Shown only inside a closed frame: scripts, network access and leaving through links are blocked (hover over a link to see where it points).',
+    detailFailed:'This HTML could not be shown safely, so it is shown as plain text.',
     legendCtx:'Endpoint (auto-shown for active edges)',
     modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
     modalDiffTitle:'Changes (Markdown)', modalJsonTitle:'Current Diagram JSON', modalLoadTitle:'Load JSON (Choose .json file or paste)',
@@ -522,7 +588,7 @@ const I18N={
     imgSvg:'Save SVG', imgPng:'Save PNG', imgClose:'Close', imgSvgErr:'Failed to rasterize SVG',
     imgInfoFrame:f=>`Frame: diagram JSON frame (${f}). Diagrams sharing the same frame align pixel-for-pixel.`,
     imgInfoAuto:f=>`Frame: auto bounding box (${f}). Set a shared "frame" in JSON to align multiple diagrams.`,
-    imgInfoTail:' White background. Selection/handles/note icons are omitted; status badges, edge labels, and bends are included.',
+    imgInfoTail:' White background. Selection/handles/note and description icons are omitted; status badges, edge labels, and bends are included.',
     lbTitle:'Layers:', lbEmpty:'No layers yet', lbAddFirst:'+ Add layer', lbAll:'All', lbBase:'Base',
     lbBaseTip:'Toggle elements without a layer (base)',
     lbChipTip:'Click: toggle (combine multiple) / Double-click or Alt+click: solo',
@@ -546,6 +612,8 @@ const I18N={
     diffLayerChg:(a,b)=>`Layers ${a} → ${b}`, diffEndChg:(a,b)=>`Endpoints ${a} → ${b}`,
     diffLabelChg:(a,b)=>`Label "${a}" → "${b}"`, diffToDash:'to dashed', diffToSolid:'to solid', diffStatus:s=>`Status: ${s}`,
     diffEmptyGroup:'(empty)', diffSep:', ',
+    diffHasDetail:'has a description', diffDetailAdd:'description added', diffDetailDel:'description removed', diffDetailChg:'description changed',
+    diffDetailFmt:(a,b)=>`Description format ${a} → ${b}`,
     errTitle:'Invalid Diagram JSON', errGuide:'Fix the diagram JSON and rebuild or reload it.',
     errParse:m=>'Failed to parse diagram JSON: '+m,
     errObj:'Diagram JSON must be an object { … }',
@@ -558,6 +626,8 @@ const I18N={
     errDupId:(w,id)=>`Duplicate ${w} id "${id}"`,
     errKindUnknown:(id,k,ks)=>`Node "${id}": kind "${k}" is not defined in "kinds" (available: ${ks})`,
     errGroupUnknown:(id,g)=>`Node "${id}": group "${g}" is not defined in "groups"`,
+    errDetailType:id=>`Node "${id}": "detail" (description) must be a string`,
+    errDetailFormat:(id,v)=>`Node "${id}": "detailFormat" must be "text" or "html" (got ${v})`,
     errEdgeNode:(eid,a,b,id)=>`Edge "${eid}" (${a} → ${b}): "${id}" is not defined in "nodes"`,
     errLayout:v=>`"layout" must be "lr" or "keep" (got ${v})`,
     errKeepPos:id=>`layout is "keep" but "${id}" is missing x/y coordinates`,
@@ -603,9 +673,13 @@ const SAMPLES=[
       nodes:[
         {id:'user',label:'Browser / App',kind:'actor',h:48},
         {id:'cdn',label:'CDN / WAF',sub:'Edge Cache',kind:'entry',group:'g-edge'},
-        {id:'gw',label:'API Gateway',sub:'TLS / Rate Limit',kind:'entry',group:'g-edge',layers:['auth','api']},
+        {id:'gw',label:'API Gateway',sub:'TLS / Rate Limit',kind:'entry',group:'g-edge',layers:['auth','api'],
+          detailFormat:'text',
+          detail:'Single entry point for the public API (/v1/*).\n\n- Terminates TLS and checks the OIDC access token issued by the IdP\n- Rate limit: 100 requests/s per client (burst 200)\n- Routes /v1/orders to the Order API and /v1/items to the Catalog API\n\nRunbook: https://example.com/runbooks/api-gateway'},
         {id:'web',label:'Storefront',sub:'SSR / SPA',kind:'service',group:'g-core'},
-        {id:'order',label:'Order API',sub:'Checkout / Cart',kind:'service',group:'g-core',layers:['auth','flow','api']},
+        {id:'order',label:'Order API',sub:'Checkout / Cart',kind:'service',group:'g-core',layers:['auth','flow','api'],
+          detailFormat:'html',
+          detail:'<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style="margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)">Payment calls must stay idempotent: one idempotency key per cart.</p>'},
         {id:'catalog',label:'Catalog API',sub:'Products / Search',kind:'service',group:'g-core',layers:['api']},
         {id:'idp',label:'IdP / OAuth',sub:'OIDC / RBAC',kind:'ext',group:'g-core',layers:['auth']},
         {id:'queue',label:'Order Queue',sub:'Event Bus',kind:'job',group:'g-async',layers:['flow']},
@@ -816,6 +890,8 @@ const DEFAULT_KINDS={
 };
 const STATUS_KEYS=['keep','new','change','remove'];
 const isStatus=s=>STATUS_KEYS.includes(s);
+// A node description: `detail` (the body) with `detailFormat` "text" (default) or "html". Blank text counts as none.
+const hasDetail=n=>!!n&&typeof n.detail==='string'&&n.detail.trim()!=='';
 const statusMap=()=>I18N[LANG].status;
 const statusName=s=>I18N[LANG].status[s]||s;
 const kindName=(key,k)=>k&&k.custom?k.name:(I18N[LANG].kinds[key]||k?.name||key);
@@ -860,6 +936,13 @@ function normItemLayers(raw,what,id,lIds,errs){
     else out.push(s)});
   return out.length?out:null;
 }
+// Keeps only non-default values (a non-empty `detail`, `detailFormat: "html"`), so a diagram without descriptions
+// normalizes exactly as before and its fingerprint (the saved-edits base) does not change.
+function normDetail(n,r,id,errs){
+  if(n.detail!=null){if(typeof n.detail!=='string')errs.push(T('errDetailType',id));else if(n.detail)r.detail=n.detail}
+  const f=n.detailFormat;
+  if(f!=null&&f!==''&&f!=='text'){if(f==='html')r.detailFormat='html';else errs.push(T('errDetailFormat',id,JSON.stringify(f)))}
+}
 function normalize(d,kinds){
   const errs=[];
   if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
@@ -881,7 +964,7 @@ function normalize(d,kinds){
   const nodes=d.nodes.map(n=>{const id=String(n.id??'');const r={id,label:String(n.label??n.id??''),sub:String(n.sub??''),kind:String(n.kind??Object.keys(kinds)[0]),
     x:n.x,y:n.y,w:isNum(n.w)?n.w:W,h:isNum(n.h)?n.h:H,group:n.group==null?null:String(n.group),
     status:isStatus(n.status)?n.status:'keep',note:String(n.note??'')};
-    const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;return r});
+    const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;normDetail(n,r,id,errs);return r});
   const edges=(d.edges||[]).map((e,i)=>{const o=Array.isArray(e)?{from:e[0],to:e[1],label:e[2],dashed:e[3]}:(e||{});
     const r={id:String(o.id??'e'+i),from:String(o.from??''),to:String(o.to??''),label:String(o.label??''),dashed:!!o.dashed,status:isStatus(o.status)?o.status:'keep',note:String(o.note??'')};
     if(Array.isArray(o.pts)&&o.pts.every(p=>p&&isNum(p.x)&&isNum(p.y)))r.pts=o.pts.map(p=>({x:p.x,y:p.y}));
@@ -1822,6 +1905,9 @@ function render(){
     const badge={new:[bdMap.new,'--s-new'],change:[bdMap.change,'--s-change'],remove:[bdMap.remove,'--s-remove']}[n.status];
     if(badge){el('circle',{cx:n.x+n.w-2,cy:n.y+2,r:9,fill:cssv(badge[1])},G);const b=el('text',{class:'badge',x:n.x+n.w-2,y:n.y+6,'text-anchor':'middle'},G);b.textContent=badge[0]}
     if(n.note){const m=el('text',{x:n.x+6,y:n.y+14,'font-size':11},G);m.textContent='💬'}
+    // The description mark: a page (📄) drawn as SVG, so it looks the same on every OS and follows the theme.
+    if(hasDetail(n)){const x=n.x+(n.note?22:6),y=n.y+4,m=el('g',{class:'dmark'},G);
+      el('path',{d:`M${x} ${y}h7l3 3v9h-10z`},m);el('path',{class:'dm-ink',d:`M${x+7} ${y}v3h3M${x+2} ${y+6.5}h6M${x+2} ${y+9}h6`},m)}
     if(n.layers&&n.layers.length){n.layers.forEach((lid,i)=>{const l=lMap.get(lid);
       el('circle',{cx:n.x+10+i*10,cy:n.y+n.h-9,r:3.5,fill:(l&&l.color)||cssv('--muted'),stroke:cssv('--panel'),'stroke-width':1,'pointer-events':'none'},G)})}
     if(nv==='context'){el('rect',{class:'ctx-tag',x:n.x+n.w-31,y:n.y+n.h-11,width:28,height:14,rx:4},G);
@@ -1837,6 +1923,22 @@ function render(){
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function optStatus(cur){return Object.entries(statusMap()).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${esc(v)}</option>`).join('')}
 function optKinds(cur){return Object.entries(KINDS).map(([k,v])=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(kindName(k,v))}</option>`).join('')}
+function detailEditorHtml(o){
+  const html=o.detailFormat==='html', fm=T('detailFmt');
+  return `<label>${esc(T('fDetail'))}</label>
+    <div class="dfmt"><select data-f="detailFormat" aria-label="${esc(T('fDetailFmt'))}"><option value="text"${html?'':' selected'}>${esc(fm.text)}</option><option value="html"${html?' selected':''}>${esc(fm.html)}</option></select><button data-act="showDetail"${hasDetail(o)?'':' disabled'}>${esc(T('actShowDetail'))}</button></div>
+    <textarea data-f="detail" class="detail-src${html?' mono':''}" spellcheck="false" aria-label="${esc(T('fDetail'))}" placeholder="${esc(T(html?'detailPhHtml':'detailPhText'))}">${esc(o.detail||'')}</textarea>
+    <div class="detail-hint">${esc(T(html?'detailHintHtml':'detailHintText'))}</div>`;
+}
+// Keeps the editor in step with the node without re-rendering the panel (which would drop the focus).
+function syncDetailEditor(o){
+  const html=o.detailFormat==='html', ta=panel.querySelector('textarea[data-f="detail"]'), b=panel.querySelector('[data-act="showDetail"]'), h=panel.querySelector('.detail-hint');
+  if(ta){ta.classList.toggle('mono',html);ta.placeholder=T(html?'detailPhHtml':'detailPhText')}
+  if(h)h.textContent=T(html?'detailHintHtml':'detailHintText');
+  if(b)b.disabled=!hasDetail(o);
+}
+// Only non-default values stay on the node (same shape as normDetail), so a cleared description leaves no trace.
+function tidyDetail(o){if(!o.detail)delete o.detail;if(o.detailFormat!=='html')delete o.detailFormat}
 function renderPanel(){
   if(sel&&sel.t==='m'){
     panel.innerHTML=`<h2>${esc(T('multiTitle',multi.size))}</h2>
@@ -1856,6 +1958,7 @@ function renderPanel(){
     <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
     ${layerCheckHtml(o.layers)}
     <label>${esc(T('fNoteNode'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    ${detailEditorHtml(o)}
     <div class="row"><button data-act="connectFrom">${esc(T('actConnectFrom'))}</button><button data-act="dup">${esc(T('actDup'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
   }else if(sel.t==='e'){
     const a=nodeById(o.from),b=nodeById(o.to);
@@ -1960,18 +2063,24 @@ function setLang(next){
     else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mOk.textContent=T('modalCopy')}
   }
 }
-function renderAll(){render();renderPanel();renderLayerBar()}
+function renderAll(){render();renderPanel();renderLayerBar();syncDetail()}
 
 let fieldSnap=null;
 panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(S):null});
 function pushFieldSnap(){if(fieldSnap){hist.push(fieldSnap);if(hist.length>200)hist.shift();fieldSnap=null}}
-panel.addEventListener('input',e=>{const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;render()});
+function afterField(f,o){
+  if(f==='detail'||f==='detailFormat'){tidyDetail(o);syncDetailEditor(o)}
+  render();
+  if(f==='label'||f==='detail'||f==='detailFormat')renderDetail();
+}
+panel.addEventListener('input',e=>{const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;afterField(f,o)});
 panel.addEventListener('change',e=>{const b=e.target.dataset.bulk;
   if(b){if(!e.target.value)return;push();multi.forEach(id=>{const n=nodeById(id);if(n)n[b]=e.target.value});render();return}
   if(e.target.dataset.layer){toggleItemLayer(find(sel),e.target.dataset.layer,e.target.checked);return}
   if(e.target.dataset.bulkLayer){toggleBulkLayer(e.target.dataset.bulkLayer);return}
-  const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;render()});
+  const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;afterField(f,o)});
 panel.addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const o=find(sel);
+  if(a==='showDetail'&&o)openDetail(o.id);
   if(a==='del')delSel();
   if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)autoRouteEdges(S);renderAll()}
   if(a==='dup')duplicate();
@@ -2063,8 +2172,10 @@ cv.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev),snap=
 function nodeAt(p){const vis=computeVisibility(S,S.layers.length?layerView:null);for(let i=S.nodes.length-1;i>=0;i--){const n=S.nodes[i],nv=vis.nodes.get(n.id);if(nv==='dim'||nv==='hide')continue;if(p.x>=n.x&&p.x<=n.x+n.w&&p.y>=n.y&&p.y<=n.y+n.h)return n}return null}
 cv.addEventListener('pointerup',()=>{
   cv.classList.remove('panning');
-  if(drag&&drag.kind==='node'&&!drag.moved){hist.pop();
-    if(drag.clickId){setNodes(new Set([drag.clickId]));drag=null;renderAll();return}}
+  // A press on a node without moving it is a click: it opens the node's description (or closes the panel if it has none).
+  if(drag&&drag.kind==='node'&&!drag.moved){hist.pop();const id=drag.anchor;
+    if(drag.clickId){setNodes(new Set([drag.clickId]));drag=null;renderAll();openDetail(id);return}
+    drag=null;openDetail(id);save();return}
   if(drag&&drag.kind==='marq'){drag=null;renderAll();return}
   if(drag&&drag.kind==='bend'&&!drag.moved)hist.pop();
   if(drag&&(drag.kind==='grp'||drag.kind==='rz')&&!drag.moved)hist.pop();
@@ -2074,6 +2185,7 @@ cv.addEventListener('pointerup',()=>{
   const needRoute=autoRoute&&drag&&drag.moved&&(drag.kind==='node'||drag.kind==='grp'||drag.kind==='rz');
   drag=null;
   if(needRoute){autoRouteEdges(S);render()}
+  syncDetail();
   save()});
 function onDbl(t,p){
   if(t.closest('[data-n]')){const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}return}
@@ -2113,6 +2225,12 @@ function diffText(){
   const sub=n=>n.sub?` (${n.sub.replace(/\n/g,' / ')})`:'';
   const lName=(st,ls)=>ls&&ls.length?ls.map(id=>(st.layers||[]).find(l=>l.id===id)?.label||id).join(', '):T('diffBaseLayer');
   const sameL=(a,b)=>{const x=a||[],y=b||[];return x.length===y.length&&x.every((v,i)=>v===y[i])};
+  // Descriptions can be long (or HTML), so the diff names the change instead of quoting the body.
+  const fmtName=f=>T('detailFmt')[f==='html'?'html':'text'];
+  const detailChange=(o,n)=>{const a=hasDetail(o),b=hasDetail(n);
+    if(!a||!b)return a===b?'':T(a?'diffDetailDel':'diffDetailAdd');
+    if(o.detail!==n.detail)return T('diffDetailChg');
+    return fmtName(o.detailFormat)===fmtName(n.detailFormat)?'':T('diffDetailFmt',fmtName(o.detailFormat),fmtName(n.detailFormat))};
   const iL=Object.fromEntries((I.layers||[]).map(l=>[l.id,l])),cL=Object.fromEntries((S.layers||[]).map(l=>[l.id,l]));
   const ls=[...(S.layers||[]).filter(l=>!iL[l.id]).map(l=>`- ${T('diffAdded')}**${l.label}** (${l.id})${l.color?` [${l.color}]`:''}`),
     ...(I.layers||[]).filter(l=>!cL[l.id]).map(l=>`- ${T('diffDeleted')}${l.label} (${l.id})`),
@@ -2120,7 +2238,7 @@ function diffText(){
       const o=iL[l.id],d=[];if(o.label!==l.label)d.push(T('diffNameChg',o.label,l.label));
       if((o.color||'')!==(l.color||''))d.push(T('diffColorChg',o.color,l.color));return `- ${o.label} (${l.id}): ${d.join(sep)}`})];
   sec(T('diffSecLayers'),ls);
-  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${note(n)}`));
+  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${hasDetail(n)?sep+T('diffHasDetail'):''}${note(n)}`));
   sec(T('diffSecDelN'),I.nodes.filter(n=>!cN[n.id]).map(n=>`- ${n.label}`));
   sec(T('diffSecMarkN'),S.nodes.filter(n=>iN[n.id]&&n.status!=='keep').map(n=>`- [${statusName(n.status)}] **${n.label}**${note(n)}`));
   const ch=[];S.nodes.filter(n=>iN[n.id]).forEach(n=>{const o=iN[n.id],d=[];
@@ -2128,6 +2246,7 @@ function diffText(){
     if(o.kind!==n.kind)d.push(T('diffKindChg',kindName(o.kind,KINDS[o.kind]),kindName(n.kind,KINDS[n.kind])));
     const g0=groupOf(o,I),g1=groupOf(n,S);if(g0!==g1)d.push(T('diffPlaceChg',g0,g1));
     if(!sameL(o.layers,n.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,n.layers)));
+    const dc=detailChange(o,n);if(dc)d.push(dc);
     if(d.length)ch.push(`- **${n.label}**: ${d.join(sep)}${n.status==='keep'?note(n):''}`);
     else if(n.status==='keep'&&n.note)ch.push(`- **${n.label}**${note(n)}`)});
   sec(T('diffSecChgN'),ch);
@@ -2784,6 +2903,169 @@ document.getElementById('lmNewLabel').addEventListener('keydown',ev=>{if(ev.key=
 document.getElementById('lmClose').onclick=closeLayerModal;
 layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal()});
 
+// ---- Node descriptions (detail / detailFormat) ----
+// A node may carry a description: plain text (default) or HTML. It opens in #detailPanel, right of the canvas, only when
+// the node is clicked (pressed without dragging), and closes with ✕, Esc, a press on empty canvas or any other selection.
+// Text goes in with textContent and is never parsed as HTML. HTML goes into a sandboxed iframe that makeDetailFrame()
+// builds — the only place that turns a description into a frame — with three layers:
+//   1. sandbox="" (no tokens): no scripts, an opaque origin (no allow-same-origin), no forms, popups, top navigation,
+//      modals or downloads, and no meta refresh.
+//   2. A CSP <meta> at the top of srcdoc: nothing is fetched (default-src 'none'); images and fonts only from data:,
+//      inline styles allowed, no form targets, no <base>.
+//   3. tameDetailDoc(): before the HTML goes in, what can still reach the network in spite of 1 and 2 is taken out —
+//      nested frames start a preconnect and a DNS lookup before CSP blocks them, <link rel=preconnect> resolves DNS —
+//      and link targets are removed, so a click in the frame cannot leave it.
+const appEl=document.getElementById('app'), detailPanel=document.getElementById('detailPanel'), detailBody=document.getElementById('detailBody'),
+  detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose');
+let detailFor=null, detailKey='';
+// Sandbox tokens of the description frame: none. A later, viewer-approved mode adds its tokens through makeDetailFrame's
+// opt.sandbox (allowing scripts would also need a script-src in DETAIL_CSP).
+const DETAIL_SANDBOX=Object.freeze([]);
+const DETAIL_CSP="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
+// Elements that load another document, run code, or can refresh, prefetch, preconnect or rebase links. <template> is here
+// because DOMParser leaves <template shadowrootmode> inert while the frame attaches it as a shadow root, whose content
+// tameDetailDoc() would never see.
+const DETAIL_DROP='script,noscript,template,iframe,frame,frameset,object,embed,applet,portal,fencedframe,meta,link,base';
+const SVG_NS='http://www.w3.org/2000/svg';
+function isDarkTheme(){const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)}
+// The head every description frame gets: our CSP first, then base styles in the editor's current colors.
+function detailHead(){
+  const col=(v,f)=>{const c=cssv(v);return /^[#\w(),.%\s-]+$/.test(c)?c:f};
+  const css=`html{color-scheme:${isDarkTheme()?'dark':'light'};background:${col('--panel','#ffffff')};color:${col('--ink','#1e293b')};font:13px/1.65 ${IMG_FONT}}`
+    +'body{margin:0;padding:12px 14px;overflow-wrap:anywhere}img,svg,video,canvas{max-width:100%;height:auto}'
+    +`table{border-collapse:collapse}th,td{border:1px solid ${col('--line','#d5dbe3')};padding:4px 8px;text-align:left;vertical-align:top}`
+    +'pre,code,kbd,samp{font-family:ui-monospace,Consolas,monospace;font-size:12px}pre{white-space:pre-wrap}'
+    +'h1,h2,h3,h4{line-height:1.3;margin:.9em 0 .4em}h1{font-size:18px}h2{font-size:16px}h3{font-size:14px}'
+    +`a[data-href]{color:${col('--accent','#2563eb')};text-decoration:underline dotted;cursor:help}`;
+  return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${DETAIL_CSP}"><meta name="referrer" content="no-referrer"><style>${css}</style>`;
+}
+// Takes out what could navigate or connect (see layer 3 above) and returns how many things it changed (0 = already tame).
+function tameDetailDoc(doc){
+  let n=0;
+  const body=doc.body;
+  body.querySelectorAll(DETAIL_DROP).forEach(e=>{e.remove();n++});
+  // SVG animation can set a link target without any script.
+  body.querySelectorAll('animate,set').forEach(e=>{if(/href\s*$/i.test(e.getAttribute('attributeName')||'')){e.remove();n++}});
+  for(const e of [doc.documentElement,body,...body.querySelectorAll('*')]){
+    for(const {name} of [...e.attributes]){
+      const k=name.toLowerCase();
+      if(k==='href'||k==='xlink:href'){
+        // Strip only what the URL parser strips (C0 controls and space), not what String#trim() also takes (NBSP, U+3000…).
+        const v=e.getAttribute(name).replace(/^[\x00-\x20]+|[\x00-\x20]+$/g,''), tag=e.localName;
+        // References inside an SVG image stay: #id (<use>, gradients…) and data: images on <image> / <feImage>.
+        if(e.namespaceURI===SVG_NS&&tag!=='a'&&(v.startsWith('#')||(/^(image|feImage)$/.test(tag)&&/^data:image\//i.test(v))))continue;
+        e.removeAttribute(name);n++;
+        // A link keeps its text and shows where it pointed as a tooltip, but no longer goes anywhere.
+        if((tag==='a'||tag==='area')&&v){e.setAttribute('data-href',v);if(!e.hasAttribute('title'))e.setAttribute('title',v)}
+      }else if(/^(target|formtarget|ping|action|formaction|http-equiv)$/.test(k)){e.removeAttribute(name);n++}
+    }
+  }
+  return n;
+}
+// Returns the srcdoc for an HTML description, or null if it cannot be made safe. The string handed to the frame is
+// always one that DOMParser (the same HTML parser, with scripting off as in the frame) just parsed into a tame document:
+// the first parse that needs no change wins, so a serialize / re-parse round trip cannot bring anything back.
+function detailSrcdoc(html){
+  const head=detailHead();
+  let src=`<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
+  for(let i=0;i<4;i++){
+    const doc=new DOMParser().parseFromString(src,'text/html');
+    if(doc.head.innerHTML!==head)return null;
+    if(!tameDetailDoc(doc))return src;
+    src='<!doctype html>'+doc.documentElement.outerHTML;
+  }
+  return null;
+}
+// The one place that builds the frame for an HTML description. opt.sandbox: extra tokens for a later, viewer-approved
+// mode (none today); allow-same-origin is never added (with scripts it would let the HTML reach into this page).
+function makeDetailFrame(html,opt={}){
+  const src=detailSrcdoc(html);if(src==null)return null;
+  const f=document.createElement('iframe');
+  f.id='detailFrame';
+  const extra=(opt.sandbox||[]).flatMap(t=>String(t).toLowerCase().split(/\s+/)).filter(t=>t&&t!=='allow-same-origin');
+  f.setAttribute('sandbox',[...DETAIL_SANDBOX,...extra].join(' '));
+  f.setAttribute('referrerpolicy','no-referrer');
+  f.title=opt.title||'';
+  f.style.colorScheme=isDarkTheme()?'dark':'light';
+  f.srcdoc=src; // after sandbox: the flags apply to the document that srcdoc creates
+  return f;
+}
+// Plain text: line breaks and spaces kept; http(s) URLs become links that open in a new tab without a referrer.
+const DETAIL_URL=/https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uffef]+/g;
+function detailTextEl(s){
+  const d=document.createElement('div');d.className='dp-text';
+  let at=0;
+  for(const m of s.matchAll(DETAIL_URL)){
+    let u=m[0], open=0, close=0;
+    for(const c of u){if(c==='(')open++;else if(c===')')close++}
+    // Trailing punctuation belongs to the sentence; a ")" stays only when it closes a "(" inside the URL (counted once: linear).
+    while(/[.,;:!?'")\]}]$/.test(u)&&!(u.endsWith(')')&&open>=close)){if(u.endsWith(')'))close--;u=u.slice(0,-1)}
+    if(!/^https?:\/\/[^/?#]/.test(u))continue;
+    d.append(s.slice(at,m.index));
+    const a=document.createElement('a');a.href=u;a.textContent=u;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
+    d.append(a);at=m.index+u.length;
+  }
+  d.append(s.slice(at));
+  return d;
+}
+function renderDetail(){
+  const n=detailFor==null?null:nodeById(detailFor), wasOpen=!detailPanel.hidden;
+  if(!hasDetail(n)){
+    detailFor=null;
+    if(wasOpen){detailPanel.hidden=true;appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';applyView()}
+    return;
+  }
+  const html=n.detailFormat==='html', title=document.getElementById('detailTitle');
+  title.textContent=n.label;title.title=n.label;
+  document.getElementById('detailFmt').textContent=T('detailFmt')[html?'html':'text'];
+  detailClose.title=T('detailClose');detailClose.setAttribute('aria-label',T('detailClose'));
+  const key=[n.id,html,n.detail,LANG,html&&isDarkTheme()].join('\u0000');
+  if(key!==detailKey){
+    detailKey=key;detailBody.textContent='';
+    const f=html?makeDetailFrame(n.detail):null;
+    if(f)detailBody.append(f);
+    else{
+      if(html){const w=document.createElement('div');w.className='dp-warn';w.textContent=T('detailFailed');detailBody.append(w)}
+      detailBody.append(detailTextEl(n.detail));
+    }
+    detailBody.classList.toggle('dp-html',!!f);
+  }
+  const f=document.getElementById('detailFrame');
+  if(f)f.title=T('detailFrameTitle',n.label);
+  detailNote.hidden=!f;detailNote.textContent=f?T('detailFrameNote'):'';
+  if(!wasOpen){detailPanel.hidden=false;appEl.classList.add('detail-open');applyView()}
+}
+// Pans so that the node is fully in view (the canvas just got narrower, or the description was opened from the panel).
+function revealNode(n){
+  const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
+  const vw=r.width/view.k,vh=r.height/view.k,m=Math.min(24/view.k,vw/8,vh/8);
+  let x=view.x,y=view.y;
+  if(n.x+n.w>x+vw-m)x=n.x+n.w-vw+m;
+  if(n.x<x+m)x=n.x-m;
+  if(n.y+n.h>y+vh-m)y=n.y+n.h-vh+m;
+  if(n.y<y+m)y=n.y-m;
+  if(x!==view.x||y!==view.y){view.x=x;view.y=y;applyView()}
+}
+// Opens the description of node `id`, or closes the panel if that node has none.
+function openDetail(id){const n=nodeById(id);detailFor=hasDetail(n)?id:null;renderDetail();if(detailFor)revealNode(n)}
+function closeDetail(){
+  if(detailPanel.contains(document.activeElement)){
+    const b=panel.querySelector('[data-act="showDetail"]');
+    if(b&&!b.disabled)b.focus({preventScroll:true});else document.activeElement.blur();
+  }
+  detailFor=null;renderDetail();
+}
+// Runs after every change: the panel stays only while its node is the single selection and still has a description.
+// While a node is pressed or dragged the decision waits for the release (a click opens it, a drag does not).
+function syncDetail(){
+  if(drag&&drag.kind==='node')return;
+  if(detailFor!=null&&!(sel&&sel.t==='n'&&sel.id===detailFor))detailFor=null;
+  renderDetail();
+}
+detailClose.addEventListener('click',()=>closeDetail());
+// The editor treats Space as "pan" on keydown; let Space press the close button instead.
+detailClose.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()});
+
 // ---- Header: one-line toolbar with an expand button, LANG menu, LOCAL ONLY badge ----
 // The toolbar never wraps. Tools that do not fit on the first row move (in order) to #toolbarOverflow,
 // which stays hidden until the expand button opens it as extra rows below.
@@ -2899,6 +3181,9 @@ document.addEventListener('keydown',ev=>{
   let used=false;
   if(!langMenu.hidden){closeLangMenu(true);used=true}
   if(!safeTip.hidden){safeTipState.dismissed=true;safeTipState.pinned=false;syncSafeTip();used=true}
+  // The description panel closes before anything else and keeps the selection (the next Esc clears it as before).
+  if(!used&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+    &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){closeDetail();used=true}
   if(used){ev.preventDefault();ev.stopPropagation()}
 },true);
 document.addEventListener('pointerdown',ev=>{
@@ -2908,7 +3193,7 @@ document.addEventListener('pointerdown',ev=>{
 
 loadLayerView();
 applyChromeLang();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{render();renderDetail()});
 renderAll();requestAnimationFrame(fit);
 // Resolves once a #load= / #file= fragment present at startup has been handled (tests await it).
 let hashLoad=openFromHash();

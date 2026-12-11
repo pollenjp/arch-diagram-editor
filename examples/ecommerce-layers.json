@@ -21,9 +21,17 @@
   "nodes": [
     { "id": "user", "label": "Browser / App", "kind": "actor", "h": 48 },
     { "id": "cdn", "label": "CDN / WAF", "sub": "Edge Cache", "kind": "entry", "group": "g-edge" },
-    { "id": "gw", "label": "API Gateway", "sub": "TLS / Rate Limit", "kind": "entry", "group": "g-edge", "layers": ["auth", "api"] },
+    {
+      "id": "gw", "label": "API Gateway", "sub": "TLS / Rate Limit", "kind": "entry", "group": "g-edge", "layers": ["auth", "api"],
+      "detailFormat": "text",
+      "detail": "Single entry point for the public API (/v1/*).\n\n- Terminates TLS and checks the OIDC access token issued by the IdP\n- Rate limit: 100 requests/s per client (burst 200)\n- Routes /v1/orders to the Order API and /v1/items to the Catalog API\n\nRunbook: https://example.com/runbooks/api-gateway"
+    },
     { "id": "web", "label": "Storefront", "sub": "SSR / SPA", "kind": "service", "group": "g-core" },
-    { "id": "order", "label": "Order API", "sub": "Checkout / Cart", "kind": "service", "group": "g-core", "layers": ["auth", "flow", "api"] },
+    {
+      "id": "order", "label": "Order API", "sub": "Checkout / Cart", "kind": "service", "group": "g-core", "layers": ["auth", "flow", "api"],
+      "detailFormat": "html",
+      "detail": "<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style=\"margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)\">Payment calls must stay idempotent: one idempotency key per cart.</p>"
+    },
     { "id": "catalog", "label": "Catalog API", "sub": "Products / Search", "kind": "service", "group": "g-core", "layers": ["api"] },
     { "id": "idp", "label": "IdP / OAuth", "sub": "OIDC / RBAC", "kind": "ext", "group": "g-core", "layers": ["auth"] },
     { "id": "queue", "label": "Order Queue", "sub": "Event Bus", "kind": "job", "group": "g-async", "layers": ["flow"] },
