@@ -175,6 +175,12 @@ svg#cv.panning{cursor:grabbing}
 #mLoadBar .ml-modes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink)}
 #mFileName{color:var(--muted)}
 #mPrivacy{color:var(--muted);font-size:11px}
+#errDialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,calc(100% - 32px));max-height:85vh;box-sizing:border-box}
+#errDialog[open]{display:flex;flex-direction:column;gap:8px}
+#errDialog::backdrop{background:rgba(0,0,0,.45)}
+#errText{margin:0;padding:8px;flex:1 1 auto;min-height:3em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;user-select:text;-webkit-user-select:text}
+#errStatus{margin:0;min-height:1.4em;color:var(--muted)}
+#errStatus.warn{color:#b45309}
 #imgModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
 #imgModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column;gap:8px}
 #imgPreview{max-width:100%;max-height:60vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;align-self:center}
@@ -317,6 +323,14 @@ svg#cv.panning{cursor:grabbing}
     <button id="mOk" class="on"></button><button id="mClose"></button>
   </div>
 </div></div>
+<dialog id="errDialog" aria-labelledby="errTitle" aria-describedby="errText">
+  <strong id="errTitle"></strong>
+  <pre id="errText" tabindex="0"></pre>
+  <p id="errStatus" role="status" aria-live="polite"></p>
+  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
+    <button type="button" id="errCopy" class="on"></button><button type="button" id="errClose"></button>
+  </div>
+</dialog>
 <div id="imgModal"><div class="box">
   <strong id="imgTitle"></strong>
   <img id="imgPreview" alt="Export preview">
@@ -451,6 +465,8 @@ const I18N={
     resetConfirm:'最初の図に戻します (Ctrl+Z で戻せます)',
     loadFail:'JSON を読めませんでした:\n',
     loadFailUrl:'URL で受け取った図を読めませんでした:\n',
+    edlgTitle:'エラー', edlgCopy:'コピー', edlgCopied:'コピーしました', edlgClose:'閉じる',
+    edlgCopyFail:'クリップボードに書けませんでした。文を選んであるので、Ctrl+C (Mac は ⌘C) で写してください。',
     dropTitle:'.json ファイルをドロップして開く', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
     imgTitle:'画像を出す', imgPreviewAlt:'書き出す画像', imgScaleLabel:'PNG の倍率', imgScaleOpt:n=>`${n} 倍`,
     imgSvg:'SVG を保存', imgPng:'PNG を保存', imgClose:'閉じる', imgSvgErr:'SVG を画像にできませんでした',
@@ -608,6 +624,8 @@ const I18N={
     resetConfirm:'Reset to initial diagram? (You can undo with Ctrl+Z)',
     loadFail:'Failed to load JSON:\n',
     loadFailUrl:'Failed to load the diagram from the URL:\n',
+    edlgTitle:'Error', edlgCopy:'Copy', edlgCopied:'Copied', edlgClose:'Close',
+    edlgCopyFail:'Could not write to the clipboard. The text is selected: press Ctrl+C (⌘C on a Mac) to copy it.',
     dropTitle:'Drop .json file to open', dropSub:'Loaded locally in your browser — never uploaded',
     imgTitle:'Export Image', imgPreviewAlt:'Export preview', imgScaleLabel:'PNG scale', imgScaleOpt:n=>`${n}x`,
     imgSvg:'Save SVG', imgPng:'Save PNG', imgClose:'Close', imgSvgErr:'Failed to rasterize SVG',
@@ -2086,6 +2104,7 @@ function setLang(next){
   renderAll();
   if(layerModal.style.display==='flex')renderLayerModal();
   if(imgModal.style.display==='flex')openImage();
+  applyErrorLang();
   if(modal.style.display==='flex'){
     if(mMode==='load'){document.getElementById('mTitle').textContent=T('modalLoadTitle');mOk.textContent=T('modalLoad')}
     else if(mMode==='diff'){document.getElementById('mTitle').textContent=T('modalDiffTitle');mText.value=diffText();mOk.textContent=T('modalCopy')}
@@ -2231,7 +2250,7 @@ cv.addEventListener('wheel',ev=>{ev.preventDefault();const p=toWorld(ev),f=Math.
 window.addEventListener('resize',applyView);
 document.addEventListener('keyup',ev=>{if(ev.key===' ')spaceDown=false});
 window.addEventListener('blur',()=>{spaceDown=false});
-document.addEventListener('keydown',ev=>{const inField=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+document.addEventListener('keydown',ev=>{if(errDialog.open)return;const inField=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'&&!inField){ev.preventDefault();undo();return}
   if(inField)return;
   if(ev.key===' '){ev.preventDefault();spaceDown=true;return}
@@ -2469,12 +2488,61 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 document.getElementById('imgSvg').onclick=()=>download(fileBase()+'.svg',new Blob([imgCur.svg],{type:'image/svg+xml'}));
 document.getElementById('imgPng').onclick=async()=>{const z=pngSize(imgCur.fr,+document.getElementById('imgScale').value);
-  try{const c=await svgToCanvas(imgCur.svg,z.w,z.h);c.toBlob(b=>download(fileBase()+'.png',b),'image/png')}catch(e){alert(e.message)}};
+  try{const c=await svgToCanvas(imgCur.svg,z.w,z.h);c.toBlob(b=>download(fileBase()+'.png',b),'image/png')}catch(e){showError(e&&e.message||String(e))}};
 document.getElementById('imgClose').onclick=closeImage;
 imgModal.addEventListener('click',e=>{if(e.target===imgModal)closeImage()});
 document.getElementById('bImg').onclick=openImage;
 
 // ---- Text Modal (Diff / Export JSON / Load JSON) ----
+// ---- Error message (in-page dialog with Copy, in place of window.alert) ----
+const errDialog=document.getElementById('errDialog'),errText=document.getElementById('errText'),errStatus=document.getElementById('errStatus'),
+  errCopy=document.getElementById('errCopy');
+let errReturn=null,errState='';
+function applyErrorLang(){
+  document.getElementById('errTitle').textContent=T('edlgTitle');
+  document.getElementById('errCopy').textContent=T('edlgCopy');
+  document.getElementById('errClose').textContent=T('edlgClose');
+  const st=document.getElementById('errStatus');
+  st.textContent=errState?T(errState):'';st.classList.toggle('warn',errState==='edlgCopyFail');
+}
+function setErrorStatus(state){errState=state;applyErrorLang()}
+// Shows text (heading line and the list of errors) in a modal dialog whose text can be selected and copied.
+function showError(text){
+  errText.textContent=String(text).replace(/\n+$/,'');
+  setErrorStatus('');
+  if(!errDialog.open){
+    errReturn=document.activeElement&&document.activeElement!==document.body?document.activeElement:null;
+    errDialog.showModal();
+  }
+  errText.scrollTop=0;
+  errCopy.focus();
+}
+function closeError(){if(errDialog.open)errDialog.close()}
+function selectErrorText(){const r=document.createRange();r.selectNodeContents(errText);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+async function copyError(){
+  const text=errText.textContent;
+  try{
+    if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error('no clipboard');
+    await navigator.clipboard.writeText(text);
+    setErrorStatus('edlgCopied');return;
+  }catch(e){}
+  // Fallback (no permission, insecure context, …): select the text and try the copy command; if that fails too, the
+  // selection stays so that Ctrl+C / ⌘C copies it.
+  selectErrorText();
+  let done=false;
+  try{done=document.execCommand('copy')}catch(e){}
+  if(done){getSelection().removeAllRanges();setErrorStatus('edlgCopied')}
+  else{errText.focus();selectErrorText();setErrorStatus('edlgCopyFail')}
+}
+errCopy.onclick=copyError;
+document.getElementById('errClose').onclick=closeError;
+errDialog.addEventListener('cancel',e=>{e.preventDefault();closeError()});
+errDialog.addEventListener('close',()=>{
+  const r=errReturn;errReturn=null;
+  if(r&&r.isConnected&&typeof r.focus==='function')r.focus();
+});
+applyErrorLang();
+
 const modal=document.getElementById('modal'),mText=document.getElementById('mText'),mOk=document.getElementById('mOk'),
   mLoadBar=document.getElementById('mLoadBar'),mDownload=document.getElementById('mDownload'),
   mFile=document.getElementById('mFile'),mFileName=document.getElementById('mFileName');
@@ -2502,7 +2570,7 @@ mFile.addEventListener('change',async()=>{
   const f=mFile.files&&mFile.files[0];
   if(!f)return;
   mFileName.textContent=f.name;
-  try{mText.value=await f.text();mOk.focus()}catch(e){alert(T('loadFail')+(e&&e.message||e))}
+  try{mText.value=await f.text();mOk.focus()}catch(e){showError(T('loadFail')+(e&&e.message||e))}
 });
 mDownload.onclick=()=>{
   const text=mText.value||(JSON.stringify(exportData(),null,2)+'\n');
@@ -2515,7 +2583,7 @@ mOk.onclick=async()=>{
       const parsed=JSON.parse(mText.value.replace(/^\uFEFF/,''));
       loadDocument(parsed,{mode,restoreSaved:false});
       closeModal();
-    }catch(e){alert(T('loadFail')+(Array.isArray(e)?e.join('\n'):e.message));}
+    }catch(e){showError(T('loadFail')+errList(e))}
     return;
   }
   try{await navigator.clipboard.writeText(mText.value);mOk.textContent=T('modalCopied')}catch(e){mText.select();document.execCommand('copy');mOk.textContent=T('modalCopied')}
@@ -2541,7 +2609,7 @@ window.addEventListener('drop',async ev=>{
     const parsed=JSON.parse(txt);
     loadDocument(parsed,{mode:'new',restoreSaved:false});
     closeModal();
-  }catch(e){alert(T('loadFail')+(Array.isArray(e)?e.join('\n'):e.message))}
+  }catch(e){showError(T('loadFail')+errList(e))}
 });
 
 document.getElementById('bAdd').onclick=()=>{const c=center();addNode(c.x,c.y)};
@@ -2661,7 +2729,7 @@ fbFile.addEventListener('change',()=>{fileLoad=(async()=>{
     loadIncoming(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));
     if(want&&f.name!==want)setFileBar('mismatch',[f.name,want]);
     else fileBar.hidden=true;
-  }catch(e){alert(T('loadFail')+errList(e))}
+  }catch(e){showError(T('loadFail')+errList(e))}
 })()});
 async function openFromHash(){
   const h=location.hash;
@@ -2675,7 +2743,7 @@ async function openFromHash(){
   }
   let payload=m[2];try{payload=decodeURIComponent(payload)}catch(e){}
   try{loadIncoming(await decodeLoadPayload(payload))}
-  catch(e){alert(T('loadFailUrl')+errList(e))}
+  catch(e){showError(T('loadFailUrl')+errList(e))}
 }
 window.addEventListener('hashchange',()=>{hashLoad=openFromHash()});
 
@@ -2925,7 +2993,7 @@ document.getElementById('lmAddBtn').onclick=()=>{
   const lEl=document.getElementById('lmNewLabel'), iEl=document.getElementById('lmNewId'), cEl=document.getElementById('lmNewColor');
   const nm=lEl.value.trim(), id=iEl.value.trim();
   if(!nm){lEl.focus();return}
-  if(id&&(S.layers||[]).some(l=>l.id===id)){alert(T('lmDupId',id));iEl.focus();return}
+  if(id&&(S.layers||[]).some(l=>l.id===id)){iEl.focus();showError(T('lmDupId',id));return}
   addLayer(nm,id,cEl.value);lEl.value='';iEl.value='';renderLayerModal();lEl.focus();
 };
 document.getElementById('lmNewLabel').addEventListener('keydown',ev=>{if(ev.key==='Enter')document.getElementById('lmAddBtn').click()});
@@ -3367,6 +3435,8 @@ bSafe.addEventListener('click',()=>{
 [bExpand,bSafe].forEach(b=>b.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()}));
 document.addEventListener('keydown',ev=>{
   if(ev.key!=='Escape')return;
+  // Esc closes the error message first, and only it (the dialog or panel behind stays open).
+  if(errDialog.open){closeError();ev.preventDefault();ev.stopPropagation();return}
   let used=false;
   if(!langMenu.hidden){closeLangMenu(true);used=true}
   if(!safeTip.hidden){safeTipState.dismissed=true;safeTipState.pinned=false;syncSafeTip();used=true}

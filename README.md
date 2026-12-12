@@ -62,6 +62,7 @@ How it behaves:
 - Once read, the fragment is removed from the address bar with `history.replaceState` — also when loading fails — so reloading the page does not load the diagram again. `?lang=` stays.
 - If this browser has saved edits for a diagram with the same `id` that differ from the received one, they are not thrown away: the edits stay on screen and a bar asks you to **Open diagram from URL** (undo with `Ctrl+Z`) or **Keep previous edits**. **Export Diff** compares against the received diagram either way.
 - A broken payload or invalid JSON shows the same error list as **Load JSON**, and the current diagram stays.
+- Errors appear in a dialog on the page: the text can be selected, **Copy** puts the whole message on the clipboard (if the browser refuses, the text is selected for `Ctrl+C`), and **Close** or `Esc` closes it.
 - Without `?lang=`, the language is detected as usual (saved preference, then browser language). Changing only the fragment of an open tab loads the new diagram too.
 - Local copies work the same way: `index.html` opened via `file://`, and HTML files built with `scripts/build.sh` / `build.ps1` (the received diagram replaces the embedded one in that tab; reload without the fragment to see the embedded one again).
 
