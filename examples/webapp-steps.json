@@ -1,0 +1,78 @@
+{
+  "id": "example-webapp-steps",
+  "title": "Photo Upload, Step by Step",
+  "source": {
+    "repo": "example/photos",
+    "files": ["docs/architecture.md"],
+    "note": "Sample that walks through one photo upload with steps"
+  },
+  "groups": [
+    { "id": "g-edge", "label": "Edge" },
+    { "id": "g-app", "label": "Application" },
+    { "id": "g-jobs", "label": "Background Jobs" },
+    { "id": "g-data", "label": "Data" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "Browser", "kind": "actor", "h": 44 },
+    { "id": "cdn", "label": "CDN", "sub": "Static files", "kind": "entry", "group": "g-edge" },
+    { "id": "lb", "label": "Load Balancer", "sub": "TLS", "kind": "entry", "group": "g-edge" },
+    { "id": "web", "label": "web", "sub": "Pages (SSR)", "kind": "service", "group": "g-app" },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-app" },
+    { "id": "queue", "label": "queue", "sub": "Job queue", "kind": "job", "group": "g-jobs" },
+    { "id": "worker", "label": "worker", "sub": "Thumbnails", "kind": "job", "group": "g-jobs" },
+    { "id": "cache", "label": "cache", "sub": "Sessions", "kind": "db", "group": "g-data" },
+    { "id": "db", "label": "database", "sub": "Photos table", "kind": "db", "group": "g-data" },
+    { "id": "store", "label": "object storage", "sub": "Image files", "kind": "db", "group": "g-data" }
+  ],
+  "edges": [
+    { "id": "e-static", "from": "user", "to": "cdn", "label": "Static files" },
+    { "id": "e-https", "from": "user", "to": "lb", "label": "HTTPS" },
+    { "id": "e-page", "from": "lb", "to": "web", "label": "Pages" },
+    { "id": "e-api", "from": "web", "to": "api", "label": "REST" },
+    { "id": "e-session", "from": "api", "to": "cache", "label": "Session" },
+    { "id": "e-original", "from": "api", "to": "store", "label": "PUT original" },
+    { "id": "e-row", "from": "api", "to": "db", "label": "INSERT" },
+    { "id": "e-enqueue", "from": "api", "to": "queue", "label": "Enqueue" },
+    { "id": "e-dequeue", "from": "queue", "to": "worker", "label": "Dequeue" },
+    { "id": "e-thumb", "from": "worker", "to": "store", "label": "PUT thumbnail" },
+    { "id": "e-ready", "from": "worker", "to": "db", "label": "UPDATE ready" }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "title": "Open the page",
+      "text": "The browser gets the page from web through the load balancer, where TLS ends, and the images, styles and scripts from the CDN.\n\nGo on with → or the slider; ← goes back.",
+      "edges": ["e-static", "e-https", "e-page"]
+    },
+    {
+      "id": "sign-in",
+      "title": "Sign in",
+      "text": "web sends the sign-in form to api. api checks the password and keeps the session in cache, so later requests skip the check.",
+      "edges": ["e-api", "e-session"]
+    },
+    {
+      "id": "upload",
+      "title": "Upload a photo",
+      "text": "api stores the original file in object storage first, then adds a row to the photos table.\nThe row says that the thumbnail is not ready yet.",
+      "edges": ["e-api", "e-original", "e-row"]
+    },
+    {
+      "id": "enqueue",
+      "title": "Hand the slow part to a job",
+      "text": "Making a thumbnail takes time, so api puts a job on the queue and answers the browser at once.",
+      "edges": ["e-enqueue"]
+    },
+    {
+      "id": "thumbnail",
+      "title": "Make the thumbnail",
+      "text": "worker takes the job, writes the thumbnail next to the original and marks the row as ready.\n\nRunbook: https://example.com/runbooks/thumbnails",
+      "edges": ["e-dequeue", "e-thumb", "e-ready"]
+    },
+    {
+      "id": "data",
+      "title": "Where the data lives",
+      "text": "cache: sessions only; losing it signs people out, nothing more.\ndatabase: one row per photo.\nobject storage: the image files (originals and thumbnails).",
+      "nodes": ["cache", "db", "store"]
+    }
+  ]
+}

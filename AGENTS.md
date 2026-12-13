@@ -8,7 +8,7 @@ Guidelines for contributors and coding agents working in this repository.
 
 Key paths:
 - `index.html` — Shared editor application (works standalone on GitHub Pages / `file://` and as the build template with `__ARCH_DIAGRAM_JSON__`).
-- `examples/` — Built-in sample diagrams (`ecommerce-layers.json`, `webapp-layers.json`, `webapp.json`, `webapp-before.json`, `webapp-after.json`).
+- `examples/` — Built-in sample diagrams (`ecommerce-layers.json`, `webapp-layers.json`, `webapp.json`, `webapp-before.json`, `webapp-after.json`, `webapp-steps.json`).
 - `assets/compare.html` — Before/after image comparison viewer template (`__ARCH_COMPARE_IMAGES__`).
 - `scripts/build.sh`, `scripts/build.ps1` — Embed a diagram JSON into `index.html` (must stay byte-identical across Bash and PowerShell).
 - `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter (must stay byte-identical across Bash and PowerShell).

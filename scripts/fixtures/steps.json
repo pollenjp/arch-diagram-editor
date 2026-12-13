@@ -1,0 +1,33 @@
+{
+  "id": "steps-test",
+  "title": "手順の試験",
+  "layers": [
+    { "id": "read", "label": "読む", "color": "#2563eb" },
+    { "id": "write", "label": "書く", "color": "#16a34a" }
+  ],
+  "groups": [
+    { "id": "g-app", "label": "アプリ" },
+    { "id": "g-data", "label": "データ" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
+    { "id": "web", "label": "web", "kind": "service", "group": "g-app" },
+    { "id": "api", "label": "api", "kind": "service", "group": "g-app", "detail": "api の説明です。" },
+    { "id": "db", "label": "database", "kind": "db", "group": "g-data", "layers": ["write"] },
+    { "id": "cache", "label": "cache", "kind": "db", "group": "g-data", "layers": ["read"] },
+    { "id": "extra", "label": "外の箱", "kind": "ext" }
+  ],
+  "edges": [
+    ["user", "web", "HTTPS"],
+    { "id": "e-api", "from": "web", "to": "api", "label": "REST" },
+    { "id": "e-db", "from": "api", "to": "db", "label": "SQL", "layers": ["write"] },
+    { "id": "e-cache", "from": "api", "to": "cache", "label": "GET", "layers": ["read"] },
+    { "id": "e-ext", "from": "api", "to": "extra", "label": "外へ" }
+  ],
+  "steps": [
+    { "id": "s1", "title": "ページを開く", "text": "1 行目\n  2 行目 https://example.com/runbook", "nodes": ["user"], "edges": ["e0"] },
+    { "id": "s2", "title": "API を呼ぶ", "text": "web から api へ", "edges": ["e-api"] },
+    { "id": "s3", "nodes": ["db", "db"], "edges": ["e-db"] },
+    { "id": "s4", "title": "まとめ", "text": "箱も線も無い手順" }
+  ]
+}
