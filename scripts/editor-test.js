@@ -1865,7 +1865,7 @@
       [[...sBar().querySelectorAll('[data-sm]')].map(b => b.classList.contains('on')), JSON.parse(localStorage.getItem(VIEW_KEY)).stepMode], [[false, true], 'cur']);
     setMode('cum');
     toStep(3);
-    eq('つまみで手順 3 へ (題の無い手順は「手順 3」)', [count(), name()], ['3 / 4', '手順 3']);
+    eq('つまみで手順 3 へ (題の無い手順は「手順 3」)。最後の 1 つ前なので ▶ はまだ押せる', [count(), name(), next.disabled], ['3 / 4', '手順 3', false]);
     eq('手順 3 (積み上げ)', stepStates(), {
       n: { user: 'past', web: 'past', api: 'cur', db: 'cur', cache: 'dim', extra: 'dim' },
       e: { e0: 'past', 'e-api': 'past', 'e-db': 'cur', 'e-cache': 'dim', 'e-ext': 'dim' },
@@ -2006,6 +2006,13 @@
     document.getElementById('mText').value = JSON.stringify({ ...ex, id: 'steps-reloaded' });
     document.getElementById('mOk').click();
     eq('出した JSON を「JSON を読む」で開き直しても手順が残り、位置は全体から', [META.id, S.steps.length, count(), sBar().hidden], ['steps-reloaded', 4, '0 / 4', false]);
+    toStep(2);
+    document.getElementById('bLoad').click();
+    document.querySelector('input[name="loadMode"][value="replace"]').checked = true;
+    document.getElementById('mText').value = JSON.stringify({ ...ex, steps: [...ex.steps, { id: 's5', title: '足した手順' }] });
+    document.getElementById('mOk').click();
+    eq('「現在の図を上書き」で手順のある JSON を読むと、その手順になり、位置は全体から', [META.id, S.steps.length, count(), dOpen()], ['steps-reloaded', 5, '0 / 5', false]);
+    blur(); key('z', { ctrl: true });
     toStep(2);
     document.getElementById('bLoad').click();
     document.querySelector('input[name="loadMode"][value="replace"]').checked = true;
