@@ -1108,7 +1108,8 @@
   }
 
   // ---- URL fragment (#load= / #file=) suites ----
-  // scripts/test.sh opens these pages with a fragment and replaces window.alert (in <head>) to collect messages into window.__alerts.
+  // scripts/test.sh opens these pages with a fragment and replaces window.alert (in <head>) to collect messages into window.__alerts;
+  // errors are shown in the in-page dialog (#errDialog), so no alert is expected.
   const INCOMING_ID = 'url-incoming';
   const incomingDoc = (extra = {}) => ({
     id: INCOMING_ID, title: 'URL で渡した図',
@@ -1120,6 +1121,9 @@
   const plainPayload = obj => b64u(new TextEncoder().encode(typeof obj === 'string' ? obj : JSON.stringify(obj)));
   const gzipPayload = async obj => b64u(new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
   const alerts = () => window.__alerts || [];
+  const errDlg = () => document.getElementById('errDialog');
+  // Returns the text of the open error dialog and closes it (null when no error is shown).
+  const takeError = () => { const d = errDlg(); if (!d.open) return null; const t = document.getElementById('errText').textContent; document.getElementById('errClose').click(); return t; };
   // Sets location.hash and waits until the editor has handled the hashchange.
   const navHash = h => new Promise(r => {
     window.addEventListener('hashchange', () => setTimeout(() => Promise.resolve(hashLoad).then(r), 0), { once: true });
@@ -1148,19 +1152,66 @@
     // Broken payloads: the current diagram stays, the error list is shown, the fragment is removed
     const before = META.id;
     await navHash('#load=***not-base64***');
-    ok('Broken base64url shows the load error', alerts().length === 1 && alerts()[0].includes(T('loadFailUrl').trim()) && alerts()[0].includes(T('hashB64')), alerts().join(' | '));
+    const dlg = errDlg(), errText = document.getElementById('errText'), errCopy = document.getElementById('errCopy'), errStatus = document.getElementById('errStatus');
+    const e0 = errText.textContent;
+    ok('Broken base64url shows the load error in the error dialog', dlg.open && e0.includes(T('loadFailUrl').trim()) && e0.includes(T('hashB64')), e0);
+    eq('The dialog is modal and labelled', [dlg.matches(':modal'), document.getElementById('errTitle').textContent, errCopy.textContent, document.getElementById('errClose').textContent],
+      [true, T('edlgTitle'), T('edlgCopy'), T('edlgClose')]);
+    eq('Copy has the focus', document.activeElement, errCopy);
+    ok('The message can be selected', getComputedStyle(errText).userSelect !== 'none', getComputedStyle(errText).userSelect);
+    eq('No native alert is used', alerts(), []);
     eq('Broken payload keeps the current diagram', META.id, before);
     ok('Fragment is removed after a failure', hashGone(), location.href);
+    // Copy: the whole message (heading line and list) goes to the clipboard
+    const realWrite = navigator.clipboard && navigator.clipboard.writeText, realExec = document.execCommand;
+    let copied = null;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { copied = t; return Promise.resolve(); } } });
+    await copyError();
+    eq('Copy writes the heading line and the list', copied, e0);
+    ok('Copy puts the heading line first', copied.startsWith(T('loadFailUrl').trim()) && copied.split('\n').length >= 2, copied);
+    eq('Copy says it copied', [errStatus.textContent, dlg.open], [T('edlgCopied'), true]);
+    // Without the clipboard API and the copy command, the text is selected and the user is told to press Ctrl+C
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
+    document.execCommand = () => false;
+    await copyError();
+    eq('Failed copy selects the whole message and says to press Ctrl+C', [getSelection().toString(), errStatus.textContent, errStatus.classList.contains('warn')], [e0, T('edlgCopyFail'), true]);
+    ok('The Ctrl+C hint names Ctrl+C', T('edlgCopyFail').includes('Ctrl+C'), T('edlgCopyFail'));
+    // The copy command as fallback
+    document.execCommand = c => c === 'copy';
+    await copyError();
+    eq('Copy command fallback says it copied', errStatus.textContent, T('edlgCopied'));
+    document.execCommand = realExec;
+    delete navigator.clipboard;
+    ok('navigator.clipboard is restored', !realWrite || navigator.clipboard.writeText === realWrite);
+    // Language switch relabels the dialog
+    setLang('en');
+    eq('Dialog follows the language', [document.getElementById('errTitle').textContent, errCopy.textContent, errStatus.textContent], ['Error', 'Copy', 'Copied']);
+    setLang('ja');
+    // Keys go to the dialog, not to the editor; Esc closes only the dialog
+    const nGroups = S.groups.length;
+    key('g');
+    eq('Editor shortcuts are off while the error is shown', S.groups.length, nGroups);
+    openModal(T('modalLoadTitle'), '', 'load');
+    const loadTa = document.getElementById('mText');
+    showError('x');
+    key('Escape');
+    eq('Esc closes the error and keeps the dialog behind', [dlg.open, document.getElementById('modal').style.display], [false, 'flex']);
+    eq('Focus goes back to where it was', document.activeElement, loadTa);
+    closeModal();
     await navHash('#load=' + b64u(new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5, 6])));
-    ok('Truncated gzip shows the gzip error', (alerts()[1] || '').includes(T('hashGzip', '').trim()), alerts().join(' | '));
+    const e1 = takeError() || '';
+    ok('Truncated gzip shows the gzip error', e1.includes(T('hashGzip', '').trim()), e1);
     await navHash('#load=' + plainPayload('{"nodes": [oops'));
-    ok('Invalid JSON text shows the parse error', (alerts()[2] || '').includes(T('errParse', '').trim()), alerts().join(' | '));
+    const e2 = takeError() || '';
+    ok('Invalid JSON text shows the parse error', e2.includes(T('errParse', '').trim()), e2);
     await navHash('#load=' + plainPayload({ id: 'bad', nodes: [{ id: 'a' }, { id: 'a' }], edges: [['a', 'zz']] }));
-    const a3 = alerts()[3] || '';
+    const a3 = takeError() || '';
     ok('Schema errors are listed like Load JSON (duplicate id, unknown node)', a3.includes('zz') && a3.split('\n').length >= 3, a3);
     eq('Schema errors keep the current diagram', META.id, before);
     await navHash('#load=');
-    ok('Empty #load= shows an error', (alerts()[4] || '').includes(T('hashEmpty')), alerts().join(' | '));
+    const e4 = takeError() || '';
+    ok('Empty #load= shows an error', e4.includes(T('hashEmpty')), e4);
+    eq('Still no native alert', alerts(), []);
 
   }
 
