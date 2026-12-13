@@ -236,14 +236,6 @@ svg#cv.panning{cursor:grabbing}
 #stepName{flex:1 1 110px;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stepName.sb-all{color:var(--muted);font-weight:400}
 #stepBar #stepTextBtn[aria-pressed="true"]:not(:disabled){border-color:var(--step)}
-/* The current step's boxes and lines get a highlighter mark under them. What no shown step is about fades, but stays
-   clickable (unlike lv-dim); steps before the current one keep their normal look while steps add up. */
-.node .sv-hl{fill:var(--step-hl);fill-opacity:var(--step-hl-a);stroke:var(--step);stroke-width:2;pointer-events:none}
-.edge path.sv-hl{fill:none;stroke:var(--step-hl);stroke-opacity:var(--step-hl-a);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.edge.sv-cur path.ln{stroke-width:2.4}
-.edge.sv-cur text{fill:var(--ink)}
-.node.sv-dim,.edge.sv-dim{opacity:.2}
-.grp.sv-dim{opacity:.4}
 .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
 #layerBar button.on .ldot{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);border-color:transparent}
 .lcnt{font-size:11px;opacity:.75}
@@ -256,6 +248,15 @@ svg#cv.panning{cursor:grabbing}
 .node.lv-context rect.ctx-halo{fill:none;stroke:var(--ctx);stroke-width:1.2;stroke-dasharray:4 3;opacity:.65;pointer-events:none}
 .node.lv-context rect.ctx-tag{fill:var(--ctx-bg);stroke:var(--ctx);stroke-width:1;pointer-events:none}
 .node.lv-context text.ctx-tag-t{fill:var(--ctx);font-size:9px;font-weight:700;pointer-events:none}
+/* Steps (after the layer rules, so that an endpoint box outside the shown steps fades too): the current step's boxes and
+   lines get a highlighter mark under them. What no shown step is about fades, but stays clickable (unlike lv-dim); steps
+   before the current one keep their normal look while steps add up. A selected edge keeps its own look. */
+.node .sv-hl{fill:var(--step-hl);fill-opacity:var(--step-hl-a);stroke:var(--step);stroke-width:2;pointer-events:none}
+.edge path.sv-hl{fill:none;stroke:var(--step-hl);stroke-opacity:var(--step-hl-a);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.edge.sv-cur:not(.sel):not(.rel) path.ln{stroke-width:2.4}
+.edge.sv-cur:not(.rel) text{fill:var(--ink)}
+.node.sv-dim,.edge.sv-dim{opacity:.2}
+.grp.sv-dim{opacity:.4}
 #layerModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
 #layerModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px}
 #layerList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:45vh}
@@ -2059,8 +2060,8 @@ function render(){
   const sf=stepFocus(S,stepView);
   S.groups.forEach(g=>{
     const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
-    const gs=sf&&gv!=='dim'?sf.g.get(g.id):'';
-    const G=el('g',{class:'grp'+(sel&&sel.t==='g'&&sel.id===g.id?' sel':'')+(gv==='dim'?' lv-dim':'')+(gs==='dim'?' sv-dim':'')},gL);
+    const gSel=sel&&sel.t==='g'&&sel.id===g.id, gs=sf&&gv!=='dim'&&!gSel?sf.g.get(g.id):'';
+    const G=el('g',{class:'grp'+(gSel?' sel':'')+(gv==='dim'?' lv-dim':'')+(gs==='dim'?' sv-dim':'')},gL);
     el('rect',{class:'gbody',x:g.x,y:g.y,width:g.w,height:g.h,rx:10},G);
     el('rect',{class:'ghead','data-g':g.id,x:g.x,y:g.y,width:g.w,height:28,rx:10},G);
     const t=el('text',{x:g.x+10,y:g.y+18},G);t.textContent=g.label;
@@ -2276,7 +2277,7 @@ function setLang(next){
     else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mOk.textContent=T('modalCopy')}
   }
 }
-function renderAll(){render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
+function renderAll(){clampStep();render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
 
 let fieldSnap=null;
 panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(S):null});
@@ -2548,7 +2549,7 @@ function loadDocument(rawData,opt={}){
   BASE=fingerprint(JSON.stringify(INITIAL));
   hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
   layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
-  stepView={cur:0,mode:'cum',text:true};
+  stepView={cur:0,mode:'cum',text:true};urlStep=null;
   if(opt.restoreSaved){
     loadSavedState();
     loadLayerView();
@@ -2851,8 +2852,8 @@ function setNoticeText(){
 function showNotice(kind){noticeKind=kind;setNoticeText();notice.hidden=false}
 function closeNotice(){notice.hidden=true;savedBase=BASE;save()}
 if(savedBase!==BASE)showNotice('stale');
-document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit()};
-document.getElementById('nKeep').onclick=closeNotice;
+document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit();takeUrlStep(true)};
+document.getElementById('nKeep').onclick=()=>{closeNotice();takeUrlStep(false)};
 
 // ---- Open a diagram passed in the URL fragment (never sent to a server) ----
 //   …/index.html?lang=ja#load=<base64url(gzip(UTF-8 JSON))>   (base64url of plain UTF-8 JSON also works)
@@ -2876,10 +2877,22 @@ function hashParts(h){
 }
 const decodePart=v=>{try{return decodeURIComponent(v)}catch(e){return v}};
 // N from #step=N: 0 (the whole diagram) to the number of steps. Anything else keeps the position and says why.
+// While the notice about saved edits is up, the edits on screen are not the diagram that N belongs to (the one from the
+// URL, or the rebuilt one), so N waits in urlStep for the choice: see takeUrlStep().
+let urlStep=null;
 function applyUrlStep(v){
+  if(!notice.hidden){urlStep=v;return}
   const m=stepsOf(S).length;
   if(!/^\d+$/.test(v)||+v>m){showError(T('stepUrlBad',v,m));return}
   goStep(+v);
+}
+// After the choice on the notice: the diagram from the URL (or the rebuilt one) takes N as usual; kept edits take it only
+// if they have that step (else it is dropped quietly: it was meant for the other diagram).
+function takeUrlStep(fromUrl){
+  const v=urlStep;urlStep=null;
+  if(v==null)return;
+  if(fromUrl)applyUrlStep(v);
+  else if(/^\d+$/.test(v)&&+v<=stepsOf(S).length)goStep(+v);
 }
 function b64urlBytes(s){
   const t=s.replace(/\s+/g,'').replace(/=+$/,'').replace(/-/g,'+').replace(/_/g,'/');
@@ -3275,10 +3288,10 @@ function stepSummaryText(){
 }
 function renderStepBar(){
   const steps=stepsOf(S),m=steps.length;
-  if(stepView.cur>m)stepView.cur=m;
+  clampStep();
   stepBar.hidden=!m;
   if(!m)return;
-  const k=stepView.cur,s=k?steps[k-1]:null,name=s?stepTitle(s,k):T('sbAll');
+  const k=stepView.cur,s=k?steps[k-1]:null,name=s?stepTitle(s,k):T('sbAll'),had=document.activeElement;
   document.getElementById('stepBarTitle').textContent=T('sbTitle');
   [[stepPrev,'sbPrev',k<=0],[stepNext,'sbNext',k>=m]].forEach(([b,t,off])=>{b.disabled=off;b.title=T(t);b.setAttribute('aria-label',T(t))});
   stepRange.max=String(m);stepRange.value=String(k);
@@ -3292,6 +3305,8 @@ function renderStepBar(){
     b.classList.toggle('on',stepView.mode===b.dataset.sm);b.setAttribute('aria-pressed',String(stepView.mode===b.dataset.sm))});
   if(stepTextBtn.dataset.lang!==LANG){stepTextBtn.innerHTML=DOC_ICON+`<span>${esc(T('sbText'))}</span>`;stepTextBtn.dataset.lang=LANG}
   stepTextBtn.title=T('sbTextTip');stepTextBtn.disabled=!k;stepTextBtn.setAttribute('aria-pressed',String(stepView.text));
+  // A button that had the focus and is now disabled (▶ at the last step…) hands it to the slider, so keys keep working.
+  if([stepPrev,stepNext,stepTextBtn].includes(had)&&had.disabled)stepRange.focus({preventScroll:true});
 }
 // Pans (never zooms) so that the current step's nodes come into view: the least move that shows them all, or their
 // middle when they do not fit.
@@ -3305,13 +3320,17 @@ function revealStep(){
   const x=axis(view.x,Math.min(...ns.map(n=>n.x)),Math.max(...ns.map(n=>n.x+n.w)),vw),y=axis(view.y,Math.min(...ns.map(n=>n.y)),Math.max(...ns.map(n=>n.y+n.h)),vh);
   if(x!==view.x||y!==view.y){view.x=x;view.y=y;applyView()}
 }
-// Goes to position k (clamped to 0..M). A node description open in the panel gives way to the new step's text.
+// Goes to position k (clamped to 0..M). A node description open in the panel gives way to the new step's text, and an open
+// Export Image preview is drawn again. Moving also drops a step from the URL that still waits for the notice.
 function goStep(k){
   const m=stepsOf(S).length;k=Math.max(0,Math.min(m,Math.trunc(k)||0));
+  urlStep=null;
   if(k===stepView.cur)return;
   stepView.cur=k;detailFor=null;
   render();renderStepBar();renderDetail();revealStep();
+  if(imgModal.style.display==='flex')openImage();
 }
+function clampStep(){const m=stepsOf(S).length;if(stepView.cur>m)stepView.cur=m}
 stepBar.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||b.disabled)return;
   if(b===stepPrev)goStep(stepView.cur-1);
@@ -3584,7 +3603,7 @@ function renderDetail(){
   const has=html&&detailHasScripts(n.detail), on=has&&scriptsAllowed(n.detail);
   const key=[n.id,html,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
   if(key!==detailKey){
-    detailKey=key;detailBody.textContent='';detailRunReady=performance.now()+DETAIL_RUN_DELAY;
+    detailKey=key;detailBody.textContent='';detailBody.scrollTop=0;detailRunReady=performance.now()+DETAIL_RUN_DELAY;
     const f=html?makeDetailFrame(n.detail):null;
     if(f)detailBody.append(f);
     else{
@@ -3617,7 +3636,7 @@ function renderStepText(wasOpen){
   detailClose.title=T('stepClose');detailClose.setAttribute('aria-label',T('stepClose'));
   const key=['\u0001step',k,s.id,s.title,s.text,LANG].join('\u0000');
   if(key!==detailKey){
-    detailKey=key;detailBody.textContent='';detailBody.classList.remove('dp-html');
+    detailKey=key;detailBody.textContent='';detailBody.classList.remove('dp-html');detailBody.scrollTop=0;
     if(s.text.trim())detailBody.append(detailTextEl(s.text));
     else{const p=document.createElement('div');p.className='dp-text dp-none';p.textContent=T('stepNoText');detailBody.append(p)}
   }

@@ -204,6 +204,7 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
 - **Fields**
   - The two end nodes of an edge in a step count as nodes of that step.
   - A step may leave out any of `title`, `text`, `nodes` and `edges`.
+  - Give the edges that steps point at an explicit `id`: the automatic `e0`, `e1`, … follow the order of `edges` and point at another edge once edges are added or moved.
 - **The step bar**
   - A diagram with steps shows a step bar under the layer bar: ◀, a slider, ▶, the position (`2 / 5`), the step's title, the highlight mode and **Text**.
   - Position 0 is the whole diagram (no step), and positions 1 to the number of steps are the steps.
@@ -214,7 +215,7 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
   - **Cumulative** (the default): the nodes and edges of the current step get a yellow highlighter mark, those of the earlier steps keep their normal look, and everything else fades.
   - **Current only**: only the current step's nodes and edges stand out, and everything else fades, the earlier steps too.
   - A group with no highlighted node inside fades as well.
-  - A step with neither nodes nor edges leaves the diagram as it is, for an introduction or a summary in text only.
+  - A step with neither nodes nor edges highlights nothing of its own: **Current only** then leaves the diagram as it is, and **Cumulative** shows the earlier steps (for an introduction or a summary in text only).
   - Faded nodes and edges can still be clicked, dragged and edited.
   - A selected node, and the edges connected to it, are not faded.
   - Moving to a step pans the canvas (without zooming) to bring the step's nodes into view.

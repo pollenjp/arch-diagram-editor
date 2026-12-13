@@ -65,6 +65,7 @@ How it behaves:
 - The diagram opens like **Load JSON** → *Open as new diagram* (new metadata, custom `kinds` and diff baseline).
 - Once read, the fragment (`#step=` too) is removed from the address bar with `history.replaceState` — also when loading fails — so reloading the page does not load the diagram again. `?lang=` stays.
 - If this browser has saved edits for a diagram with the same `id` that differ from the received one, they are not thrown away: the edits stay on screen and a bar asks you to **Open diagram from URL** (undo with `Ctrl+Z`) or **Keep previous edits**. **Export Diff** compares against the received diagram either way.
+- With `&step=N`, the step waits for that choice: **Open diagram from URL** opens the received diagram at step N, and **Keep previous edits** goes to step N only if your edits have that step. The same goes for `#step=N` on a built HTML file whose embedded diagram changed under saved edits (**Restart from new diagram**).
 - A broken payload or invalid JSON shows the same error list as **Load JSON**, and the current diagram stays.
 - Errors appear in a dialog on the page: the text can be selected, **Copy** puts the whole message on the clipboard (if the browser refuses, the text is selected for `Ctrl+C`), and **Close** or `Esc` closes it.
 - Without `?lang=`, the language is detected as usual (saved preference, then browser language). Changing only the fragment of an open tab loads the new diagram too.
