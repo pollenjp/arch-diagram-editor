@@ -3,7 +3,7 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, detail, detailPhone, compare, comparePhone)
+#   hashSaved, hashFile, hashBuilt, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
@@ -222,6 +222,23 @@ fi
 "${build}" "${fixtures}/detail.json" "${work}/detail-phone.html" >/dev/null
 inject "${work}/detail-phone.html" detailPhone
 run_page detailPhone "${work}/detail-phone.html" "?lang=ja" 500,812
+
+# 9d. Steps (top-level "steps", scripts/fixtures/steps.json): reading and checking steps, the step bar (buttons, ← →,
+#     slider), cumulative / current-only highlighting, the step text in the description panel, layers, deleting, Export
+#     JSON / Diff / Image (steps); #step=N alone and with #load= / #file=, also behind the notice for saved edits of the
+#     same id (stepsHash) and of an older build (stepsStale); the phone layout (stepsPhone).
+"${build}" "${fixtures}/steps.json" "${work}/steps.html" >/dev/null
+inject "${work}/steps.html" steps
+run_page steps "${work}/steps.html" "?lang=ja"
+"${build}" "${fixtures}/steps.json" "${work}/steps-hash.html" >/dev/null
+inject "${work}/steps-hash.html" stepsHash "${capture_alerts}"
+run_page stepsHash "${work}/steps-hash.html" "?lang=ja#step=2"
+"${build}" "${fixtures}/steps.json" "${work}/steps-stale.html" >/dev/null
+inject "${work}/steps-stale.html" stepsStale "${capture_alerts}localStorage.setItem('arch-diagram-editor:steps-test',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
+run_page stepsStale "${work}/steps-stale.html" "?lang=ja#step=2"
+"${build}" "${fixtures}/steps.json" "${work}/steps-phone.html" >/dev/null
+inject "${work}/steps-phone.html" stepsPhone
+run_page stepsPhone "${work}/steps-phone.html" "?lang=ja" 500,812
 
 # 10. Headless export CLI tests
 echo "## export"

@@ -10,28 +10,32 @@
   --group:rgba(255,255,255,.55); --groupline:#94a3b8;
   --s-new:#16a34a; --s-change:#ea580c; --s-remove:#dc2626; --rel:#0891b2; --ctx:#0891b2; --ctx-bg:#ecfeff;
   --safe:#15803d; --safe-bg:#f0fdf4; --safe-line:#86efac; --veil:rgba(255,255,255,.88); --pop-shadow:0 8px 24px rgba(15,23,42,.16);
+  --step:#ca8a04; --step-hl:#facc15; --step-hl-a:.42;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0f141b; --panel:#171e28; --ink:#e2e8f0; --muted:#94a3b8; --line:#2b3544; --edge:#94a3b8; --accent:#60a5fa;
     --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
     --safe:#4ade80; --safe-bg:rgba(74,222,128,.1); --safe-line:rgba(74,222,128,.4); --veil:rgba(23,30,40,.88); --pop-shadow:0 8px 24px rgba(0,0,0,.5);
+    --step:#facc15; --step-hl:#facc15; --step-hl-a:.24;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0f141b; --panel:#171e28; --ink:#e2e8f0; --muted:#94a3b8; --line:#2b3544; --edge:#94a3b8; --accent:#60a5fa;
   --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
   --safe:#4ade80; --safe-bg:rgba(74,222,128,.1); --safe-line:rgba(74,222,128,.4); --veil:rgba(23,30,40,.88); --pop-shadow:0 8px 24px rgba(0,0,0,.5);
+  --step:#facc15; --step-hl:#facc15; --step-hl-a:.24;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:13px}
-#app{display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:1fr 300px;height:100vh;--detail-w:clamp(280px,30vw,480px)}
-/* The canvas, the description panel (while open) and the side panel always sit in the 1fr row, also when the layer bar is hidden. */
-#canvasWrap{grid-row:3;grid-column:1}
-#panel{grid-row:3;grid-column:-2/-1}
+#app{display:grid;grid-template-rows:auto auto auto 1fr;grid-template-columns:1fr 300px;height:100vh;--detail-w:clamp(280px,30vw,480px)}
+/* Rows: header, layer bar, step bar, then the 1fr row. The canvas, the description panel (while open) and the side panel
+   always sit in the 1fr row, also when the layer bar or the step bar is hidden. */
+#canvasWrap{grid-row:4;grid-column:1}
+#panel{grid-row:4;grid-column:-2/-1}
 #app.detail-open{grid-template-columns:minmax(0,1fr) var(--detail-w) 300px}
 /* Header: title | one-line toolbar | expand button | LOCAL ONLY + LANG; tools that do not fit wait in the overflow row below. */
-header{grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
+header{grid-row:1;grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
   grid-template-areas:"title tools more end" "over over over over";align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{grid-area:title;min-width:0;max-width:clamp(8em,22vw,22em);margin:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button,header select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
@@ -99,7 +103,7 @@ aside textarea.detail-src{min-height:120px}
 aside textarea.mono{font:12px/1.5 ui-monospace,Consolas,monospace}
 aside .detail-hint{color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
 /* Node description panel: opens right of the canvas only when a node with a description is clicked. */
-#detailPanel{grid-row:3;grid-column:2;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+#detailPanel{grid-row:4;grid-column:2;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
 #detailPanel[hidden]{display:none}
 .dp-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line)}
 .dp-head h2{flex:1;min-width:0;margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -113,6 +117,7 @@ aside .detail-hint{color:var(--muted);font-size:11px;line-height:1.5;margin-top:
 #detailBody.dp-html{overflow:hidden}
 .dp-text{margin:0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;tab-size:4}
 .dp-text a{color:var(--accent)}
+.dp-text.dp-none{color:var(--muted)}
 .dp-warn{margin:12px 14px 0;padding:6px 10px;border:1px solid var(--s-change);border-radius:6px;font-size:12px;line-height:1.6}
 #detailFrame{display:block;width:100%;height:100%;border:0;background:var(--panel)}
 /* Shown above the frame only for an HTML description with scripts: Run scripts / Stop scripts and what running them risks. */
@@ -205,18 +210,32 @@ svg#cv.panning{cursor:grabbing}
 #dropOverlay .drop-box{background:var(--panel);border:2px dashed var(--accent);border-radius:14px;padding:28px 40px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px}
 #dropOverlay strong{font-size:16px;color:var(--accent)}
 #dropOverlay span{font-size:12px;color:var(--muted)}
-@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}
   #hint.idle{display:none}
-  /* No room for a third column: the description panel covers the canvas row, the side panel stays below. */
-  #app.detail-open{grid-template-columns:1fr} #panel{grid-row:4;grid-column:1} #detailPanel{grid-column:1;z-index:3;border-left:0}}
+  /* No room for a third column: a node description covers the canvas row, the side panel stays below. The text of a step
+     takes the side panel's row instead, so that the highlighted boxes stay in view. */
+  #app.detail-open{grid-template-columns:1fr} #panel{grid-row:5;grid-column:1} #detailPanel{grid-column:1;z-index:3;border-left:0}
+  #detailPanel.dp-step{grid-row:5;border-top:1px solid var(--line)}}
 /* ---- Layer management ---- */
-#layerBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+#layerBar{grid-row:2;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
 #layerBar[hidden]{display:none}
-#layerBar .lb-title{color:var(--muted);font-weight:700;margin-right:2px}
-#layerBar button{padding:3px 9px;font-size:12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
-#layerBar .lb-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-#layerBar .lb-seg button{border:0;border-radius:0;padding:3px 8px}
-#layerBar .lb-seg button+button{border-left:1px solid var(--line)}
+:is(#layerBar,#stepBar) .lb-title{color:var(--muted);font-weight:700;margin-right:2px}
+:is(#layerBar,#stepBar) button{padding:3px 9px;font-size:12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
+:is(#layerBar,#stepBar) .lb-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+:is(#layerBar,#stepBar) .lb-seg button{border:0;border-radius:0;padding:3px 8px}
+:is(#layerBar,#stepBar) .lb-seg button+button{border-left:1px solid var(--line)}
+/* ---- Steps (a diagram with "steps"): ◀ slider ▶, the step's name, how steps are highlighted, the step text ---- */
+#stepBar{grid-row:3;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+#stepBar[hidden]{display:none}
+#stepBar button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+#stepBar :is(button,input):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#stepBar :is(#stepPrev,#stepNext){width:30px;height:26px;padding:0;justify-content:center}
+#stepBar :is(#stepPrev,#stepNext) svg{width:12px;height:12px}
+#stepRange{flex:1 1 140px;min-width:90px;max-width:360px;margin:0;accent-color:var(--step)}
+#stepCount{min-width:3.6em;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#stepName{flex:1 1 110px;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stepName.sb-all{color:var(--muted);font-weight:400}
+#stepBar #stepTextBtn[aria-pressed="true"]:not(:disabled){border-color:var(--step)}
 .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
 #layerBar button.on .ldot{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);border-color:transparent}
 .lcnt{font-size:11px;opacity:.75}
@@ -229,6 +248,15 @@ svg#cv.panning{cursor:grabbing}
 .node.lv-context rect.ctx-halo{fill:none;stroke:var(--ctx);stroke-width:1.2;stroke-dasharray:4 3;opacity:.65;pointer-events:none}
 .node.lv-context rect.ctx-tag{fill:var(--ctx-bg);stroke:var(--ctx);stroke-width:1;pointer-events:none}
 .node.lv-context text.ctx-tag-t{fill:var(--ctx);font-size:9px;font-weight:700;pointer-events:none}
+/* Steps (after the layer rules, so that an endpoint box outside the shown steps fades too): the current step's boxes and
+   lines get a highlighter mark under them. What no shown step is about fades, but stays clickable (unlike lv-dim); steps
+   before the current one keep their normal look while steps add up. A selected edge keeps its own look. */
+.node .sv-hl{fill:var(--step-hl);fill-opacity:var(--step-hl-a);stroke:var(--step);stroke-width:2;pointer-events:none}
+.edge path.sv-hl{fill:none;stroke:var(--step-hl);stroke-opacity:var(--step-hl-a);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.edge.sv-cur:not(.sel):not(.rel) path.ln{stroke-width:2.4}
+.edge.sv-cur:not(.rel) text{fill:var(--ink)}
+.node.sv-dim,.edge.sv-dim{opacity:.2}
+.grp.sv-dim{opacity:.4}
 #layerModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
 #layerModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px}
 #layerList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:45vh}
@@ -284,6 +312,16 @@ svg#cv.panning{cursor:grabbing}
     </div>
   </header>
   <div id="layerBar" hidden></div>
+  <div id="stepBar" role="group" aria-labelledby="stepBarTitle" hidden>
+    <span class="lb-title" id="stepBarTitle"></span>
+    <button type="button" id="stepPrev"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3L5 8l6 5z" fill="currentColor"/></svg></button>
+    <input type="range" id="stepRange" min="0" max="0" step="1" value="0">
+    <button type="button" id="stepNext"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg></button>
+    <span id="stepCount"></span>
+    <span id="stepName" aria-live="polite"></span>
+    <span class="lb-seg" id="stepMode"><button type="button" data-sm="cum"></button><button type="button" data-sm="cur"></button></span>
+    <button type="button" id="stepTextBtn" aria-pressed="true"></button>
+  </div>
   <div id="canvasWrap"><svg id="cv"></svg>
     <div id="topBars">
       <div id="fileBar" hidden role="region" aria-labelledby="fbTitle">
@@ -390,7 +428,8 @@ const I18N={
       'webapp-layers':'Web アプリ (レイヤー付き)',
       'webapp':'Web アプリ (基本)',
       'webapp-before':'Web アプリ (変更前)',
-      'webapp-after':'Web アプリ (変更後)'
+      'webapp-after':'Web アプリ (変更後)',
+      'webapp-steps':'Web アプリ (手順つき)'
     },
     hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
     hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
@@ -426,6 +465,7 @@ const I18N={
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
+      +'・手順 (steps) のある図は、上の手順のバー (◀ ▶・つまみ・← → キー) で 1 つずつ辿れる。手順の本文は図の右に出る<br>'
       +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (すべてブラウザ内で完結し、外部送信は一切ありません)<br>'
       +'・Delete で消す、Ctrl+Z で戻す<br>・手を入れたら「変更点を出す」でコピーして会話に貼ってください<br>・状態はこのブラウザに自動で残ります',
     multiTitle:n=>`${n} 個のノードを選択中`,
@@ -456,6 +496,15 @@ const I18N={
     detailStopTitle:'許可を取り消して、スクリプトを止めます',
     detailScriptsRisk:'スクリプトはこの枠の中だけで動き、図・このページの保存・ほかの箱には触れません。ただし、枠の中の物と開いたことを外へ送れ (枠ごと別のアドレスへ移るなど)、偽の画面やほかのサイトも出せます。信頼できる説明だけで動かしてください。',
     detailFailed:'この HTML は安全に出せなかったので、文字のまま出しています。',
+    sbTitle:'手順:', sbPrev:'前の手順 (←)', sbNext:'次の手順 (→)', sbRange:'手順 (0 は全体)', sbAll:'全体 (→ で手順 1 へ)',
+    sbUntitled:k=>`手順 ${k}`, sbModeTip:'手順の強め方', sbCum:'積み上げ', sbCumTip:'手順 1 から今の手順までを強め、今の手順はさらに目立たせる',
+    sbCur:'今だけ', sbCurTip:'今の手順だけを強める', sbText:'本文', sbTextTip:'手順の本文を図の右に出す・閉じる',
+    stepBadge:(k,m)=>`手順 ${k} / ${m}`, stepClose:'手順の本文を閉じる', stepNoText:'この手順に本文はありません。',
+    stepHidden:n=>`この手順の箱・線のうち ${n} 個は、レイヤーの絞り込みで薄くしているか隠しています。`,
+    stepSum:(k,m,t,cum)=>`手順: ${k} / ${m}「${t}」(${cum?'積み上げ':'今だけ'})。`,
+    stepUrlBad:(v,m)=>m?`URL の #step= の「${v}」は使えません。0 (全体) から ${m} (手順の数) までの整数にしてください。`
+      :`URL の #step= の「${v}」は使えません。この図には手順 (steps) がありません。`,
+    legendStep:'今の手順の箱・線',
     legendCtx:'端点 (線の接続先として自動表示)',
     modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
     modalDiffTitle:'変更点 (会話に貼ってください)', modalJsonTitle:'今の図の JSON', modalLoadTitle:'JSON を読み込む (.json ファイル選択 / 貼付け)',
@@ -498,6 +547,9 @@ const I18N={
     diffEmptyGroup:'(空)', diffSep:'、',
     diffHasDetail:'説明あり', diffDetailAdd:'説明を足した', diffDetailDel:'説明を消した', diffDetailChg:'説明を変えた',
     diffDetailFmt:(a,b)=>`説明の形式 ${a}→${b}`,
+    diffSecSteps:'手順', diffStepTitle:(a,b)=>`題「${a}」→「${b}」`, diffStepText:'本文を変えた',
+    diffStepNodesDel:s=>`箱を外した: ${s}`, diffStepNodesAdd:s=>`箱を足した: ${s}`,
+    diffStepEdgesDel:s=>`線を外した: ${s}`, diffStepEdgesAdd:s=>`線を足した: ${s}`, diffStepOrder:'手順の順を変えた',
     errTitle:'図の JSON に誤りがあります', errGuide:'図の JSON を直して、HTML を組み直すか再度読み込んでください。',
     errParse:m=>'図の JSON を読めません: '+m,
     errObj:'図の JSON は { … } のオブジェクトにしてください',
@@ -516,6 +568,13 @@ const I18N={
     errLayout:v=>`layout は "lr" か "keep" にしてください (今は ${v})`,
     errKeepPos:id=>`layout が "keep" なのに「${id}」に x・y がありません`,
     errFrame:v=>`frame は {"x", "y", "w", "h"} の数にしてください (w・h は 0 より大きく。今は ${v})`,
+    errStepsArr:'steps (手順) は配列にしてください',
+    errStepObj:i=>`手順の ${i} 番目は { … } のオブジェクトにしてください`,
+    errStepStr:(id,k)=>`手順「${id}」の ${k} は文字列にしてください`,
+    errStepArr:(id,k)=>`手順「${id}」の ${k} は配列にしてください`,
+    errStepNode:(id,r)=>`手順「${id}」の nodes の「${r}」は nodes にありません`,
+    errStepEdge:(id,r)=>`手順「${id}」の edges の「${r}」は edges にありません (id の無い線は e0, e1, … です)`,
+    whatSteps:'steps (手順) ',
     whatLayers:'layers (レイヤー) ', whatGroups:'groups (グループ) ', whatNodes:'nodes (箱) ', whatEdges:'edges (線) ',
     whatNode:'箱', whatEdge:'線'
   },
@@ -547,7 +606,8 @@ const I18N={
       'webapp-layers':'Web App (With Layers)',
       'webapp':'Web App (Basic)',
       'webapp-before':'Web App (Before)',
-      'webapp-after':'Web App (After)'
+      'webapp-after':'Web App (After)',
+      'webapp-steps':'Web App (With Steps)'
     },
     hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
     hintConnectSrc:'Click source node (Esc to cancel)',
@@ -584,6 +644,7 @@ const I18N={
       +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
       +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
+      +'• In a diagram with steps, walk through it one step at a time with the step bar above (◀ ▶, the slider, or ← →); the step text opens right of the diagram.<br>'
       +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
       +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (100% local in your browser — nothing is uploaded).<br>'
       +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
@@ -615,6 +676,15 @@ const I18N={
     detailStopTitle:'Take the permission back and stop the scripts',
     detailScriptsRisk:'Scripts run only inside this frame and cannot touch the diagram, the storage of this page or other nodes. But they can send what is in the frame, and the fact that you opened it, to other sites (for example by moving the frame to another address), and they can show fake screens or another site in the frame. Run only descriptions you trust.',
     detailFailed:'This HTML could not be shown safely, so it is shown as plain text.',
+    sbTitle:'Steps:', sbPrev:'Previous step (←)', sbNext:'Next step (→)', sbRange:'Step (0 is the whole diagram)', sbAll:'Whole diagram (→ for step 1)',
+    sbUntitled:k=>`Step ${k}`, sbModeTip:'How steps are highlighted', sbCum:'Cumulative', sbCumTip:'Highlight steps 1 to the current one; the current step stands out most',
+    sbCur:'Current only', sbCurTip:'Highlight only the current step', sbText:'Text', sbTextTip:'Show or hide the step text right of the diagram',
+    stepBadge:(k,m)=>`Step ${k} / ${m}`, stepClose:'Close the step text', stepNoText:'This step has no text.',
+    stepHidden:n=>`${n} of this step's nodes and edges are dimmed or hidden by the layer filter.`,
+    stepSum:(k,m,t,cum)=>`Step: ${k} / ${m} "${t}" (${cum?'cumulative':'current only'}).`,
+    stepUrlBad:(v,m)=>m?`The #step= value "${v}" in the URL cannot be used: give a whole number from 0 (the whole diagram) to ${m} (the number of steps).`
+      :`The #step= value "${v}" in the URL cannot be used: this diagram has no steps.`,
+    legendStep:'Current step',
     legendCtx:'Endpoint (auto-shown for active edges)',
     modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
     modalDiffTitle:'Changes (Markdown)', modalJsonTitle:'Current Diagram JSON', modalLoadTitle:'Load JSON (Choose .json file or paste)',
@@ -657,6 +727,9 @@ const I18N={
     diffEmptyGroup:'(empty)', diffSep:', ',
     diffHasDetail:'has a description', diffDetailAdd:'description added', diffDetailDel:'description removed', diffDetailChg:'description changed',
     diffDetailFmt:(a,b)=>`Description format ${a} → ${b}`,
+    diffSecSteps:'Steps', diffStepTitle:(a,b)=>`Title "${a}" → "${b}"`, diffStepText:'text changed',
+    diffStepNodesDel:s=>`nodes removed: ${s}`, diffStepNodesAdd:s=>`nodes added: ${s}`,
+    diffStepEdgesDel:s=>`edges removed: ${s}`, diffStepEdgesAdd:s=>`edges added: ${s}`, diffStepOrder:'step order changed',
     errTitle:'Invalid Diagram JSON', errGuide:'Fix the diagram JSON and rebuild or reload it.',
     errParse:m=>'Failed to parse diagram JSON: '+m,
     errObj:'Diagram JSON must be an object { … }',
@@ -675,6 +748,13 @@ const I18N={
     errLayout:v=>`"layout" must be "lr" or "keep" (got ${v})`,
     errKeepPos:id=>`layout is "keep" but "${id}" is missing x/y coordinates`,
     errFrame:v=>`"frame" must be {"x","y","w","h"} with w > 0 and h > 0 (got ${v})`,
+    errStepsArr:'"steps" must be an array',
+    errStepObj:i=>`steps item #${i} must be an object { … }`,
+    errStepStr:(id,k)=>`Step "${id}": "${k}" must be a string`,
+    errStepArr:(id,k)=>`Step "${id}": "${k}" must be an array`,
+    errStepNode:(id,r)=>`Step "${id}": node "${r}" is not defined in "nodes"`,
+    errStepEdge:(id,r)=>`Step "${id}": edge "${r}" is not defined in "edges" (edges without an id are e0, e1, …)`,
+    whatSteps:'steps',
     whatLayers:'layers', whatGroups:'groups', whatNodes:'nodes', whatEdges:'edges',
     whatNode:'Node', whatEdge:'Edge'
   }
@@ -917,6 +997,54 @@ const SAMPLES=[
         {id:'user-store',from:'user',to:'store',label:'署名付き URL',dashed:true,pts:[{x:125,y:15},{x:1320,y:15},{x:1320,y:195}]}
       ]
     }
+  },
+  {
+    id:'webapp-steps',
+    autoRoute:true,
+    data:{
+      id:'example-webapp-steps',
+      title:'Photo Upload, Step by Step',
+      source:{repo:'example/photos',files:['docs/architecture.md'],note:'Sample that walks through one photo upload with steps'},
+      groups:[
+        {id:'g-edge',label:'Edge'},
+        {id:'g-app',label:'Application'},
+        {id:'g-jobs',label:'Background Jobs'},
+        {id:'g-data',label:'Data'}
+      ],
+      nodes:[
+        {id:'user',label:'Browser',kind:'actor',h:44},
+        {id:'cdn',label:'CDN',sub:'Static files',kind:'entry',group:'g-edge'},
+        {id:'lb',label:'Load Balancer',sub:'TLS',kind:'entry',group:'g-edge'},
+        {id:'web',label:'web',sub:'Pages (SSR)',kind:'service',group:'g-app'},
+        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-app'},
+        {id:'queue',label:'queue',sub:'Job queue',kind:'job',group:'g-jobs'},
+        {id:'worker',label:'worker',sub:'Thumbnails',kind:'job',group:'g-jobs'},
+        {id:'cache',label:'cache',sub:'Sessions',kind:'db',group:'g-data'},
+        {id:'db',label:'database',sub:'Photos table',kind:'db',group:'g-data'},
+        {id:'store',label:'object storage',sub:'Image files',kind:'db',group:'g-data'}
+      ],
+      edges:[
+        {id:'e-static',from:'user',to:'cdn',label:'Static files'},
+        {id:'e-https',from:'user',to:'lb',label:'HTTPS'},
+        {id:'e-page',from:'lb',to:'web',label:'Pages'},
+        {id:'e-api',from:'web',to:'api',label:'REST'},
+        {id:'e-session',from:'api',to:'cache',label:'Session'},
+        {id:'e-original',from:'api',to:'store',label:'PUT original'},
+        {id:'e-row',from:'api',to:'db',label:'INSERT'},
+        {id:'e-enqueue',from:'api',to:'queue',label:'Enqueue'},
+        {id:'e-dequeue',from:'queue',to:'worker',label:'Dequeue'},
+        {id:'e-thumb',from:'worker',to:'store',label:'PUT thumbnail'},
+        {id:'e-ready',from:'worker',to:'db',label:'UPDATE ready'}
+      ],
+      steps:[
+        {id:'open',title:'Open the page',text:'The browser gets the page from web through the load balancer, where TLS ends, and the images, styles and scripts from the CDN.\n\nGo on with → or the slider; ← goes back.',edges:['e-static','e-https','e-page']},
+        {id:'sign-in',title:'Sign in',text:'web sends the sign-in form to api. api checks the password and keeps the session in cache, so later requests skip the check.',edges:['e-api','e-session']},
+        {id:'upload',title:'Upload a photo',text:'api stores the original file in object storage first, then adds a row to the photos table.\nThe row says that the thumbnail is not ready yet.',edges:['e-api','e-original','e-row']},
+        {id:'enqueue',title:'Hand the slow part to a job',text:'Making a thumbnail takes time, so api puts a job on the queue and answers the browser at once.',edges:['e-enqueue']},
+        {id:'thumbnail',title:'Make the thumbnail',text:'worker takes the job, writes the thumbnail next to the original and marks the row as ready.\n\nRunbook: https://example.com/runbooks/thumbnails',edges:['e-dequeue','e-thumb','e-ready']},
+        {id:'data',title:'Where the data lives',text:'cache: sessions only; losing it signs people out, nothing more.\ndatabase: one row per photo.\nobject storage: the image files (originals and thumbnails).',nodes:['cache','db','store']}
+      ]
+    }
   }
 ];
 
@@ -988,6 +1116,31 @@ function normDetail(n,r,id,errs){
   const f=n.detailFormat;
   if(f!=null&&f!==''&&f!=='text'){if(f==='html')r.detailFormat='html';else errs.push(T('errDetailFormat',id,JSON.stringify(f)))}
 }
+// Steps (optional, top level): a walk through the diagram, one step at a time. Each step keeps all five keys (id, title,
+// text, nodes, edges) so its shape is fixed; repeated references count once. An empty list or none at all gives null,
+// so a diagram without steps normalizes exactly as before (same saved-edits base). nIds / eIds: the node and edge ids
+// (edges without an id are e0, e1, … by their place in "edges").
+function normSteps(raw,nIds,eIds,errs){
+  if(raw==null)return null;
+  if(!Array.isArray(raw)){errs.push(T('errStepsArr'));return null}
+  const out=[],seen=new Set();
+  raw.forEach((s,i)=>{
+    if(!s||typeof s!=='object'||Array.isArray(s)){errs.push(T('errStepObj',i+1));return}
+    const id=String(s.id??''),r={id,title:'',text:'',nodes:[],edges:[]},name=id||'#'+(i+1);
+    if(!id)errs.push(T('errNoId',T('whatSteps'),i+1));else if(seen.has(id))errs.push(T('errDupId',T('whatSteps'),id));
+    seen.add(id);
+    ['title','text'].forEach(k=>{if(s[k]==null)return;if(typeof s[k]!=='string')errs.push(T('errStepStr',name,k));else r[k]=s[k]});
+    [['nodes',nIds,'errStepNode'],['edges',eIds,'errStepEdge']].forEach(([k,ids,msg])=>{
+      const v=s[k];if(v==null)return;
+      if(!Array.isArray(v)){errs.push(T('errStepArr',name,k));return}
+      const got=new Set();
+      v.forEach(x=>{const ref=String(x??'');if(!ref||got.has(ref))return;got.add(ref);
+        if(ids.has(ref))r[k].push(ref);else errs.push(T(msg,name,ref))});
+    });
+    out.push(r);
+  });
+  return out.length?out:null;
+}
 function normalize(d,kinds){
   const errs=[];
   if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
@@ -1019,6 +1172,7 @@ function normalize(d,kinds){
   nodes.forEach(n=>{if(!kinds[n.kind])errs.push(T('errKindUnknown',n.id,n.kind,Object.keys(kinds).join(', ')));
     if(n.group&&!gIds.has(n.group))errs.push(T('errGroupUnknown',n.id,n.group))});
   edges.forEach(e=>{[e.from,e.to].forEach(id=>{if(!nIds.has(id))errs.push(T('errEdgeNode',e.id,e.from,e.to,id))})});
+  const steps=normSteps(d.steps,nIds,new Set(edges.map(e=>e.id)),errs);
   const hasPos=o=>isNum(o.x)&&isNum(o.y);
   const layout=d.layout??([...nodes,...groups].every(hasPos)?'keep':'lr');
   if(layout!=='lr'&&layout!=='keep')errs.push(T('errLayout',JSON.stringify(layout)));
@@ -1026,6 +1180,7 @@ function normalize(d,kinds){
   if(d.frame!=null&&!okFrame(d.frame))errs.push(T('errFrame',JSON.stringify(d.frame)));
   if(errs.length)throw errs;
   const st=layers.length?{groups,nodes,edges,layers}:{groups,nodes,edges};
+  if(steps)st.steps=steps;
   if(layout==='lr'){
     const byG=new Map(groups.map(g=>[g.id,g]));
     layoutLR(st,{order:'array',member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
@@ -1901,9 +2056,12 @@ function render(){
     el('path',{d:'M0,0 L10,5 L0,10 z',fill:col},m)}return lMark.get(col)};
   const lMap=new Map((S.layers||[]).map(l=>[l.id,l]));
   const gL=el('g',{},cv), eL=el('g',{},cv), nL=el('g',{},cv), handles=[], SN=selNodes();
+  // Steps work on what the layers show: what a layer dims or hides stays as it is.
+  const sf=stepFocus(S,stepView);
   S.groups.forEach(g=>{
     const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
-    const G=el('g',{class:'grp'+(sel&&sel.t==='g'&&sel.id===g.id?' sel':'')+(gv==='dim'?' lv-dim':'')},gL);
+    const gSel=sel&&sel.t==='g'&&sel.id===g.id, gs=sf&&gv!=='dim'&&!gSel?sf.g.get(g.id):'';
+    const G=el('g',{class:'grp'+(gSel?' sel':'')+(gv==='dim'?' lv-dim':'')+(gs==='dim'?' sv-dim':'')},gL);
     el('rect',{class:'gbody',x:g.x,y:g.y,width:g.w,height:g.h,rx:10},G);
     el('rect',{class:'ghead','data-g':g.id,x:g.x,y:g.y,width:g.w,height:28,rx:10},G);
     const t=el('text',{x:g.x+10,y:g.y+18},G);t.textContent=g.label;
@@ -1923,8 +2081,11 @@ function render(){
     const isSel=sel&&sel.t==='e'&&sel.id===e.id;
     const isRel=ev!=='dim'&&(SN.has(e.from)||SN.has(e.to));
     const p1=poly[0], p2=poly[poly.length-1];
-    const G=el('g',{class:`edge st-${e.status}`+(e.dashed?' dash':'')+(isSel?' sel':'')+(isRel?' rel':'')+(ev==='dim'?' lv-dim':''),'data-e':e.id},eL);
+    // A selected edge, and the edges of selected nodes, are not faded by the steps.
+    const es=sf&&ev!=='dim'?sf.e.get(e.id)||'dim':'', sv=es==='dim'&&(isSel||isRel)?'':es;
+    const G=el('g',{class:`edge st-${e.status}`+(e.dashed?' dash':'')+(isSel?' sel':'')+(isRel?' rel':'')+(ev==='dim'?' lv-dim':'')+(sv?' sv-'+sv:''),'data-e':e.id},eL);
     const d='M'+poly.map(q=>`${q.x},${q.y}`).join(' L');
+    if(sv==='cur')el('path',{class:'sv-hl',d},G);
     const lCol=!isSel&&!isRel?layerColorOf(S,e,vis.lv):null;
     const mk=isSel?'arrSel':isRel?'arrRel':{new:'arrNew',change:'arrChg',remove:'arrRm'}[e.status]||(lCol?layerMarker(lCol):'arr');
     const lp={class:'ln',d,'marker-end':`url(#${mk})`};if(lCol)lp.style=`stroke:${lCol}`;
@@ -1942,8 +2103,12 @@ function render(){
     const nv=vis.nodes.get(n.id)||'normal';if(nv==='hide')return;
     let cls=`node st-${n.status}`;if(SN.has(n.id))cls+=' sel';if(connectSrc===n.id||(drag&&drag.kind==='end'&&drag.hover===n.id))cls+=' src';
     if(nv==='dim')cls+=' lv-dim';else if(nv==='context')cls+=' lv-context';
+    // Selected nodes are not faded by the steps.
+    const ns=sf&&nv!=='dim'?sf.n.get(n.id)||'dim':'', sv=ns==='dim'&&SN.has(n.id)?'':ns;
+    if(sv)cls+=' sv-'+sv;
     const G=el('g',{class:cls,'data-n':n.id,style:'cursor:move'},nL);
     const rx=KINDS[n.kind]?.round?18:8;
+    if(sv==='cur')el('rect',{class:'sv-hl',x:n.x-6,y:n.y-6,width:n.w+12,height:n.h+12,rx:rx+6},G);
     if(nv==='context')el('rect',{class:'ctx-halo',x:n.x-3,y:n.y-3,width:n.w+6,height:n.h+6,rx:rx+2},G);
     el('rect',{class:'body',x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:cssv((KINDS[n.kind]||Object.values(KINDS)[0]).v)},G);
     const lines=(n.sub||'').split('\n').filter(Boolean), total=1+lines.length, cy=n.y+n.h/2-(total-1)*8;
@@ -2028,9 +2193,10 @@ function renderPanel(){
 }
 function legend(){
   const ctxNote=S.layers&&S.layers.length?`<br><span class="sw" style="border:2px dashed var(--ctx);background:var(--ctx-bg)"></span>${esc(T('legendCtx'))}`:'';
+  const stepNote=stepsOf(S).length?`<br><span class="sw" style="border:2px solid var(--step);background:var(--step-hl)"></span>${esc(T('legendStep'))}`:'';
   const st=statusMap();
   return `<div class="legend">${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}
-  <br><span class="sw" style="border:2px solid var(--s-new)"></span>${esc(st.new)} <span class="sw" style="border:2px solid var(--s-change)"></span>${esc(st.change)} <span class="sw" style="border:2px dashed var(--s-remove)"></span>${esc(st.remove)}${ctxNote}
+  <br><span class="sw" style="border:2px solid var(--s-new)"></span>${esc(st.new)} <span class="sw" style="border:2px solid var(--s-change)"></span>${esc(st.change)} <span class="sw" style="border:2px dashed var(--s-remove)"></span>${esc(st.remove)}${ctxNote}${stepNote}
   </div>`;
 }
 function updateTitle(){
@@ -2111,7 +2277,7 @@ function setLang(next){
     else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mOk.textContent=T('modalCopy')}
   }
 }
-function renderAll(){render();renderPanel();renderLayerBar();syncDetail()}
+function renderAll(){clampStep();render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
 
 let fieldSnap=null;
 panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(S):null});
@@ -2157,12 +2323,19 @@ function duplicate(){
   renderAll(); if(gsel)fit();
 }
 function delSel(){
-  if(sel&&sel.t==='m'){push();S.nodes=S.nodes.filter(n=>!multi.has(n.id));S.edges=S.edges.filter(e=>!multi.has(e.from)&&!multi.has(e.to));if(autoRoute)autoRouteEdges(S);multi=new Set();sel=null;renderAll();return}
+  if(sel&&sel.t==='m'){push();S.nodes=S.nodes.filter(n=>!multi.has(n.id));S.edges=S.edges.filter(e=>!multi.has(e.from)&&!multi.has(e.to));pruneSteps();if(autoRoute)autoRouteEdges(S);multi=new Set();sel=null;renderAll();return}
   const o=find(sel);if(!o)return;push();
   if(sel.t==='n'){S.nodes=S.nodes.filter(n=>n.id!==o.id);S.edges=S.edges.filter(e=>e.from!==o.id&&e.to!==o.id)}
   else if(sel.t==='e')S.edges=S.edges.filter(e=>e.id!==o.id);else S.groups=S.groups.filter(g=>g.id!==o.id);
+  pruneSteps();
   if(autoRoute)autoRouteEdges(S);
   sel=null;renderAll()}
+// Deleted nodes and edges leave the steps too (the steps are part of the state, so Ctrl+Z brings them back).
+function pruneSteps(){
+  if(!Array.isArray(S.steps))return;
+  const nIds=new Set(S.nodes.map(n=>n.id)),eIds=new Set(S.edges.map(e=>e.id));
+  S.steps.forEach(s=>{s.nodes=s.nodes.filter(id=>nIds.has(id));s.edges=s.edges.filter(id=>eIds.has(id))});
+}
 function addNode(x,y){push();const n={id:newId('n'),label:T('newNode'),sub:'',kind:KINDS.service?'service':Object.keys(KINDS)[0],x:x-W/2,y:y-H/2,w:W,h:H,status:'new',note:''};
   const solo=soloLayerId();if(solo)n.layers=[solo];
   S.nodes.push(n);if(autoRoute)autoRouteEdges(S);sel={t:'n',id:n.id};renderAll();
@@ -2253,6 +2426,9 @@ window.addEventListener('blur',()=>{spaceDown=false});
 document.addEventListener('keydown',ev=>{if(errDialog.open)return;const inField=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'&&!inField){ev.preventDefault();undo();return}
   if(inField)return;
+  // ← → go through the steps: only in a diagram with steps, without modifier keys and while no dialog is open.
+  if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&stepsOf(S).length&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.shiftKey
+    &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){ev.preventDefault();goStep(stepView.cur+(ev.key==='ArrowRight'?1:-1));return}
   if(ev.key===' '){ev.preventDefault();spaceDown=true;return}
   if(ev.key==='Delete'||ev.key==='Backspace'){delSel()}
   if(ev.key==='Escape'){connectMode=false;connectSrc=null;closeModal();closeImage();closeLayerModal();if(sel&&(sel.t==='m'||sel.t==='n'))setNodes(new Set());renderAll()}
@@ -2312,6 +2488,23 @@ function diffText(){
   const gs=[...S.groups.filter(g=>!iG[g.id]).map(g=>`- ${T('diffAdded')}**${g.label}**${note(g)}`),...I.groups.filter(g=>!cG[g.id]).map(g=>`- ${T('diffDeleted')}${g.label}`),
     ...S.groups.filter(g=>iG[g.id]&&(iG[g.id].label!==g.label||g.note)).map(g=>`- ${iG[g.id].label}${iG[g.id].label!==g.label?` → "${g.label}"`:''}${note(g)}`)];
   sec(T('diffSecGroups'),gs);
+  // Steps: added, removed and changed (title, text, nodes, edges), and a new order. The text itself is not quoted.
+  const iS=stepsOf(I),cS=stepsOf(S),iSm=new Map(iS.map(s=>[s.id,s])),cSm=new Map(cS.map(s=>[s.id,s]));
+  const sName=s=>s.title?`${s.title} (${s.id})`:s.id;
+  const nNm=id=>(S.nodes.find(x=>x.id===id)||I.nodes.find(x=>x.id===id))?.label??id;
+  const eNm=id=>{const c=S.edges.find(x=>x.id===id);if(c)return es(S,c);const o=I.edges.find(x=>x.id===id);return o?es(I,o):id};
+  const gone=(a,b)=>a.filter(x=>!b.includes(x));
+  const ss=[...cS.filter(s=>!iSm.has(s.id)).map(s=>`- ${T('diffAdded')}**${sName(s)}**`),
+    ...iS.filter(s=>!cSm.has(s.id)).map(s=>`- ${T('diffDeleted')}${sName(s)}`),
+    ...cS.filter(s=>iSm.has(s.id)).flatMap(s=>{const o=iSm.get(s.id),d=[];
+      if(o.title!==s.title)d.push(T('diffStepTitle',o.title,s.title));
+      if(o.text!==s.text)d.push(T('diffStepText'));
+      [[gone(o.nodes,s.nodes),'diffStepNodesDel',nNm],[gone(s.nodes,o.nodes),'diffStepNodesAdd',nNm],
+        [gone(o.edges,s.edges),'diffStepEdgesDel',eNm],[gone(s.edges,o.edges),'diffStepEdgesAdd',eNm]]
+        .forEach(([ids,k,name])=>{if(ids.length)d.push(T(k,ids.map(name).join(sep)))});
+      return d.length?[`- ${sName(s)}: ${d.join(sep)}`]:[]})];
+  if(cS.filter(s=>iSm.has(s.id)).map(s=>s.id).join('\n')!==iS.filter(s=>cSm.has(s.id)).map(s=>s.id).join('\n'))ss.push(`- ${T('diffStepOrder')}`);
+  sec(T('diffSecSteps'),ss);
   const memb=S.groups.map(g=>`- ${g.label}: ${S.nodes.filter(n=>groupOf(n,S)===g.label).map(n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:'')).join(sep)||T('diffEmptyGroup')}`);
   if(!out.length)return T('diffNone');
   const src=sourceText();
@@ -2324,7 +2517,9 @@ function exportData(){const o={id:META.id||undefined,title:META.title||undefined
   if(META.frame)o.frame=META.frame;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
   if(S.layers&&S.layers.length)o.layers=S.layers;
-  return {...o,layout:'keep',groups:S.groups,nodes:S.nodes,edges:S.edges}}
+  const r={...o,layout:'keep',groups:S.groups,nodes:S.nodes,edges:S.edges};
+  if(stepsOf(S).length)r.steps=S.steps;
+  return r}
 
 // ---- Load Document (new diagram or replace current state) ----
 function loadDocument(rawData,opt={}){
@@ -2335,6 +2530,7 @@ function loadDocument(rawData,opt={}){
     S=st;
     if(!Array.isArray(S.layers))S.layers=[];
     syncLayerView();
+    stepView.cur=0;
     sel=null;multi=new Set();
     renderAll();fit();
     return;
@@ -2353,6 +2549,7 @@ function loadDocument(rawData,opt={}){
   BASE=fingerprint(JSON.stringify(INITIAL));
   hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
   layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
+  stepView={cur:0,mode:'cum',text:true};urlStep=null;
   if(opt.restoreSaved){
     loadSavedState();
     loadLayerView();
@@ -2402,14 +2599,16 @@ function contentBox(st){
   const x=Math.floor(b.x0),y=Math.floor(b.y0);
   return{x,y,w:Math.ceil(b.x1)-x,h:Math.ceil(b.y1)-y};
 }
-const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff'};
-function imageSvg(st,fr,opt){
+const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff',
+  step:'#ca8a04',stepHl:'#facc15'};
+// opt: the layer view (null: everything); sv: the step view, drawn as on screen (the current step's mark, the rest faded).
+function imageSvg(st,fr,opt,sv){
   const C=LIGHT,xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const tag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xe(v)}"`).join('')}`+(body==null?'/>':`>${body}</${t}>`);
   const stColor=s=>({new:C.new,change:C.change,remove:C.remove})[s];
   const imgLang=(opt&&(opt.lang==='ja'||opt.lang==='en'))?opt.lang:LANG;
   const bdMap=I18N[imgLang].badge, ctxTxt=I18N[imgLang].ctxTag;
-  const vis=computeVisibility(st,normalizeVisOpt(st,opt));
+  const vis=computeVisibility(st,normalizeVisOpt(st,opt)), sf=stepFocus(st,sv);
   const lMap=new Map((st.layers||[]).map(l=>[l.id,l]));
   const nb=id=>st.nodes.find(n=>n.id===id), o=[];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${fr.w}" height="${fr.h}" viewBox="${fr.x} ${fr.y} ${fr.w} ${fr.h}" font-family="${xe(IMG_FONT)}" font-size="13">`);
@@ -2424,7 +2623,7 @@ function imageSvg(st,fr,opt){
   o.push('<defs>'+mks.join('')+'</defs>');
   o.push(tag('rect',{x:fr.x,y:fr.y,width:fr.w,height:fr.h,fill:'#ffffff'}));
   st.groups.forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
-    const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:{class:'grp'};
+    const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:sf&&sf.g.get(g.id)==='dim'?{class:'grp sv-dim',opacity:0.4}:{class:'grp'};
     o.push(tag('g',ga,
     tag('rect',{x:g.x,y:g.y,width:g.w,height:g.h,rx:10,fill:C.group,stroke:C.groupline,'stroke-dasharray':'4 3'})+
     tag('rect',{x:g.x,y:g.y,width:g.w,height:28,rx:10,fill:C.groupline,'fill-opacity':0.14})+
@@ -2440,13 +2639,17 @@ function imageSvg(st,fr,opt){
     const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;
     const la={d:'M'+poly.map(q=>`${q.x},${q.y}`).join(' L'),fill:'none',stroke,'stroke-width':s==='new'||s==='change'?2.2:1.5,'marker-end':`url(#${mId})`};
     if(s==='remove'){la['stroke-dasharray']='3 4';la.opacity=0.7}else if(e.dashed)la['stroke-dasharray']='6 4';
-    let body=tag('path',la);
-    if(lbl){const pos=imgLblPos[idx];body+=tag('text',{x:pos.x,y:pos.y,'text-anchor':'middle',fill:C.muted,'font-size':11,stroke:'#ffffff','stroke-width':4,'paint-order':'stroke'},xe(lbl))}
-    const ea=ev==='dim'?{class:'edge lv-dim','data-e':e.id,opacity:0.12}:{class:'edge','data-e':e.id};
+    const es=sf&&ev!=='dim'?sf.e.get(e.id)||'dim':'';
+    let body=es==='cur'?tag('path',{class:'sv-hl',d:la.d,fill:'none',stroke:C.stepHl,'stroke-opacity':0.42,'stroke-width':10,'stroke-linecap':'round','stroke-linejoin':'round'}):'';
+    if(es==='cur')la['stroke-width']=2.4;
+    body+=tag('path',la);
+    if(lbl){const pos=imgLblPos[idx];body+=tag('text',{x:pos.x,y:pos.y,'text-anchor':'middle',fill:es==='cur'?C.ink:C.muted,'font-size':11,stroke:'#ffffff','stroke-width':4,'paint-order':'stroke'},xe(lbl))}
+    const ea=ev==='dim'?{class:'edge lv-dim','data-e':e.id,opacity:0.12}:es==='dim'?{class:'edge sv-dim','data-e':e.id,opacity:0.2}:{class:'edge'+(es?' sv-'+es:''),'data-e':e.id};
     o.push(tag('g',ea,body))});
   st.nodes.forEach(n=>{const nv=vis.nodes.get(n.id)||'normal';if(nv==='hide')return;
-    const k=KINDS[n.kind]||Object.values(KINDS)[0],s=n.status,rx=k.round?18:8;
+    const k=KINDS[n.kind]||Object.values(KINDS)[0],s=n.status,rx=k.round?18:8,ns=sf&&nv!=='dim'?sf.n.get(n.id)||'dim':'';
     let body='';
+    if(ns==='cur')body+=tag('rect',{class:'sv-hl',x:n.x-6,y:n.y-6,width:n.w+12,height:n.h+12,rx:rx+6,fill:C.stepHl,'fill-opacity':0.42,stroke:C.step,'stroke-width':2});
     if(nv==='context')body+=tag('rect',{class:'ctx-halo',x:n.x-3,y:n.y-3,width:n.w+6,height:n.h+6,rx:rx+2,fill:'none',stroke:C.ctx,'stroke-width':1.2,'stroke-dasharray':'4 3',opacity:0.65});
     const ra={x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:k.color,stroke:stColor(s)||(nv==='context'?C.ctx:C.groupline),'stroke-width':s!=='keep'?2.5:nv==='context'?1.8:1.2};
     if(s==='remove')ra['stroke-dasharray']='6 4';else if(nv==='context')ra['stroke-dasharray']='4 3';
@@ -2460,8 +2663,8 @@ function imageSvg(st,fr,opt){
       body+=tag('circle',{cx:n.x+10+i*10,cy:n.y+n.h-9,r:3.5,fill:(l&&l.color)||C.muted,stroke:'#ffffff','stroke-width':1})})}
     if(nv==='context'){body+=tag('rect',{class:'ctx-tag',x:n.x+n.w-31,y:n.y+n.h-11,width:28,height:14,rx:4,fill:C.ctxBg,stroke:C.ctx,'stroke-width':1})+
       tag('text',{class:'ctx-tag-t',x:n.x+n.w-17,y:n.y+n.h-1,'text-anchor':'middle',fill:C.ctx,'font-size':9,'font-weight':700},xe(ctxTxt))}
-    const na={class:'node'+(nv==='dim'?' lv-dim':nv==='context'?' lv-context':''),'data-n':n.id};
-    if(nv==='dim')na.opacity=0.12;else if(s==='remove')na.opacity=0.5;else if(nv==='context')na.opacity=0.88;
+    const na={class:'node'+(nv==='dim'?' lv-dim':nv==='context'?' lv-context':'')+(ns?' sv-'+ns:''),'data-n':n.id};
+    if(nv==='dim')na.opacity=0.12;else if(ns==='dim')na.opacity=0.2;else if(s==='remove')na.opacity=0.5;else if(nv==='context')na.opacity=0.88;
     o.push(tag('g',na,body))});
   o.push('</svg>');
   return o.join('\n')+'\n';
@@ -2478,10 +2681,10 @@ function prettyJson(o){return '{\n'+Object.entries(o).map(([k,v])=>'  '+JSON.str
   (Array.isArray(v)&&v.length?'[\n'+v.map(e=>'    '+JSON.stringify(e)).join(',\n')+'\n  ]':JSON.stringify(v))).join(',\n')+'\n}\n'}
 const imgModal=document.getElementById('imgModal');let imgCur=null;
 function fileBase(){return (META.id||META.title||'diagram').replace(/[\\/:*?"<>|\s]+/g,'_')}
-function openImage(){const fr=META.frame||contentBox(S),svg=imageSvg(S,fr,S.layers.length?layerView:null);imgCur={fr,svg};
+function openImage(){const fr=META.frame||contentBox(S),svg=imageSvg(S,fr,S.layers.length?layerView:null,stepView);imgCur={fr,svg};
   document.getElementById('imgPreview').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-  const f=`x ${fr.x}, y ${fr.y}, ${fr.w} × ${fr.h}`, lNote=layerSummaryText();
-  document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(lNote?' '+lNote:'');
+  const f=`x ${fr.x}, y ${fr.y}, ${fr.w} × ${fr.h}`, lNote=layerSummaryText(), sNote=stepSummaryText();
+  document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(lNote?' '+lNote:'')+(sNote?' '+sNote:'');
   imgModal.style.display='flex'}
 function closeImage(){imgModal.style.display='none'}
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
@@ -2649,15 +2852,48 @@ function setNoticeText(){
 function showNotice(kind){noticeKind=kind;setNoticeText();notice.hidden=false}
 function closeNotice(){notice.hidden=true;savedBase=BASE;save()}
 if(savedBase!==BASE)showNotice('stale');
-document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit()};
-document.getElementById('nKeep').onclick=closeNotice;
+document.getElementById('nRestart').onclick=()=>{push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;multi=new Set();closeNotice();renderAll();fit();takeUrlStep(true)};
+document.getElementById('nKeep').onclick=()=>{closeNotice();takeUrlStep(false)};
 
 // ---- Open a diagram passed in the URL fragment (never sent to a server) ----
 //   …/index.html?lang=ja#load=<base64url(gzip(UTF-8 JSON))>   (base64url of plain UTF-8 JSON also works)
 //   …/index.html?lang=ja#file=<encodeURIComponent(absolute local path)>
+//   …/index.html#step=<N>   (also after the others: #load=…&step=N, #file=…&step=N)
 // Either way the diagram opens like "Open as new diagram". The fragment is removed with history.replaceState
-// once read (even on failure) so that a reload does not load it again; ?lang= stays.
+// once read (even on failure) so that a reload does not load it again; ?lang= stays. step=N opens step N of that
+// diagram (0 is the whole diagram), after a #file= one once the file is chosen.
 function clearHash(){try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}
+// The fragment's parts load=…, file=… and step=…, joined with &. A part that does not start with one of these keys belongs
+// to the value before it, so an unencoded path with & in it still reads as one path (base64url never has &).
+function hashParts(h){
+  if(!/^#(?:load|file|step)=/.test(h))return null;
+  const out={};let last='';
+  for(const part of h.slice(1).split('&')){
+    const m=/^(load|file|step)=/.exec(part);
+    if(m&&!(m[1] in out)){last=m[1];out[last]=part.slice(m[0].length)}
+    else out[last]+='&'+part;
+  }
+  return out;
+}
+const decodePart=v=>{try{return decodeURIComponent(v)}catch(e){return v}};
+// N from #step=N: 0 (the whole diagram) to the number of steps. Anything else keeps the position and says why.
+// While the notice about saved edits is up, the edits on screen are not the diagram that N belongs to (the one from the
+// URL, or the rebuilt one), so N waits in urlStep for the choice: see takeUrlStep().
+let urlStep=null;
+function applyUrlStep(v){
+  if(!notice.hidden){urlStep=v;return}
+  const m=stepsOf(S).length;
+  if(!/^\d+$/.test(v)||+v>m){showError(T('stepUrlBad',v,m));return}
+  goStep(+v);
+}
+// After the choice on the notice: the diagram from the URL (or the rebuilt one) takes N as usual; kept edits take it only
+// if they have that step (else it is dropped quietly: it was meant for the other diagram).
+function takeUrlStep(fromUrl){
+  const v=urlStep;urlStep=null;
+  if(v==null)return;
+  if(fromUrl)applyUrlStep(v);
+  else if(/^\d+$/.test(v)&&+v<=stepsOf(S).length)goStep(+v);
+}
 function b64urlBytes(s){
   const t=s.replace(/\s+/g,'').replace(/=+$/,'').replace(/-/g,'+').replace(/_/g,'/');
   if(!/^[A-Za-z0-9+/]*$/.test(t)||t.length%4===1)throw [T('hashB64')];
@@ -2684,7 +2920,7 @@ function loadIncoming(parsed){
   closeModal();
 }
 const fileBar=document.getElementById('fileBar'),fbFile=document.getElementById('fbFile'),fbHelp=document.getElementById('fbHelp');
-let fbPath='',fbState='help',fbArg=null;
+let fbPath='',fbState='help',fbArg=null,fbStep=null; // fbStep: N of #file=…&step=N, for the file chosen through the bar
 // Each OS's file picker needs a different key to reach a box that takes a pasted path.
 function pickerOS(){
   const ua=navigator.userAgent||'',p=((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')+' '+ua;
@@ -2704,7 +2940,7 @@ function applyFileBarLang(){
   fbHelp.textContent=fbState==='mismatch'?T('fbMismatch',...fbArg):fbState==='copyFail'?T('fbCopyFail'):T(fbState==='copied'?'fbCopied':'fbHelp')+' '+step;
 }
 function setFileBar(state,arg){fbState=state;fbArg=arg||null;fileBar.classList.toggle('warn',state==='mismatch'||state==='copyFail');applyFileBarLang()}
-function showFileBar(path){fbPath=path;document.getElementById('fbPath').textContent=path;setFileBar('help');fileBar.hidden=false}
+function showFileBar(path,step=null){fbPath=path;fbStep=step;document.getElementById('fbPath').textContent=path;setFileBar('help');fileBar.hidden=false}
 function copyText(text){
   // execCommand runs synchronously inside the click, before the file picker takes focus away from the page.
   const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
@@ -2719,7 +2955,7 @@ document.getElementById('fbPick').onclick=()=>{
   fbFile.value='';
   fbFile.click();
 };
-document.getElementById('fbClose').onclick=()=>{fileBar.hidden=true};
+document.getElementById('fbClose').onclick=()=>{fileBar.hidden=true;fbStep=null};
 let fileLoad=Promise.resolve();
 fbFile.addEventListener('change',()=>{fileLoad=(async()=>{
   const f=fbFile.files&&fbFile.files[0];
@@ -2729,21 +2965,26 @@ fbFile.addEventListener('change',()=>{fileLoad=(async()=>{
     loadIncoming(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));
     if(want&&f.name!==want)setFileBar('mismatch',[f.name,want]);
     else fileBar.hidden=true;
-  }catch(e){showError(T('loadFail')+errList(e))}
+  }catch(e){showError(T('loadFail')+errList(e));return}
+  if(fbStep!=null){const s=fbStep;fbStep=null;applyUrlStep(s)}
 })()});
 async function openFromHash(){
-  const h=location.hash;
-  const m=/^#(load|file)=(.*)$/s.exec(h);
-  if(!m)return;
+  const p=hashParts(location.hash);
+  if(!p)return;
   clearHash();
-  if(m[1]==='file'){
-    let path=m[2];try{path=decodeURIComponent(path)}catch(e){}
-    if(path)showFileBar(path);
+  const step=p.step==null?null:decodePart(p.step);
+  if(p.load!=null){
+    try{loadIncoming(await decodeLoadPayload(decodePart(p.load)))}
+    catch(e){showError(T('loadFailUrl')+errList(e));return}
+    if(step!=null)applyUrlStep(step);
     return;
   }
-  let payload=m[2];try{payload=decodeURIComponent(payload)}catch(e){}
-  try{loadIncoming(await decodeLoadPayload(payload))}
-  catch(e){showError(T('loadFailUrl')+errList(e))}
+  if(p.file!=null){
+    const path=decodePart(p.file);
+    if(path)showFileBar(path,step);
+    return;
+  }
+  applyUrlStep(step);
 }
 window.addEventListener('hashchange',()=>{hashLoad=openFromHash()});
 
@@ -2759,10 +3000,12 @@ function loadLayerView(){
       layerView.showBase=raw.showBase!==false;
       layerView.hiddenMode=raw.hiddenMode==='hide'?'hide':'dim';
       layerView.barOpen=typeof raw.barOpen==='boolean'?raw.barOpen:null;
+      stepView.mode=raw.stepMode==='cur'?'cur':'cum';
     }}catch(e){}
   syncLayerView();
 }
-function saveLayerView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({all:layerView.all,active:[...layerView.active],showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen}))}catch(e){}}
+// The view of this diagram in this browser: the layer filter and how steps are highlighted (not the current step).
+function saveLayerView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({all:layerView.all,active:[...layerView.active],showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen,stepMode:stepView.mode}))}catch(e){}}
 function syncLayerView(){
   const ids=new Set((S.layers||[]).map(l=>l.id));
   layerView.active=new Set([...layerView.active].filter(id=>ids.has(id)));
@@ -2999,6 +3242,106 @@ document.getElementById('lmAddBtn').onclick=()=>{
 document.getElementById('lmNewLabel').addEventListener('keydown',ev=>{if(ev.key==='Enter')document.getElementById('lmAddBtn').click()});
 document.getElementById('lmClose').onclick=closeLayerModal;
 layerModal.addEventListener('click',e=>{if(e.target===layerModal)closeLayerModal()});
+
+// ---- Steps: walk through the diagram one step at a time ----
+// A diagram may carry "steps" (see normSteps). The step bar shows only then. stepView.cur is the position: 0 is the whole
+// diagram (no step), 1..M a step — the same number as the slider, the bar's "k / M" and #step=k. mode: 'cum' highlights
+// steps 1..cur (the current one most), 'cur' only the current one. text: whether the description panel shows the step's
+// title and text while no node description is open there (✕ turns it off, the Text button off and on; Esc leaves it).
+// Steps only change how much of what the layers show stands out: a node or edge that a layer dims or hides stays so.
+let stepView={cur:0,mode:'cum',text:true};
+const stepsOf=st=>st&&Array.isArray(st.steps)?st.steps:[];
+const stepTitle=(s,k)=>s.title||T('sbUntitled',k);
+const stepBar=document.getElementById('stepBar'), stepRange=document.getElementById('stepRange'), stepPrev=document.getElementById('stepPrev'),
+  stepNext=document.getElementById('stepNext'), stepTextBtn=document.getElementById('stepTextBtn');
+// What the step view does to the nodes, edges and groups of st, as Maps of 'cur' (in the current step), 'past' (in an
+// earlier step, while steps add up) and, for groups, 'dim' (no node of the shown steps inside); a missing node or edge
+// is in no shown step (faded). A step's edges bring their two end nodes. null at the whole diagram, and when the shown
+// steps have neither nodes nor edges (a step of text only leaves the diagram as it is).
+function stepFocus(st,sv){
+  const steps=stepsOf(st),k=sv?sv.cur:0;
+  if(!k||k>steps.length)return null;
+  const eBy=new Map(st.edges.map(e=>[e.id,e])),n=new Map(),e=new Map();
+  const mark=(s,v)=>{
+    const put=(m,id)=>{if(m.get(id)!=='cur')m.set(id,v)};
+    s.nodes.forEach(id=>put(n,id));
+    s.edges.forEach(id=>{const x=eBy.get(id);if(!x)return;put(e,id);put(n,x.from);put(n,x.to)});
+  };
+  mark(steps[k-1],'cur');
+  if(sv.mode!=='cur')for(let i=0;i<k-1;i++)mark(steps[i],'past');
+  if(!n.size&&!e.size)return null;
+  const g=new Map(st.groups.map(gr=>[gr.id,st.nodes.some(x=>n.has(x.id)&&x.x+x.w/2>gr.x&&x.x+x.w/2<gr.x+gr.w&&x.y+x.h/2>gr.y&&x.y+x.h/2<gr.y+gr.h)?'':'dim']));
+  return {n,e,g};
+}
+// How many of the current step's nodes and edges (the end nodes of its edges too) the layer filter dims or hides.
+function stepHiddenCount(){
+  const f=S.layers.length&&!layerView.all?stepFocus(S,stepView):null;if(!f)return 0;
+  const vis=computeVisibility(S,layerView),off=v=>v==='dim'||v==='hide';
+  let c=0;
+  f.n.forEach((v,id)=>{if(v==='cur'&&off(vis.nodes.get(id)))c++});
+  f.e.forEach((v,id)=>{if(v==='cur'&&off(vis.edges.get(id)))c++});
+  return c;
+}
+function stepSummaryText(){
+  const steps=stepsOf(S),k=stepView.cur;
+  return k&&k<=steps.length?T('stepSum',k,steps.length,stepTitle(steps[k-1],k),stepView.mode!=='cur'):'';
+}
+function renderStepBar(){
+  const steps=stepsOf(S),m=steps.length;
+  clampStep();
+  stepBar.hidden=!m;
+  if(!m)return;
+  const k=stepView.cur,s=k?steps[k-1]:null,name=s?stepTitle(s,k):T('sbAll'),had=document.activeElement;
+  document.getElementById('stepBarTitle').textContent=T('sbTitle');
+  [[stepPrev,'sbPrev',k<=0],[stepNext,'sbNext',k>=m]].forEach(([b,t,off])=>{b.disabled=off;b.title=T(t);b.setAttribute('aria-label',T(t))});
+  stepRange.max=String(m);stepRange.value=String(k);
+  stepRange.title=T('sbRange');stepRange.setAttribute('aria-label',T('sbRange'));stepRange.setAttribute('aria-valuetext',`${k} / ${m}: ${name}`);
+  document.getElementById('stepCount').textContent=`${k} / ${m}`;
+  const nm=document.getElementById('stepName');
+  if(nm.textContent!==name)nm.textContent=name; // aria-live: say it only when it changes
+  nm.title=name;nm.classList.toggle('sb-all',!s);
+  document.getElementById('stepMode').title=T('sbModeTip');
+  stepBar.querySelectorAll('[data-sm]').forEach(b=>{const cur=b.dataset.sm==='cur';b.textContent=T(cur?'sbCur':'sbCum');b.title=T(cur?'sbCurTip':'sbCumTip');
+    b.classList.toggle('on',stepView.mode===b.dataset.sm);b.setAttribute('aria-pressed',String(stepView.mode===b.dataset.sm))});
+  if(stepTextBtn.dataset.lang!==LANG){stepTextBtn.innerHTML=DOC_ICON+`<span>${esc(T('sbText'))}</span>`;stepTextBtn.dataset.lang=LANG}
+  stepTextBtn.title=T('sbTextTip');stepTextBtn.disabled=!k;stepTextBtn.setAttribute('aria-pressed',String(stepView.text));
+  // A button that had the focus and is now disabled (▶ at the last step…) hands it to the slider, so keys keep working.
+  if([stepPrev,stepNext,stepTextBtn].includes(had)&&had.disabled)stepRange.focus({preventScroll:true});
+}
+// Pans (never zooms) so that the current step's nodes come into view: the least move that shows them all, or their
+// middle when they do not fit.
+function revealStep(){
+  const f=stepFocus(S,stepView);if(!f)return;
+  const vis=computeVisibility(S,S.layers.length?layerView:null);
+  const ns=S.nodes.filter(n=>f.n.get(n.id)==='cur'&&vis.nodes.get(n.id)!=='hide');
+  const r=cv.getBoundingClientRect();if(!ns.length||!r.width||!r.height)return;
+  const vw=r.width/view.k,vh=r.height/view.k,m=Math.min(24/view.k,vw/8,vh/8);
+  const axis=(v,lo,hi,size)=>{if(hi-lo>size-2*m)return (lo+hi)/2-size/2;if(hi>v+size-m)v=hi-size+m;if(lo<v+m)v=lo-m;return v};
+  const x=axis(view.x,Math.min(...ns.map(n=>n.x)),Math.max(...ns.map(n=>n.x+n.w)),vw),y=axis(view.y,Math.min(...ns.map(n=>n.y)),Math.max(...ns.map(n=>n.y+n.h)),vh);
+  if(x!==view.x||y!==view.y){view.x=x;view.y=y;applyView()}
+}
+// Goes to position k (clamped to 0..M). A node description open in the panel gives way to the new step's text, and an open
+// Export Image preview is drawn again. Moving also drops a step from the URL that still waits for the notice.
+function goStep(k){
+  const m=stepsOf(S).length;k=Math.max(0,Math.min(m,Math.trunc(k)||0));
+  urlStep=null;
+  if(k===stepView.cur)return;
+  stepView.cur=k;detailFor=null;
+  render();renderStepBar();renderDetail();revealStep();
+  if(imgModal.style.display==='flex')openImage();
+}
+function clampStep(){const m=stepsOf(S).length;if(stepView.cur>m)stepView.cur=m}
+stepBar.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.disabled)return;
+  if(b===stepPrev)goStep(stepView.cur-1);
+  else if(b===stepNext)goStep(stepView.cur+1);
+  else if(b.dataset.sm){const mode=b.dataset.sm==='cur'?'cur':'cum';if(mode===stepView.mode)return;
+    stepView.mode=mode;saveLayerView();render();renderStepBar();renderDetail()}
+  else if(b===stepTextBtn){stepView.text=!stepView.text;if(stepView.text)detailFor=null;renderStepBar();renderDetail();if(stepView.text)revealStep()}
+});
+stepRange.addEventListener('input',()=>goStep(+stepRange.value));
+// The editor treats Space as "pan" on keydown; let Space press the step bar's buttons instead.
+stepBar.addEventListener('keydown',ev=>{if(ev.key===' '&&ev.target.tagName==='BUTTON')ev.stopPropagation()});
 
 // ---- Node descriptions (detail / detailFormat) ----
 // A node may carry a description: plain text (default) or HTML. It opens in #detailPanel, right of the canvas, only when
@@ -3247,9 +3590,11 @@ function renderDetail(){
   const n=detailFor==null?null:nodeById(detailFor), wasOpen=!detailPanel.hidden;
   if(!hasDetail(n)){
     detailFor=null;
-    if(wasOpen){detailPanel.hidden=true;appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true;applyView()}
+    if(renderStepText(wasOpen))return;
+    if(wasOpen){detailPanel.hidden=true;detailPanel.classList.remove('dp-step');appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true;applyView()}
     return;
   }
+  detailPanel.classList.remove('dp-step');
   const html=n.detailFormat==='html', title=document.getElementById('detailTitle');
   title.textContent=n.label;title.title=n.label;
   document.getElementById('detailFmt').textContent=T('detailFmt')[html?'html':'text'];
@@ -3258,7 +3603,7 @@ function renderDetail(){
   const has=html&&detailHasScripts(n.detail), on=has&&scriptsAllowed(n.detail);
   const key=[n.id,html,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
   if(key!==detailKey){
-    detailKey=key;detailBody.textContent='';detailRunReady=performance.now()+DETAIL_RUN_DELAY;
+    detailKey=key;detailBody.textContent='';detailBody.scrollTop=0;detailRunReady=performance.now()+DETAIL_RUN_DELAY;
     const f=html?makeDetailFrame(n.detail):null;
     if(f)detailBody.append(f);
     else{
@@ -3278,6 +3623,36 @@ function renderDetail(){
   }
   detailNote.hidden=!f;detailNote.textContent=f?T(on?'detailFrameNoteRun':'detailFrameNote'):'';
   if(!wasOpen){detailPanel.hidden=false;appEl.classList.add('detail-open');applyView()}
+}
+// While no node description is open, the panel shows the current step's title and text (plain text, as a "text"
+// description), unless the viewer closed it. Under the text, how many of the step's nodes and edges the layer filter
+// dims or hides. Returns whether it shows the step.
+function renderStepText(wasOpen){
+  const steps=stepsOf(S),k=stepView.cur,s=stepView.text&&k?steps[k-1]:null;
+  if(!s)return false;
+  const t=stepTitle(s,k),title=document.getElementById('detailTitle');
+  title.textContent=t;title.title=t;
+  document.getElementById('detailFmt').textContent=T('stepBadge',k,steps.length);
+  detailClose.title=T('stepClose');detailClose.setAttribute('aria-label',T('stepClose'));
+  const key=['\u0001step',k,s.id,s.title,s.text,LANG].join('\u0000');
+  if(key!==detailKey){
+    detailKey=key;detailBody.textContent='';detailBody.classList.remove('dp-html');detailBody.scrollTop=0;
+    if(s.text.trim())detailBody.append(detailTextEl(s.text));
+    else{const p=document.createElement('div');p.className='dp-text dp-none';p.textContent=T('stepNoText');detailBody.append(p)}
+  }
+  detailScriptsBar.hidden=true;detailRunOn=false;
+  const hidden=stepHiddenCount();
+  detailNote.hidden=!hidden;detailNote.textContent=hidden?T('stepHidden',hidden):'';
+  detailPanel.classList.add('dp-step');
+  // The panel takes room from the canvas: a diagram that was all in view is fitted again, so the steps keep their context.
+  if(!wasOpen){const whole=wholeInView();detailPanel.hidden=false;appEl.classList.add('detail-open');applyView();if(whole)fit()}
+  return true;
+}
+// Whether every node and group is inside the visible part of the canvas.
+function wholeInView(){
+  const r=cv.getBoundingClientRect();if(!r.width||!r.height||!S.nodes.length)return false;
+  const x1=view.x+r.width/view.k,y1=view.y+r.height/view.k;
+  return [...S.nodes,...S.groups].every(o=>o.x>=view.x-1&&o.y>=view.y-1&&o.x+o.w<=x1+1&&o.y+o.h<=y1+1);
 }
 // Run scripts / Stop scripts: the only thing that writes a permission — a press by the viewer, never the diagram JSON.
 // It does what the button shows (another tab may have changed the stored permissions since). Stop always works; Run
@@ -3305,12 +3680,15 @@ function revealNode(n){
 }
 // Opens the description of node `id`, or closes the panel if that node has none.
 function openDetail(id){const n=nodeById(id);detailFor=hasDetail(n)?id:null;renderDetail();if(detailFor)revealNode(n)}
+// Closes what the panel shows: a node description (the step text, if any, comes back in its place) or the step text.
 function closeDetail(){
-  if(detailPanel.contains(document.activeElement)){
+  if(detailFor!=null)detailFor=null;else stepView.text=false;
+  const stays=!!(stepView.text&&stepsOf(S)[stepView.cur-1]);
+  if(!stays&&detailPanel.contains(document.activeElement)){
     const b=panel.querySelector('[data-act="showDetail"]');
     if(b&&!b.disabled)b.focus({preventScroll:true});else document.activeElement.blur();
   }
-  detailFor=null;renderDetail();
+  renderDetail();renderStepBar();
 }
 // Runs after every change: the panel stays only while its node is the single selection and still has a description.
 // While a node is pressed or dragged the decision waits for the release (a click opens it, a drag does not).
@@ -3440,8 +3818,9 @@ document.addEventListener('keydown',ev=>{
   let used=false;
   if(!langMenu.hidden){closeLangMenu(true);used=true}
   if(!safeTip.hidden){safeTipState.dismissed=true;safeTipState.pinned=false;syncSafeTip();used=true}
-  // The description panel closes before anything else and keeps the selection (the next Esc clears it as before).
-  if(!used&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+  // A node description closes before anything else and keeps the selection (the next Esc clears it as before). The text
+  // of a step stays: ✕ and the step bar's Text button close it.
+  if(!used&&detailFor!=null&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
     &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){closeDetail();used=true}
   if(used){ev.preventDefault();ev.stopPropagation()}
 },true);

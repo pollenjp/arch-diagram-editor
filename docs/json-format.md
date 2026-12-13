@@ -7,6 +7,7 @@ Examples live in [`examples/`](../examples/):
 - `webapp-layers.json` — 3-layer Web App
 - `webapp.json` — Basic Web App (`layout: "lr"`)
 - `webapp-before.json` / `webapp-after.json` — Before/after pair with fixed coordinates (`layout: "keep"`)
+- `webapp-steps.json` — One photo upload walked through in 6 steps (`steps`)
 
 ```json
 {
@@ -50,6 +51,7 @@ Examples live in [`examples/`](../examples/):
 | `groups` | Optional | Group containers (see [Groups](#groups)). |
 | `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
 | `edges` | Optional | Directed connections (see [Edges](#edges)). |
+| `steps` | Optional | A walk through the diagram, one step at a time (see [Steps](#steps)). |
 
 ## Groups
 
@@ -96,7 +98,7 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 ```
 
 - `from` / `to`: Must reference existing node `id`s.
-- `id`: Defaults to `e<index>`. Used by Export Diff to match edges.
+- `id`: Defaults to `e<index>`. Used by Export Diff to match edges, and by `steps` to refer to them.
 - `label`: Text drawn beside the line, at a place the editor and the image export pick clear of boxes, other labels and group titles (the place is not stored).
 - `dashed`: Renders as a dashed line for indirect or optional flows.
 - `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
@@ -178,6 +180,66 @@ A node can carry a longer description in `detail`, as plain text (default) or as
 
 When filtering layers, nodes not belonging to the active layer that are endpoints of an active edge are automatically highlighted as **Endpoint (`END` / `端点`)** context nodes so the diagram remains readable.
 
+## Steps
+
+`steps` walks a reader through the diagram one step at a time: each step names the nodes and edges it is about, and the editor highlights them and fades the rest.
+
+```json
+"steps": [
+  { "id": "open", "title": "Open the page", "text": "The browser gets the page through the load balancer.",
+    "edges": ["e-https", "e-page"] },
+  { "id": "save", "title": "Save the order", "text": "api writes the order to the database.\nRunbook: https://example.com/runbooks/orders",
+    "nodes": ["api"], "edges": ["e-db"] }
+]
+```
+
+| Field | Description |
+| --- | --- |
+| `id` | **Required.** Must be unique among the steps. |
+| `title` | Shown in the step bar and as the heading of the step text (`Step N` when empty). |
+| `text` | Plain text shown in the description panel: line breaks are kept, `http(s)://` URLs become links, and nothing is read as HTML. |
+| `nodes` | `id`s of the nodes of this step. |
+| `edges` | `id`s of the edges of this step (an edge without an `id` is `e0`, `e1`, … by its place in `edges`). |
+
+- **Fields**
+  - The two end nodes of an edge in a step count as nodes of that step.
+  - A step may leave out any of `title`, `text`, `nodes` and `edges`.
+  - Give the edges that steps point at an explicit `id`: the automatic `e0`, `e1`, … follow the order of `edges` and point at another edge once edges are added or moved.
+- **The step bar**
+  - A diagram with steps shows a step bar under the layer bar: ◀, a slider, ▶, the position (`2 / 5`), the step's title, the highlight mode and **Text**.
+  - Position 0 is the whole diagram (no step), and positions 1 to the number of steps are the steps.
+  - `#step=N` in the URL uses the same numbers (see [Open a diagram from a URL](../README.md#open-a-diagram-from-a-url)).
+  - ◀ ▶, the slider, and the `←` `→` keys (while the focus is not in a text field and no dialog is open) move between the steps.
+  - Without `steps`, or with an empty list, there is no step bar and the editor works as before.
+- **Highlighting**
+  - **Cumulative** (the default): the nodes and edges of the current step get a yellow highlighter mark, those of the earlier steps keep their normal look, and everything else fades.
+  - **Current only**: only the current step's nodes and edges stand out, and everything else fades, the earlier steps too.
+  - A group with no highlighted node inside fades as well.
+  - A step with neither nodes nor edges highlights nothing of its own: **Current only** then leaves the diagram as it is, and **Cumulative** shows the earlier steps (for an introduction or a summary in text only).
+  - Faded nodes and edges can still be clicked, dragged and edited.
+  - A selected node, and the edges connected to it, are not faded.
+  - Moving to a step pans the canvas (without zooming) to bring the step's nodes into view.
+  - The mode is remembered in this browser for each diagram, but the position is not: a diagram opens at the whole diagram, or at `#step=N`.
+- **The step text**
+  - The title and text of the current step open in the description panel right of the diagram.
+  - The panel makes the canvas narrower, so a diagram that was all in view is fitted to the narrower canvas when the panel opens.
+  - At widths of 760px or less, the step text opens below the diagram (over the side panel), so that the highlighted nodes stay in view.
+  - Clicking a node with a description shows that description instead, and closing it brings the step text back.
+  - Moving to another step closes a node description and shows the new step's text.
+  - ✕ or **Text** closes the step text, and **Text** opens it again.
+  - `Esc` does not close the step text (it still closes a node description first and then clears the selection).
+- **Layers**
+  - Layers decide what is shown, and steps only highlight and fade what the layers show.
+  - A node or edge that the layer filter hides stays hidden, and one that it dims stays dimmed, also when it belongs to the current step.
+  - When the layer filter dims or hides some of the current step's nodes and edges, the step text says how many.
+- **Editing and exports**
+  - There is no editor for steps: write them in the JSON.
+  - Deleting a node or an edge takes it out of every step, and `Ctrl+Z` brings it back with the step references.
+  - Export JSON and Load JSON keep `steps` (written after `edges`), and so do the edits saved in this browser.
+  - Export Diff lists added, removed and changed steps (title, text, nodes, edges, order) without quoting the text.
+  - Export Image draws the highlighting of the current step as shown on screen.
+  - `scripts/export.sh` and `scripts/export.ps1` draw the whole diagram without step highlighting.
+
 ## Kinds
 
 ```json
@@ -204,5 +266,6 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Known `kind`, `group`, `from`/`to`, and `layers` references
 - Valid CSS color values for layer `color`
 - Node `detail` is a string and `detailFormat` is `"text"` or `"html"`
+- `steps` is an array of objects with non-empty, unique `id`s, string `title` and `text`, and `nodes` / `edges` arrays that refer to existing node and edge `id`s
 - Valid `layout` (`"lr"` or `"keep"`) and coordinates when `layout: "keep"`
 - Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)

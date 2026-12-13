@@ -124,6 +124,9 @@
     ok('箱は group のグループの中', inside(nodeById('api'), g('g-web')) && inside(nodeById('worker'), g('g-async')) && inside(nodeById('search'), g('g-data')));
     ok('グループの中は JSON の順に上→下', nodeById('web').y < nodeById('api').y);
     ok('グループの外の箱はグループより左', nodeById('lb').x + nodeById('lb').w < g('g-web').x);
+    eq('手順の無い図では手順のバーを出さず、正規化の形も「JSON を出す」も今までどおり', [document.getElementById('stepBar').hidden, 'steps' in INITIAL, 'steps' in exportData()], [true, false, false]);
+    key('ArrowRight');
+    eq('手順の無い図では → を押しても何も変わらない', [document.querySelectorAll('#cv .sv-cur, #cv .sv-past, #cv .sv-dim').length, document.getElementById('detailPanel').hidden], [0, true]);
 
     // Node drag (5px snap) & Ctrl+Z
     fresh();
@@ -598,8 +601,8 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 5 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layers']);
+    eq('検査する図: examples の 6 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layers', 'webapp-steps']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -780,10 +783,20 @@
 
     // 3. Built-in sample switcher
     const selSample = document.getElementById('sSample');
-    eq('Sample dropdown has 5 samples + placeholder', selSample.options.length, 6);
+    eq('Sample dropdown has 6 samples + placeholder', selSample.options.length, 7);
+    eq('The default sample has no steps, so the step bar is hidden', document.getElementById('stepBar').hidden, true);
+    selSample.value = 'webapp-steps';
+    selSample.dispatchEvent(new Event('change'));
+    eq('Switching to webapp-steps shows its 6 steps in the step bar, at the whole diagram',
+      [META.id, S.steps.length, document.getElementById('stepBar').hidden, textOf(document.getElementById('stepCount'))], ['example-webapp-steps', 6, false, '0 / 6']);
+    ok('The steps sample starts pre-routed orthogonally without node penetration',
+      S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0, JSON.stringify(checkOrthoAndNoPen(S)));
+    key('ArrowRight');
+    eq('→ goes to its first step', [textOf(document.getElementById('stepCount')), document.getElementById('detailPanel').hidden], ['1 / 6', false]);
     selSample.value = 'webapp-layers';
     selSample.dispatchEvent(new Event('change'));
     eq('Switching to webapp-layers updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-layers', 10, 3]);
+    eq('A sample without steps hides the step bar and the step text again', [document.getElementById('stepBar').hidden, document.getElementById('detailPanel').hidden], [true, true]);
     selSample.value = 'webapp-after';
     selSample.dispatchEvent(new Event('change'));
     eq('Switching to webapp-after updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-after', 11, 0]);
@@ -1772,7 +1785,378 @@
     document.documentElement.style.width = '';
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, detail, detailPhone };
+  // ---- Steps (top-level "steps": walk through the diagram one step at a time) ----
+  // steps, stepsHash and stepsPhone run on scripts/fixtures/steps.json built into an HTML file: 4 steps over web / api / db
+  // boxes, 2 layers (read: cache, write: db), a text description on api, a tuple edge (e0) and a box in no step (extra).
+  const WANT_STEPS = [
+    { id: 's1', title: 'ページを開く', text: '1 行目\n  2 行目 https://example.com/runbook', nodes: ['user'], edges: ['e0'] },
+    { id: 's2', title: 'API を呼ぶ', text: 'web から api へ', nodes: [], edges: ['e-api'] },
+    { id: 's3', title: '', text: '', nodes: ['db'], edges: ['e-db'] },
+    { id: 's4', title: 'まとめ', text: '箱も線も無い手順', nodes: [], edges: [] }];
+  const sBar = () => document.getElementById('stepBar');
+  const sBtn = id => document.getElementById(id);
+  const svOf = g => g.classList.contains('sv-cur') ? 'cur' : g.classList.contains('sv-past') ? 'past' : g.classList.contains('sv-dim') ? 'dim' : '';
+  // The step state of every node, edge and group on the canvas: 'cur', 'past', 'dim' or '' (none).
+  const stepStates = () => ({
+    n: Object.fromEntries([...document.querySelectorAll('#cv g.node')].map(g => [g.dataset.n, svOf(g)])),
+    e: Object.fromEntries([...document.querySelectorAll('#cv g.edge')].map(g => [g.dataset.e, svOf(g)])),
+    g: Object.fromEntries([...document.querySelectorAll('#cv g.grp')].map(g => [g.querySelector('[data-g]').dataset.g, svOf(g)])),
+  });
+  const svCount = () => document.querySelectorAll('#cv .sv-cur, #cv .sv-past, #cv .sv-dim, #cv .sv-hl').length;
+  const toStep = k => { const r = sBtn('stepRange'); r.value = String(k); r.dispatchEvent(new Event('input', { bubbles: true })); };
+  const setMode = m => sBtn('stepBar').querySelector(`[data-sm="${m}"]`).click();
+
+  async function steps() {
+    setLang('ja');
+    const title = document.getElementById('detailTitle'), fmt = document.getElementById('detailFmt'), body = document.getElementById('detailBody');
+    const note = document.getElementById('detailNote'), tx = () => body.querySelector('.dp-text');
+    const prev = sBtn('stepPrev'), next = sBtn('stepNext'), range = sBtn('stepRange'), textBtn = sBtn('stepTextBtn');
+    const count = () => textOf(sBtn('stepCount')), name = () => textOf(sBtn('stepName'));
+
+    // 1. JSON: reading and checking "steps"
+    eq('手順: steps を id・title・text・nodes・edges の形で読む (nodes の重なりは 1 つに、id の無い線は e0)', INITIAL.steps, WANT_STEPS);
+    const base = { nodes: [{ id: 'a', kind: 'service' }, { id: 'b', kind: 'service' }], edges: [['a', 'b'], { id: 'ab', from: 'a', to: 'b' }] };
+    const withSteps = st => normalize({ ...clone(base), steps: st }, KINDS);
+    eq('steps の無い図と空の steps は正規化の形を変えない (steps の鍵を足さない)', ['steps' in normalize(clone(base), KINDS), 'steps' in withSteps([])], [false, false]);
+    throwsWith('steps が配列でないと誤り', () => withSteps({ id: 's' }), 'steps (手順) は配列');
+    throwsWith('手順がオブジェクトでないと誤り', () => withSteps(['s1']), '手順の 1 番目は');
+    throwsWith('手順の id の欠けは誤り', () => withSteps([{ title: 'x' }]), 'steps (手順) の 1 番目に id がありません');
+    throwsWith('手順の id の重なりは誤り', () => withSteps([{ id: 's' }, { id: 's' }]), 'steps (手順) の id 「s」が重なっています');
+    throwsWith('文字列でない title は誤り', () => withSteps([{ id: 's', title: 1 }]), '手順「s」の title は文字列');
+    throwsWith('文字列でない text は誤り', () => withSteps([{ id: 's', text: ['a'] }]), '手順「s」の text は文字列');
+    throwsWith('配列でない nodes は誤り', () => withSteps([{ id: 's', nodes: 'a' }]), '手順「s」の nodes は配列');
+    throwsWith('配列でない edges は誤り', () => withSteps([{ id: 's', edges: 'ab' }]), '手順「s」の edges は配列');
+    throwsWith('知らない箱は誤り', () => withSteps([{ id: 's', nodes: ['zz'] }]), '手順「s」の nodes の「zz」は nodes にありません');
+    throwsWith('知らない線は誤り (id の無い線の呼び方も添える)', () => withSteps([{ id: 's', edges: ['zz'] }]), '手順「s」の edges の「zz」は edges にありません (id の無い線は e0, e1, … です)');
+    throwsWith('箱の id を線として指すのも誤り', () => withSteps([{ id: 's', edges: ['a'] }]), '「a」は edges にありません');
+    eq('id の無い線は e0, e1, … で指せる', withSteps([{ id: 's', edges: ['e0', 'ab'] }]).steps[0].edges, ['e0', 'ab']);
+
+    // 2. The step bar, at the start: the whole diagram (0)
+    eq('手順のある図では手順のバーが出る', sBar().hidden, false);
+    eq('最初は全体 (0): 0 / 4、全体の名前、◀ は押せず ▶ は押せる、つまみは 0〜4 の 0',
+      [count(), name(), prev.disabled, next.disabled, range.min, range.max, range.value], ['0 / 4', '全体 (→ で手順 1 へ)', true, false, '0', '4', '0']);
+    eq('全体では強弱を付けず、手順の欄も開かない', [svCount(), dOpen()], [0, false]);
+
+    // 3. Moving through the steps: buttons, keys, slider; cumulative and current-only highlighting
+    const outOfView = () => { const c = rectOf(cv); return S.nodes.filter(n => { const r = rectOf(document.querySelector(`[data-n="${n.id}"] rect.body`)); return r.left < c.left - 1 || r.right > c.right + 1 || r.top < c.top - 1 || r.bottom > c.bottom + 1; }).map(n => n.id); };
+    eq('最初は図の全体が見えている', outOfView(), []);
+    next.click();
+    eq('▶ で手順 1: 数と名前が替わり、◀ が押せる', [count(), name(), prev.disabled, range.value], ['1 / 4', 'ページを開く', false, '1']);
+    eq('手順の本文が図の横に開いて図が狭くなっても、全体が見えていた図は全体が見えたまま (合わせ直す)', outOfView(), []);
+    eq('手順 1: 手順の箱と線 (線の両端の箱も) を強め、ほかを薄くする。強めた箱の無いグループも薄くする', stepStates(), {
+      n: { user: 'cur', web: 'cur', api: 'dim', db: 'dim', cache: 'dim', extra: 'dim' },
+      e: { e0: 'cur', 'e-api': 'dim', 'e-db': 'dim', 'e-cache': 'dim', 'e-ext': 'dim' },
+      g: { 'g-app': '', 'g-data': 'dim' } });
+    eq('今の手順の箱と線にだけ、下に強めの印 (sv-hl) を敷く', [document.querySelectorAll('#cv g.node .sv-hl').length, document.querySelectorAll('#cv g.edge .sv-hl').length], [2, 1]);
+    ok('薄くした物は不透明度を下げ、強めた物は下げない', +getComputedStyle(document.querySelector('[data-n="api"]')).opacity < 0.5 && +getComputedStyle(document.querySelector('[data-n="web"]')).opacity === 1,
+      [getComputedStyle(document.querySelector('[data-n="api"]')).opacity, getComputedStyle(document.querySelector('[data-n="web"]')).opacity].join(' / '));
+    key('ArrowRight');
+    eq('→ で手順 2 (積み上げ): 前の手順の物は薄くせず、今の手順の物を強める', stepStates(), {
+      n: { user: 'past', web: 'cur', api: 'cur', db: 'dim', cache: 'dim', extra: 'dim' },
+      e: { e0: 'past', 'e-api': 'cur', 'e-db': 'dim', 'e-cache': 'dim', 'e-ext': 'dim' },
+      g: { 'g-app': '', 'g-data': 'dim' } });
+    eq('積み上げの前の手順の物は、不透明度も印も今までどおり', [getComputedStyle(document.querySelector('[data-n="user"]')).opacity, !!document.querySelector('[data-n="user"] .sv-hl')], ['1', false]);
+    setMode('cur');
+    eq('「今だけ」では前の手順の物も薄くする', stepStates(), {
+      n: { user: 'dim', web: 'cur', api: 'cur', db: 'dim', cache: 'dim', extra: 'dim' },
+      e: { e0: 'dim', 'e-api': 'cur', 'e-db': 'dim', 'e-cache': 'dim', 'e-ext': 'dim' },
+      g: { 'g-app': '', 'g-data': 'dim' } });
+    eq('押した強め方のボタンが on になり、この図の表示としてこのブラウザに覚える',
+      [[...sBar().querySelectorAll('[data-sm]')].map(b => b.classList.contains('on')), JSON.parse(localStorage.getItem(VIEW_KEY)).stepMode], [[false, true], 'cur']);
+    setMode('cum');
+    toStep(3);
+    eq('つまみで手順 3 へ (題の無い手順は「手順 3」)。最後の 1 つ前なので ▶ はまだ押せる', [count(), name(), next.disabled], ['3 / 4', '手順 3', false]);
+    eq('手順 3 (積み上げ)', stepStates(), {
+      n: { user: 'past', web: 'past', api: 'cur', db: 'cur', cache: 'dim', extra: 'dim' },
+      e: { e0: 'past', 'e-api': 'past', 'e-db': 'cur', 'e-cache': 'dim', 'e-ext': 'dim' },
+      g: { 'g-app': '', 'g-data': '' } });
+    key('ArrowRight');
+    eq('箱も線も無い手順 4 (積み上げ): 1〜3 の物はそのまま、ほかを薄くする', stepStates(), {
+      n: { user: 'past', web: 'past', api: 'past', db: 'past', cache: 'dim', extra: 'dim' },
+      e: { e0: 'past', 'e-api': 'past', 'e-db': 'past', 'e-cache': 'dim', 'e-ext': 'dim' },
+      g: { 'g-app': '', 'g-data': '' } });
+    setMode('cur');
+    eq('箱も線も無い手順 4 (今だけ): 図を薄くしない', svCount(), 0);
+    setMode('cum');
+    key('ArrowRight');
+    eq('最後の手順では ▶ が押せず、→ でも進まない', [next.disabled, count()], [true, '4 / 4']);
+    toStep(3); next.focus(); next.click();
+    eq('押していた ▶ が押せなくなったら、フォーカスはつまみに移る (キーボードで続けられる)', [count(), document.activeElement === range], ['4 / 4', true]);
+    blur();
+    prev.click(); key('ArrowLeft'); key('ArrowLeft'); key('ArrowLeft');
+    eq('◀ と ← で戻り、0 で全体に戻る (強弱も欄も消える)', [count(), prev.disabled, svCount(), dOpen()], ['0 / 4', true, 0, false]);
+    key('ArrowLeft');
+    eq('全体で ← を押しても何もしない', count(), '0 / 4');
+    key('ArrowRight', { ctrl: true });
+    eq('Ctrl と一緒の → では送らない', count(), '0 / 4');
+    press(nodeAtC('web'));
+    panel.querySelector('[data-f=label]').focus();
+    key('ArrowRight');
+    eq('入力欄にいるときの → は字を動かすだけで、手順は送らない', count(), '0 / 4');
+    blur(); esc();
+    openImage(); key('ArrowRight');
+    eq('窓 (画像を出す など) が開いている間は送らない', count(), '0 / 4');
+    closeImage();
+
+    // 4. The text of a step in the description panel, and the node descriptions
+    key('ArrowRight');
+    eq('手順に入ると、題と本文を説明の欄に文字で出す', [dOpen(), textOf(title), textOf(fmt), tx() && tx().textContent, !!dFrame()],
+      [true, 'ページを開く', '手順 1 / 4', '1 行目\n  2 行目 https://example.com/runbook', false]);
+    eq('本文の URL は新しいタブで開くリンク', tx() && [...tx().querySelectorAll('a')].map(a => [a.getAttribute('href'), a.target, a.rel]), [['https://example.com/runbook', '_blank', 'noopener noreferrer']]);
+    eq('閉じるボタンは手順の本文を閉じる名前、注意書きは出さない', [sBtn('detailClose').getAttribute('aria-label'), note.hidden], ['手順の本文を閉じる', true]);
+    key('ArrowRight');
+    clickNode('api');
+    eq('説明のある箱を押すと、欄は箱の説明に替わる', [textOf(title), textOf(fmt), tx() && tx().textContent], ['api', 'テキスト', 'api の説明です。']);
+    blur(); key('Escape');
+    eq('Esc で箱の説明を閉じると手順の本文に戻る (選んだ箱はそのまま)', [dOpen(), textOf(title), sel], [true, 'API を呼ぶ', { t: 'n', id: 'api' }]);
+    clickNode('api');
+    key('ArrowRight');
+    eq('箱の説明を開いたまま手順を送ると、次の手順の本文に替わる (本文の無い手順はそう書く)', [count(), textOf(title), tx() && tx().textContent], ['3 / 4', '手順 3', 'この手順に本文はありません。']);
+    const texts = S.steps.map(s => s.text);
+    S.steps[0].text = '長い本文\n'.repeat(300);
+    S.steps[1].text = 'もう 1 つの長い本文\n'.repeat(300);
+    toStep(1);
+    body.scrollTop = 800;
+    const scrolled = body.scrollTop;
+    toStep(2);
+    eq('本文を下まで読んでから手順を送ると、次の本文は頭から出す', [scrolled > 0, body.scrollTop], [true, 0]);
+    S.steps.forEach((s, i) => { s.text = texts[i]; });
+    toStep(3);
+    fresh(); press(emptyPoint());
+    eq('図の空いた所を押しても手順の本文は閉じない (選択は外れる)', [dOpen(), sel], [true, null]);
+    press(nodeAtC('web'));
+    blur(); key('Escape');
+    eq('Esc は手順の本文を閉じず、今までどおり選択を外す', [dOpen(), sel, textBtn.getAttribute('aria-pressed')], [true, null, 'true']);
+    sBtn('detailClose').click();
+    eq('✕ で手順の本文を閉じると欄が閉じ、「本文」が外れる (手順はそのまま)', [dOpen(), textBtn.getAttribute('aria-pressed'), count()], [false, 'false', '3 / 4']);
+    key('ArrowRight');
+    eq('閉じた後は手順を送っても欄は閉じたまま', [count(), dOpen()], ['4 / 4', false]);
+    textBtn.click();
+    eq('「本文」で欄を開き直す', [dOpen(), textOf(title), textBtn.getAttribute('aria-pressed')], [true, 'まとめ', 'true']);
+    textBtn.click();
+    eq('「本文」をもう一度押すと閉じる', [dOpen(), textBtn.getAttribute('aria-pressed')], [false, 'false']);
+    textBtn.click();
+    toStep(0);
+    eq('全体では「本文」を押せない', textBtn.disabled, true);
+
+    // 5. Faded boxes can still be selected and moved; a selected box and its edges are not faded
+    toStep(1); esc();
+    press(nodeAtC('extra'));
+    eq('薄くした箱も押して選べ、選んでいる間は箱もつながる線も薄くしない', [sel, stepStates().n.extra, stepStates().e['e-ext']], [{ t: 'n', id: 'extra' }, '', '']);
+    const x0 = nodeById('extra').x, c0 = nodeAtC('extra');
+    fresh(); dragTo(c0, { x: c0.x + 40, y: c0.y + 10 });
+    ok('薄くした箱もドラッグで動かせる', nodeById('extra').x !== x0, `${x0} → ${nodeById('extra').x}`);
+    key('z', { ctrl: true });
+    esc();
+    eq('選択を外すとまた薄くなる', stepStates().n.extra, 'dim');
+    fresh(); press(centerOf(document.querySelector('rect.ghead[data-g="g-data"]')));
+    eq('選んだグループも薄くしない', [sel, stepStates().g['g-data']], [{ t: 'g', id: 'g-data' }, '']);
+    esc();
+
+    // 6. Layers decide what is shown; steps only highlight and fade what the layers show
+    soloLayer('read');
+    eq('レイヤーの端点 (lv-context) の箱も、手順に無ければ薄くする', [stepStates().n.api, getComputedStyle(document.querySelector('[data-n="api"]')).opacity], ['dim', '0.2']);
+    toStep(3);
+    eq('レイヤーで薄い物はレイヤーの薄さのまま (sv-* を付けない)、見えている物の中で手順が強弱を付ける', [stepStates().n, stepStates().e], [
+      { user: '', web: '', api: 'cur', db: '', cache: 'dim', extra: '' },
+      { e0: '', 'e-api': '', 'e-db': '', 'e-cache': 'dim', 'e-ext': '' }]);
+    eq('レイヤーの印 (lv-dim・lv-context) は今までどおり', ['db', 'api'].map(id => [...document.querySelector(`[data-n="${id}"]`).classList].filter(c => c.startsWith('lv-'))), [['lv-dim'], ['lv-context']]);
+    eq('欄の下に、この手順の物のうちレイヤーで見えていない数を出す', [note.hidden, textOf(note)], [false, 'この手順の箱・線のうち 2 個は、レイヤーの絞り込みで薄くしているか隠しています。']);
+    document.querySelector('#layerBar [data-hm="hide"]').click();
+    eq('レイヤーで隠した物は手順でも隠れたまま', [document.querySelector('[data-n="db"]'), document.querySelector('[data-e="e-db"]'), stepStates().n.api], [null, null, 'cur']);
+    document.querySelector('#layerBar [data-hm="dim"]').click();
+    setAllLayers();
+    eq('レイヤーを全部に戻すと注意書きも消える', note.hidden, true);
+
+    // 7. Deleting boxes and lines takes them out of the steps (Ctrl+Z brings them back); Export Diff names step changes
+    esc();
+    press(nodeAtC('db')); blur(); key('Delete');
+    eq('箱を消すと、手順からもその箱とつながる線を外す', [S.steps[2].nodes, S.steps[2].edges, !!nodeById('db')], [[], [], false]);
+    const dt = diffText();
+    ok('変更点に手順の変わりを出す', dt.includes('### 手順\n- s3: 箱を外した: database、線を外した: api → database (SQL)'), dt);
+    key('z', { ctrl: true });
+    eq('Ctrl+Z で箱も手順の中も戻る', [!!nodeById('db'), S.steps[2].nodes, S.steps[2].edges], [true, ['db'], ['e-db']]);
+    eq('元に戻すと変更点に手順の節は出ない', diffText().includes('### 手順'), false);
+    sel = { t: 'e', id: 'e-api' }; renderAll(); blur(); key('Delete');
+    eq('線を消すと手順からも外す', S.steps[1].edges, []);
+    ok('変更点に線を外したと出す (題のある手順は題と id)', diffText().includes('- API を呼ぶ (s2): 線を外した: web → api (REST)'), diffText());
+    key('z', { ctrl: true });
+    eq('線の削除も Ctrl+Z で手順ごと戻る', S.steps[1].edges, ['e-api']);
+
+    // 8. Saving, Export JSON, Load JSON
+    const ex = exportData();
+    eq('「JSON を出す」の最後に steps が入る', [Object.keys(ex).pop(), ex.steps], ['steps', WANT_STEPS]);
+    eq('出した JSON を読み直しても手順は同じ', normalize(JSON.parse(JSON.stringify(ex)), KINDS).steps, WANT_STEPS);
+    eq('このブラウザの保存 (localStorage) にも手順が入る', JSON.parse(localStorage.getItem(KEY)).state.steps, WANT_STEPS);
+
+    // 9. Export Image draws the step highlighting as shown; at the whole diagram there is none
+    toStep(2); setMode('cur');
+    openImage();
+    const idoc = new DOMParser().parseFromString(imgCur.svg, 'image/svg+xml');
+    const imgSv = sel2 => [...idoc.querySelectorAll(sel2)].map(g => [g.getAttribute('data-n') || g.getAttribute('data-e'), svOf(g), g.getAttribute('opacity')]);
+    eq('「画像を出す」も今の手順の強弱で描く (今の物は印つき、ほかは薄く)', [imgSv('g.node'), imgSv('g.edge'), idoc.querySelectorAll('.sv-hl').length], [
+      [['user', 'dim', '0.2'], ['web', 'cur', null], ['api', 'cur', null], ['db', 'dim', '0.2'], ['cache', 'dim', '0.2'], ['extra', 'dim', '0.2']],
+      [['e0', 'dim', '0.2'], ['e-api', 'cur', null], ['e-db', 'dim', '0.2'], ['e-cache', 'dim', '0.2'], ['e-ext', 'dim', '0.2']], 3]);
+    eq('画像の SVG は XML として読め、CSS 変数を使わない', [idoc.querySelector('parsererror'), imgCur.svg.includes('var(')], [null, false]);
+    ok('「画像を出す」の情報欄に今の手順が出る', textOf(sBtn('imgInfo')).includes('手順: 2 / 4「API を呼ぶ」(今だけ)'), textOf(sBtn('imgInfo')));
+    closeImage();
+    setMode('cum'); toStep(0);
+    openImage();
+    eq('全体の画像には手順の強弱を入れない', [imgCur.svg.includes('sv-'), textOf(sBtn('imgInfo')).includes('手順:')], [false, false]);
+    closeImage();
+
+    // 10. Language
+    toStep(2);
+    setLang('en');
+    eq('English: the bar and the panel follow the language', [textOf(sBtn('stepBarTitle')), count(), name(), textOf(fmt), sBtn('stepNext').getAttribute('aria-label')],
+      ['Steps:', '2 / 4', 'API を呼ぶ', 'Step 2 / 4', 'Next step (→)']);
+    setLang('ja');
+
+    // 11. Bringing the current step into view
+    view.x = nodeById('db').x + 4000; applyView();
+    toStep(3);
+    const rd = rectOf(document.querySelector('[data-n="db"] rect.body')), rc = rectOf(cv);
+    ok('手順を送ると、今の手順の箱が見えるように図を寄せる', rd.left >= rc.left && rd.right <= rc.right && rd.top >= rc.top && rd.bottom <= rc.bottom, JSON.stringify({ rd, rc }));
+
+    // 12. Reloading and replacing
+    document.getElementById('bLoad').click();
+    document.getElementById('mText').value = JSON.stringify({ ...ex, id: 'steps-reloaded' });
+    document.getElementById('mOk').click();
+    eq('出した JSON を「JSON を読む」で開き直しても手順が残り、位置は全体から', [META.id, S.steps.length, count(), sBar().hidden], ['steps-reloaded', 4, '0 / 4', false]);
+    toStep(2);
+    document.getElementById('bLoad').click();
+    document.querySelector('input[name="loadMode"][value="replace"]').checked = true;
+    document.getElementById('mText').value = JSON.stringify({ ...ex, steps: [...ex.steps, { id: 's5', title: '足した手順' }] });
+    document.getElementById('mOk').click();
+    eq('「現在の図を上書き」で手順のある JSON を読むと、その手順になり、位置は全体から', [META.id, S.steps.length, count(), dOpen()], ['steps-reloaded', 5, '0 / 5', false]);
+    toStep(5);
+    blur(); key('z', { ctrl: true });
+    eq('Ctrl+Z で手順が 4 つに戻ると、位置を最後の手順に寄せ、図もその手順で描く', [count(), svCount() > 0], ['4 / 4', true]);
+    toStep(2);
+    document.getElementById('bLoad').click();
+    document.querySelector('input[name="loadMode"][value="replace"]').checked = true;
+    document.getElementById('mText').value = JSON.stringify({ nodes: [{ id: 'x', kind: 'service', x: 0, y: 0 }] });
+    document.getElementById('mOk').click();
+    eq('「現在の図を上書き」で steps の無い JSON を読むと手順のバーが消え、→ も効かない', [sBar().hidden, 'steps' in S, (key('ArrowRight'), svCount())], [true, false, 0]);
+    blur(); key('z', { ctrl: true });
+    eq('Ctrl+Z で手順も戻る (位置は全体から)', [sBar().hidden, S.steps.length, count()], [false, 4, '0 / 4']);
+  }
+
+  // The fixture opened with ?lang=ja#step=2, then other fragments in the same tab (#step=…, #load=…&step=…, #file=…&step=…).
+  async function stepsHash() {
+    await hashLoad;
+    const title = () => textOf(document.getElementById('detailTitle')), count = () => textOf(sBtn('stepCount'));
+    eq('#step=2 で手順 2 を開き、本文も出す (fragment は消す)', [count(), dOpen(), title(), hashGone(), location.search], ['2 / 4', true, 'API を呼ぶ', true, '?lang=ja']);
+    eq('エラーは出ない', errDlg().open, false);
+    await navHash('#step=0');
+    eq('#step=0 は全体', [count(), dOpen(), errDlg().open], ['0 / 4', false, false]);
+    await navHash('#step=4');
+    eq('#step=4 は最後の手順', count(), '4 / 4');
+    openImage();
+    await navHash('#step=3');
+    ok('「画像を出す」の窓を開いたまま #step= が来ると、見本と情報欄もその手順で描き直す',
+      textOf(sBtn('imgInfo')).includes('手順: 3 / 4') && imgCur.svg.includes('sv-cur'), textOf(sBtn('imgInfo')));
+    closeImage();
+    await navHash('#step=4');
+    await navHash('#step=5');
+    const e1 = takeError() || '';
+    ok('手順の数を超える #step= はエラーで知らせる (0 から手順の数までと書く)', e1.includes('#step=') && e1.includes('「5」') && e1.includes('0') && e1.includes('4'), e1);
+    eq('使えない #step= では位置を変えない', count(), '4 / 4');
+    for (const bad of ['x1', '-1', '1.5', '']) {
+      await navHash('#step=' + bad);
+      const e = takeError() || '';
+      ok(`数でない #step=${bad} もエラー`, e.includes(`「${bad}」`), e);
+    }
+    const doc = { ...clone(DATA), id: 'steps-url' };
+    await navHash('#load=' + plainPayload(doc) + '&step=3');
+    eq('#load=…&step=3 は受け取った図を手順 3 で開く', [META.id, count(), hashGone(), errDlg().open], ['steps-url', '3 / 4', true, false]);
+    await navHash('#step=1&load=' + plainPayload({ ...doc, id: 'steps-url-2' }));
+    eq('step を先に書いても同じ', [META.id, count()], ['steps-url-2', '1 / 4']);
+    // Saved edits of the same id that differ from the received diagram stay on screen behind the notice: the step belongs to
+    // the received diagram, so it waits for the choice (no error about the edits on screen).
+    const notice = document.getElementById('notice');
+    const saved = st => JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], edges: [], layers: [],
+      nodes: [{ id: 'old', label: 'old edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], ...(st ? { steps: st } : {}) } });
+    const oneStep = [{ id: 'only', title: '1 つだけ', text: '', nodes: ['old'], edges: [] }];
+    localStorage.setItem('arch-diagram-editor:steps-saved', saved(null));
+    await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved' }) + '&step=2');
+    eq('同じ id の前の編集が残っていて帯が出る間は、#step= をまだ当てず、エラーも出さない', [notice.hidden, errDlg().open, sBar().hidden], [false, false, true]);
+    document.getElementById('nRestart').click();
+    eq('「受け取った図で開く」で、受け取った図を手順 2 で開く', [notice.hidden, S.steps.length, count(), errDlg().open], [true, 4, '2 / 4', false]);
+    localStorage.setItem('arch-diagram-editor:steps-saved-2', saved(oneStep));
+    await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved-2' }) + '&step=3');
+    eq('帯が出ている間は、前の編集の手順にも当てない', [notice.hidden, count(), errDlg().open], [false, '0 / 1', false]);
+    document.getElementById('nKeep').click();
+    eq('「前の編集を続ける」で、前の編集に無い手順なら位置はそのまま (エラーも出さない)', [notice.hidden, count(), errDlg().open], [true, '0 / 1', false]);
+    localStorage.setItem('arch-diagram-editor:steps-saved-3', saved(oneStep));
+    await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved-3' }) + '&step=1');
+    document.getElementById('nKeep').click();
+    eq('「前の編集を続ける」で、前の編集にもある手順ならその手順を開く', [count(), errDlg().open], ['1 / 1', false]);
+    await navHash('#load=' + plainPayload({ id: 'no-steps', nodes: [{ id: 'a', kind: 'service' }] }) + '&step=1');
+    const e2 = takeError() || '';
+    eq('手順の無い図に &step=1 を付けると、図は開き、手順が無いとエラーで知らせる', [META.id, sBar().hidden, e2.includes('手順 (steps) がありません')], ['no-steps', true, true]);
+    await navHash('#load=***not-base64***&step=1');
+    const e3 = takeError() || '';
+    ok('#load= が読めないときは、その誤りだけを出す', e3.includes(T('hashB64')) && !e3.includes('#step='), e3);
+    await navHash('#file=' + encodeURIComponent('/home/me/steps.json') + '&step=2');
+    eq('#file=…&step=2 の帯にはパスだけを出す', [document.getElementById('fileBar').hidden, document.getElementById('fbPath').textContent], [false, '/home/me/steps.json']);
+    const fb = document.getElementById('fbFile');
+    fb.click = () => {};
+    const files = new DataTransfer();
+    files.items.add(new File([JSON.stringify({ ...doc, id: 'steps-file' })], 'steps.json', { type: 'application/json' }));
+    fb.files = files.files;
+    fb.dispatchEvent(new Event('change'));
+    await fileLoad;
+    eq('帯からファイルを開くと、そのファイルの図を手順 2 で開く', [META.id, count(), document.getElementById('fileBar').hidden], ['steps-file', '2 / 4', true]);
+    await navHash('#file=C:\\docs\\A&B\\x.json');
+    eq('エンコードしていないパスの & はパスのまま読む', document.getElementById('fbPath').textContent, 'C:\\docs\\A&B\\x.json');
+    document.getElementById('fbClose').click();
+    eq('ほかにエラーは出ていない', [errDlg().open, alerts()], [false, []]);
+  }
+
+  // The fixture rebuilt over saved edits of an older build (test.sh puts them in localStorage), opened with ?lang=ja#step=2:
+  // the step belongs to the rebuilt diagram, so it waits until "Restart from new diagram".
+  async function stepsStale() {
+    await hashLoad;
+    const notice = document.getElementById('notice');
+    eq('組み直す前の編集が残っていて帯が出る間は、#step= をまだ当てず、エラーも出さない', [notice.hidden, errDlg().open, sBar().hidden, S.nodes.map(n => n.id), hashGone()],
+      [false, false, true, ['old'], true]);
+    document.getElementById('nRestart').click();
+    eq('「新しい元の図から始め直す」で、組み直した図を手順 2 で開く', [notice.hidden, textOf(sBtn('stepCount')), dOpen(), errDlg().open], [true, '2 / 4', true, false]);
+    eq('ほかにエラーは出ていない', alerts(), []);
+  }
+
+  // Phone width (500px window pinned to 375px): the step bar wraps, the step text sits under the canvas.
+  function stepsPhone() {
+    document.documentElement.style.width = '375px';
+    window.dispatchEvent(new Event('resize'));
+    fit();
+    const sticksOut = () => [...document.querySelectorAll('#app > *, #stepBar *, #detailPanel *')]
+      .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).width > 0 && rectOf(x).right > viewW() + 0.5)
+      .map(x => x.id || x.className || x.tagName);
+    eq('Pinned to a phone width', Math.round(viewW()), 375);
+    eq('Phone: the step bar is shown and nothing sticks out to the right', [sBar().hidden, sticksOut()], [false, []]);
+    ok('Phone: every step control is on screen', ['stepPrev', 'stepRange', 'stepNext', 'stepTextBtn'].every(id => shown(sBtn(id)) && inView(sBtn(id))),
+      JSON.stringify(['stepPrev', 'stepRange', 'stepNext', 'stepTextBtn'].map(id => rectOf(sBtn(id)))));
+    const wrap = rectOf(document.getElementById('canvasWrap'));
+    key('ArrowRight');
+    const rp = rectOf(dPanel());
+    eq('Phone: → opens step 1 with its text', [textOf(sBtn('stepCount')), dOpen()], ['1 / 4', true]);
+    ok('Phone: the step text sits under the canvas (over the side panel), so the diagram stays visible',
+      rp.top >= wrap.bottom - 0.5 && document.elementFromPoint(wrap.left + wrap.width / 2, wrap.top + wrap.height / 2)?.closest('#canvasWrap') !== null, JSON.stringify({ wrap, rp }));
+    ok('Phone: its close button is on screen', shown(sBtn('detailClose')) && inView(sBtn('detailClose')));
+    eq('Phone: with the step text, nothing sticks out to the right', sticksOut(), []);
+    clickNode('api');
+    const rq = rectOf(dPanel());
+    ok('Phone: a node description still covers the canvas row', Math.abs(rq.top - wrap.top) < 1 && Math.abs(rq.bottom - wrap.bottom) < 1, JSON.stringify({ wrap, rq }));
+    sBtn('detailClose').click();
+    ok('Phone: closing the description brings the step text back under the canvas', dOpen() && rectOf(dPanel()).top >= wrap.bottom - 0.5, JSON.stringify(rectOf(dPanel())));
+    sBtn('detailClose').click();
+    eq('Phone: ✕ closes the step text', dOpen(), false);
+    document.documentElement.style.width = '';
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

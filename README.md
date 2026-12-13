@@ -17,13 +17,14 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
+- **Step-by-step walkthroughs** — Give a diagram `steps` (each with a title, a text, and the nodes and edges it is about) to walk readers through it in order. A step bar (◀ ▶, a slider, or the `←` `→` keys) moves between the steps: the current step's nodes and edges get a highlighter mark and the rest fades, either cumulatively (earlier steps stay visible) or for the current step only, and the step's text opens next to the diagram. Steps work on top of layers, and `#step=N` in the URL opens a diagram at step N. See [Steps](docs/json-format.md#steps).
 - **Node descriptions (text or HTML)** — Give a node a longer description in `detail`; nodes that have one show 📄, and clicking such a node opens the description in a panel right of the diagram (✕, `Esc` or a click on empty canvas closes it). Text stays plain text (URLs become links that open in a new tab). HTML is shown only inside a sandboxed frame without network access: its links open in a new tab, and its scripts run only after the viewer presses **Run scripts** above it (remembered in this browser for that diagram and that exact text). See [Descriptions](docs/json-format.md#descriptions).
 - **Interactive editing** — Drag nodes (5px snap) and groups (header moves contained nodes), marquee or Shift+click multi-select, connect edges (`E`), wrap groups (`G`), reconnect edge endpoints, add/remove bend points by double-clicking, duplicate (`Ctrl+D`), and undo (`Ctrl+Z`).
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url).
-- **Built-in sample gallery** — Explore 5 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges).
+- **Built-in sample gallery** — Explore 6 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges); **Web App (With Steps)** walks through one photo upload in 6 steps.
 
 ## Quick Start
 
@@ -36,6 +37,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
    - Click **Auto-route** to neatly route edges orthogonally.
    - Click layer chips in the layer bar to focus on one aspect (double-click or `Alt`+click to solo).
    - Click a node marked 📄 to read its description; write descriptions in the side panel while a node is selected.
+   - In a diagram with steps, press `→` (or use the step bar) to go through it one step at a time.
 4. Export your result via **Export JSON** (copy or download `.json`), **Export Diff** (Markdown), or **Export Image** (SVG / PNG).
 
 ### Query parameters
@@ -50,17 +52,20 @@ A script or tool that has a diagram JSON (for example, a coding agent that just 
 | --- | --- |
 | `#load=<payload>` | Opens the diagram in `<payload>`: the UTF-8 JSON, gzip-compressed, then encoded as base64url (RFC 4648 §5: `-` and `_` instead of `+` and `/`, no `=` padding). Base64url of the plain JSON (no gzip) also works, which is handy for quick manual tests. |
 | `#file=<path>` | Fallback for diagrams too large for a URL. `<path>` is the absolute path of a local `.json` file, encoded with `encodeURIComponent`. A web page cannot read a local file by its path, so the editor shows a bar **Load this file: `<path>`**. Click **Copy path & choose file**: the path is copied to the clipboard and the file picker opens. Paste the path into the picker and press `Enter`; the bar shows the keys for your OS. On Windows, press `Alt+N` to move to the **File name** box, then `Ctrl+V` and `Enter` (the picker may open with the focus on the folder list, where `Ctrl+V` does nothing). On macOS, press `⌘⇧G` to open the location box, then `⌘V` and `Return`. On Linux (GTK picker), press `Ctrl+L` to open the location box, then `Ctrl+V` and `Enter`. The Windows keys were tested in Edge; the macOS and Linux keys are the usual ones for those pickers and have not been tested yet, so the bar also says to browse to the folder if they do not work. If the chosen file has a different name than the one in the URL, the bar says so, but the file is loaded anyway. |
+| `#step=<N>` | Opens step `N` of a diagram with [steps](docs/json-format.md#steps): `1` is the first step and `0` the whole diagram, the same numbers as the step bar. Alone it applies to the diagram already open; after `#load=` or `#file=`, joined with `&`, it applies to the diagram passed there (for `#file=`, once the file is chosen). A number that is not a step of the diagram leaves the position as it is and shows an error. |
 
 ```text
 https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>
 https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=<encoded absolute path>
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>&step=2
 ```
 
 How it behaves:
 
 - The diagram opens like **Load JSON** → *Open as new diagram* (new metadata, custom `kinds` and diff baseline).
-- Once read, the fragment is removed from the address bar with `history.replaceState` — also when loading fails — so reloading the page does not load the diagram again. `?lang=` stays.
+- Once read, the fragment (`#step=` too) is removed from the address bar with `history.replaceState` — also when loading fails — so reloading the page does not load the diagram again. `?lang=` stays.
 - If this browser has saved edits for a diagram with the same `id` that differ from the received one, they are not thrown away: the edits stay on screen and a bar asks you to **Open diagram from URL** (undo with `Ctrl+Z`) or **Keep previous edits**. **Export Diff** compares against the received diagram either way.
+- With `&step=N`, the step waits for that choice: **Open diagram from URL** opens the received diagram at step N, and **Keep previous edits** goes to step N only if your edits have that step. The same goes for `#step=N` on a built HTML file whose embedded diagram changed under saved edits (**Restart from new diagram**).
 - A broken payload or invalid JSON shows the same error list as **Load JSON**, and the current diagram stays.
 - Errors appear in a dialog on the page: the text can be selected, **Copy** puts the whole message on the clipboard (if the browser refuses, the text is selected for `Ctrl+C`), and **Close** or `Esc` closes it.
 - Without `?lang=`, the language is detected as usual (saved preference, then browser language). Changing only the fragment of an open tab loads the new diagram too.
@@ -129,13 +134,17 @@ Minimal example:
       "detailFormat": "html", "detail": "<h3>Tables</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" }
   ],
   "edges": [
-    { "from": "user", "to": "api", "label": "HTTPS", "layers": ["flow"] },
-    { "from": "api", "to": "db", "label": "SQL", "layers": ["flow"] }
+    { "id": "e-https", "from": "user", "to": "api", "label": "HTTPS", "layers": ["flow"] },
+    { "id": "e-sql", "from": "api", "to": "db", "label": "SQL", "layers": ["flow"] }
+  ],
+  "steps": [
+    { "id": "call", "title": "Call the API", "text": "The browser sends a request over HTTPS.", "edges": ["e-https"] },
+    { "id": "store", "title": "Store the data", "text": "api writes the row with SQL.", "edges": ["e-sql"] }
   ]
 }
 ```
 
-`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them).
+`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them). `steps` is an optional walk through the diagram, one step at a time.
 
 ## Local CLI Tools (Optional)
 
