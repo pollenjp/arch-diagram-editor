@@ -1,4 +1,9 @@
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "example-network-site",
   "title": "架空の拠点のネットワーク (木の形)",
   "source": {

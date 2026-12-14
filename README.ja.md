@@ -13,7 +13,7 @@ English: [README.md](README.md)
 ## 主な機能
 
 - **1 ファイル完結・外部依存ゼロ** — エディタ本体は [`index.html`](index.html) 1 ファイルのみ（純 Vanilla HTML/CSS/JS）。GitHub Pages・ローカルの `file://`・JSON 埋め込み HTML のいずれでもそのまま動作します。
-- **手元の JSON の読み込み・保存** — **「JSON を読む」**（ファイル選択・貼り付け・public な GitHub の repo のファイルの URL）またはキャンバスへの **ドラッグ＆ドロップ** で `.json` を読み込めます。「新しい図として開く」（メタ情報・カスタム `kinds`・差分基準も切替）と「現在の図を上書き」（元の図を維持・`Ctrl+Z` 可）を切り替え可能。**「JSON を出す」** からコピーまたは `.json` 保存できます。
+- **手元の JSON の読み込み・保存** — **「JSON を読む」**（ファイル選択・貼り付け・public な GitHub の repo のファイルの URL）またはキャンバスへの **ドラッグ＆ドロップ** で `.json` を読み込めます。「新しい図として開く」（メタ情報・カスタム `kinds`・差分基準も切替）と「現在の図を上書き」（元の図を維持・`Ctrl+Z` 可）を切り替え可能。**「JSON を出す」** からコピーまたは `.json` 保存できます。出す JSON の先頭には、このエディタの名前・repo・license（[`editor`](docs/json-format.ja.md#エディタ-editor)）が入ります。
 - **自動配置** — 図の JSON は座標を全部省き、並べ方を選べます。グループを左から右へ列にする（`"lr"`）、グループを上から下へ行にする（`"tb"`）、線を根から下へたどって木にする（`"tree"`。ネットワーク・組織図・呼び出しの木向けで、グループは 1 つの塊のまま）の 3 つです。エディタの **「左→右に並べ直す」**・**「上→下に並べ直す」**・**「木の形に並べ直す」** も同じに並べ、`"tb"` と `"tree"` では自動配線が線を箱の下から出して上へ入れます。詳しくは「[自動配置](docs/json-format.ja.md#自動配置-layout)」。
 - **回路基板 (PCB) 風の直交自動配線** — **「配線を整える」**（および **「自動配線」** トグル）で、ノード辺へのピン分散・障害物回避の直交グリッド A* 探索・平行バス分離を自動実行し、箱を貫通しない読みやすい配線に整えます。線の終わりには矢印の三角より長い直線（26px。少なくとも 20px、前に箱があれば空いている分）を残し、矢印だと分かる形にします。
 - **箱に重ならない線のラベル** — ラベルは描く字体で幅を測り、線の横に置きます。横の区間なら上か下、縦の区間なら右か左（線と矢じりを隠さない）に、箱・ほかのラベル・グループの題を避けて置きます。自動配線の後もラベルが箱に重なる線は、箱の上・下・横を回る経路を探し直し、ラベルの入るまっすぐな区間を作ります。
@@ -164,6 +164,11 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/ex
 
 ```json
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "my-service",
   "title": "サンプル Web サービス",
   "layers": [
@@ -190,6 +195,8 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/ex
   ]
 }
 ```
+
+先頭の `editor` は、JSON だけを渡された人に向けて、この JSON を開くエディタの名前・repo・license（図の中身ではなく、エディタの license）を示します。エディタは書き出す JSON のすべてで先頭に書き（**「JSON を出す」** と、下の `export.sh` の `--align`・`--write-json`）、読むときは見ないので、手やエージェントで書く JSON にも先頭に書いてください（「[エディタ](docs/json-format.ja.md#エディタ-editor)」）。
 
 `detail` は箱を押したときに開く説明（任意）です。既定はテキストで、`"detailFormat": "html"` にすると HTML として閉じた枠（sandbox の iframe）の中だけに出します（スクリプトは見る人が許したときだけ動きます）。`steps` は図を 1 つずつ辿る手順（任意）です。座標が無ければ箱は左→右に並び、`"layout": "tb"` か `"layout": "tree"` にすると上→下か木の形に並びます（「[自動配置](docs/json-format.ja.md#自動配置-layout)」）。
 
@@ -244,6 +251,8 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
   - `layout: "lr"`・`"tb"`・`"tree"` の図には、配線した座標と `layout: "keep"` も書きます（これらの配置は読むたびに関節を消すため）。`"tb"` と `"tree"` には `"direction": "tb"` も書き、上→下の配線を保ちます。
   - 書き戻した JSON をエディタで開くと、書き出した画像と同じ配線で描きます。
   - 配線は線のラベルの字の幅でも変わるので、書き戻しは同じ環境（ブラウザとフォント）で流してください（`nix/` の devShell はフォントを固定します）。
+- **`editor`** — `--align` と `--write-json` が書き戻す JSON の先頭には、「JSON を出す」と同じく [`editor`](docs/json-format.ja.md#エディタ-editor) が入ります。
+  - `editor` の無い JSON・ほかの値を持つ JSON には、ほかに変わる所が無くても 1 回だけ書きます。
 - **`--hidden hide`** — 隠した箱・グループ・線は、画像の範囲に入りません。
   - `--layers` にレイヤーを 1 つだけ渡すと、そのレイヤーの配置（[`layerPos`](docs/json-format.ja.md#レイヤーごとの配置-layerpos)）で描き、グループの枠を見えている箱に合わせて縮めます。
 

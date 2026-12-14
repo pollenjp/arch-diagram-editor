@@ -852,6 +852,15 @@ let LANG=detectLang();
 const T=(k,...args)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...args):v};
 const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||''));
 
+// ---- The editor in the diagram JSON ("editor") ----
+// Every diagram JSON this editor writes starts with "editor": the editor that opens it, where it lives and its license (the
+// editor's, not the diagram's), for whoever is handed only the JSON. Export JSON (shown, copied, downloaded) writes it, and
+// so do scripts/export.sh and export.ps1 when they write a diagram back (--align, --write-json). Reading never looks at it:
+// a diagram reads the same with or without it, whatever it holds, and what it held is not written back.
+const EDITOR=Object.freeze({name:'arch-diagram-editor',url:'https://github.com/pollenjp/arch-diagram-editor',license:'MIT'});
+// d (a diagram JSON object) with this editor's "editor" as its first key, in place of any "editor" it had.
+function withEditor(d){return Object.fromEntries([['editor',{...EDITOR}],...Object.entries(d).filter(([k])=>k!=='editor')])}
+
 // ---- Samples (the "Samples" dropdown) ----
 // The page carries one of them, the default (shown when the page opens without a diagram of its own): it stays the same as
 // examples/webapp.json. The others are the files examples/<id>.json of this repository. An HTML built by scripts/build.sh
@@ -863,6 +872,7 @@ const SAMPLES=[
     id:'webapp',
     autoRoute:true,
     data:{
+      editor:EDITOR,
       id:'example-webapp',
       title:'架空の Web アプリ',
       source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
@@ -2819,7 +2829,8 @@ function diffText(){
 function sourceText(){const s=META.source;if(typeof s==='string')return s;if(!s||typeof s!=='object')return '';
   let t=[s.repo,s.commit&&'@ '+s.commit].filter(Boolean).join(' ');
   const f=Array.isArray(s.files)?s.files.join(', '):s.files;if(f)t+=(t?' — ':'')+f;if(s.note)t+=(t?' — ':'')+s.note;return t}
-function exportData(){const C=canonical(),o={id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
+// The diagram JSON of Export JSON: this editor's "editor" first (never the one read), then the diagram as it is now.
+function exportData(){const C=canonical(),o={editor:{...EDITOR},id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
   if(META.frame)o.frame=META.frame;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
   if(C.layers&&C.layers.length)o.layers=C.layers;
@@ -2999,7 +3010,7 @@ function svgToCanvas(svg,w,h){return new Promise((res,rej)=>{const img=new Image
   img.onerror=()=>rej(new Error(T('imgSvgErr')));
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
 function withFrame(d,fr){const o={};let put=false;
-  Object.keys(d).forEach(k=>{if(k==='frame')return;if(!put&&!['id','title','source'].includes(k)){o.frame=fr;put=true}o[k]=d[k]});
+  Object.keys(d).forEach(k=>{if(k==='frame')return;if(!put&&!['editor','id','title','source'].includes(k)){o.frame=fr;put=true}o[k]=d[k]});
   if(!put)o.frame=fr;return o}
 // The diagram JSON as written (raw, untouched) with the bends of the routed diagram C (shared positions and layerPos, the
 // items in the order of raw): every edge's pts when C was routed in a view of the shared positions (P null), its
@@ -4290,7 +4301,8 @@ let hashLoad=openFromHash();
 //     [;route[;write]][;measure]
 // Also accepts #arch-export with identical parameters. The diagram is drawn as the view draws it in the editor (the
 // positions of a layer shown alone, groups fitted with hide); route runs Auto-route in that view first, and write hands
-// back the diagram JSON with the routed bends ("json", with "changed" naming what changed) for the script to save.
+// back the diagram JSON with the routed bends ("json", with "changed" naming what changed) for the script to save. A JSON
+// handed back (also the frame of --align) starts with "editor", as Export JSON does.
 (()=>{
   const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
   const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});
@@ -4326,7 +4338,12 @@ let hashLoad=openFromHash();
       const same=META.frame&&['x','y','w','h'].every(k=>META.frame[k]===fr[k]);
       if(!same){out=withFrame(out,fr);what.push('frame')}}
     if(opt.write){const r=patchRoutes(out,mat?foldPos(clone(st),mat):st,mat?mat.P:null);if(r){out=r.data;what.push(...r.what)}}
-    if(opt.frame||opt.write)lines.push('json '+(what.length?b64(prettyJson(out)):'-'),'changed '+(what.join(', ')||'-'));
+    if(opt.frame||opt.write){
+      // What is written back starts with this editor's "editor", as Export JSON does. A JSON without it, or with another one
+      // or with it elsewhere, is written for that alone too (once: the next run finds it in place).
+      const ed=withEditor(out);if(!sameVal(ed,out)){out=ed;what.push('editor')}
+      lines.push('json '+(what.length?b64(prettyJson(out)):'-'),'changed '+(what.join(', ')||'-'));
+    }
     const scale=opt.scale==null?2:Number(opt.scale);if(!(scale>0&&scale<=8))throw new Error('Invalid scale: '+opt.scale);
     const svg=imageSvg(st,fr,visOpt),z=pngSize(fr,scale);
     lines.push(`frame ${fr.x} ${fr.y} ${fr.w} ${fr.h}`,`size ${z.w} ${z.h}`,'svg '+b64(svg));

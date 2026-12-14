@@ -13,7 +13,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 ## Key Features
 
 - **Single-file, zero runtime dependencies** — The entire editor lives in [`index.html`](index.html) (Vanilla HTML/CSS/JS). Works on GitHub Pages, locally via `file://`, or as a self-contained embedded HTML file.
-- **Load & Save local JSON** — Open `.json` files via **Load JSON** (file picker, paste, or the URL of a file in a public GitHub repository) or by **dragging and dropping** a `.json` file anywhere onto the canvas. Switch between *Open as new diagram* (updates metadata, custom `kinds`, and diff baseline) and *Replace current state* (keeps diff baseline, undoable). Export via **Copy** or **Download `.json`**.
+- **Load & Save local JSON** — Open `.json` files via **Load JSON** (file picker, paste, or the URL of a file in a public GitHub repository) or by **dragging and dropping** a `.json` file anywhere onto the canvas. Switch between *Open as new diagram* (updates metadata, custom `kinds`, and diff baseline) and *Replace current state* (keeps diff baseline, undoable). Export via **Copy** or **Download `.json`**; the JSON starts with [`editor`](docs/json-format.md#editor-editor), the name, repository and license of this editor.
 - **Automatic layouts** — A diagram can leave out every coordinate and pick how it is laid out: groups as columns from left to right (`"lr"`), groups as rows from top to bottom (`"tb"`), or a tree that follows the edges from the roots downward (`"tree"`, for networks, org charts and call trees, with each group kept as one block). **Layout L→R**, **Layout T→B** and **Layout Tree** do the same in the editor, and with `"tb"` and `"tree"` auto-routing lets edges leave and enter boxes by their bottoms and tops. See [Layouts](docs/json-format.md#layouts).
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes. Each line ends in a straight run longer than its arrowhead (26px; at least 20px, or the room a box in front leaves), so the end reads as an arrow.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
@@ -164,6 +164,11 @@ Minimal example:
 
 ```json
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "my-service",
   "title": "Sample Web Service",
   "layers": [
@@ -190,6 +195,8 @@ Minimal example:
   ]
 }
 ```
+
+`editor`, the first key, names the editor that opens the JSON, its repository and its license (the editor's license, not the diagram's), for whoever is handed only the JSON. The editor writes it first in every JSON it writes (**Export JSON**, and `export.sh --align` / `--write-json` below) and does not look at it when reading, so a JSON written by hand or by an agent should start with it too. See [Editor](docs/json-format.md#editor-editor).
 
 `detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them). `steps` is an optional walk through the diagram, one step at a time. Without coordinates, the nodes are laid out left to right; `"layout": "tb"` or `"layout": "tree"` lays them out top to bottom or as a tree instead (see [Layouts](docs/json-format.md#layouts)).
 
@@ -244,6 +251,8 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
   - A diagram laid out by `layout: "lr"`, `"tb"` or `"tree"` also gets the positions it was routed with and `layout: "keep"` (those layouts drop every bend when the JSON is read); `"tb"` and `"tree"` also get `"direction": "tb"`, so that the diagram keeps routing top to bottom.
   - The editor then draws the JSON with the same routes as the exported image.
   - Routes also depend on how wide the edge labels are, so write the bends back from one environment (browser and fonts); the devShell in `nix/` pins the fonts.
+- **`editor`** — The JSON that `--align` or `--write-json` writes back starts with [`editor`](docs/json-format.md#editor-editor), as Export JSON does.
+  - A JSON without it, or with another one, gets it once, even when nothing else changes.
 - **`--hidden hide`** — Hidden nodes, groups and edges take no room in the image.
   - With exactly one layer in `--layers`, the image is drawn with that layer's positions ([`layerPos`](docs/json-format.md#per-layer-positions-layerpos)) and group frames shrink to the nodes they show.
 

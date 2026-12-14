@@ -413,6 +413,29 @@
     const wf = withFrame({ id: 'a', title: 't', frame: { x: 1 }, nodes: [{ id: 'n' }], edges: [['n', 'n']] }, { x: 0, y: 0, w: 10, h: 20 });
     eq('frame は id・title の後ろに置き直す', Object.keys(wf), ['id', 'title', 'frame', 'nodes', 'edges']);
     eq('書き戻す JSON は配列を 1 要素 1 行', prettyJson(wf), '{\n  "id": "a",\n  "title": "t",\n  "frame": {"x":0,"y":0,"w":10,"h":20},\n  "nodes": [\n    {"id":"n"}\n  ],\n  "edges": [\n    ["n","n"]\n  ]\n}\n');
+
+    // "editor" (this editor's name, repository and license) goes first in every diagram JSON the editor writes. Reading does
+    // not look at it: tricky.json (written without one) and the same diagram with any "editor" read the same.
+    eq('editor はこの版のエディタの名前・repo・license', EDITOR, { name: 'arch-diagram-editor', url: 'https://github.com/pollenjp/arch-diagram-editor', license: 'MIT' });
+    eq('editor の無い図 (前からの JSON) も開け、「JSON を出す」の先頭はこの版の editor', ['editor' in DATA, Object.keys(exportData())[0], exportData().editor], [false, 'editor', EDITOR]);
+    const withEd = v => Object.assign({ editor: v }, clone(DATA)), baseOf = d => { try { return fingerprint(JSON.stringify(normalize(d, KINDS))); } catch (e) { return [].concat(e).join(' / '); } };
+    const anyEditor = [EDITOR, { name: 'another-editor', url: 'https://example.com/another-editor', license: 'Apache-2.0', version: '9.9' }, 'arch-diagram-editor', 42, null, [], {}];
+    eq('editor の中身が何でも誤りにせず、読んだ図 (変更点の差分の基準) も editor の無いときと同じ', anyEditor.map(v => baseOf(withEd(v)) === BASE), anyEditor.map(() => true));
+    eq('…editor が先頭になくても同じ', baseOf(Object.assign(clone(DATA), { editor: 'old' })), BASE);
+    const wfE = withFrame({ id: 'a', editor: { name: 'old' }, title: 't', nodes: [{ id: 'n' }] }, { x: 0, y: 0, w: 10, h: 20 });
+    eq('frame は editor・id・title の後ろに置く', Object.keys(wfE), ['id', 'editor', 'title', 'frame', 'nodes']);
+    const we = withEditor(wfE);
+    eq('書き戻す JSON は editor を先頭に移し、中身をこの版の値にする (ほかの並びはそのまま)', [Object.keys(we), we.editor], [['editor', 'id', 'title', 'frame', 'nodes'], EDITOR]);
+    eq('…先頭にこの版の値が既にあれば、同じ JSON になる (書き戻すものが無い)', JSON.stringify(withEditor(we)), JSON.stringify(we));
+    eq('書き戻す JSON の editor は 1 行', prettyJson(we).split('\n').slice(0, 3),
+      ['{', '  "editor": {"name":"arch-diagram-editor","url":"https://github.com/pollenjp/arch-diagram-editor","license":"MIT"},', '  "id": "a",']);
+    // Opening the diagram again with another editor's "editor": the diff baseline stays, so the saved edits are not called
+    // stale and Export Diff shows nothing; Export JSON writes this editor's "editor", not the one read.
+    const base0 = BASE;
+    loadDocument(withEd({ name: 'another-editor', license: 'Apache-2.0' }), { mode: 'new', restoreSaved: true });
+    eq('ほかの editor を足した同じ図を開き直しても、差分の基準は同じで、保存した編集を古いと言わず、変更点も無い',
+      [BASE === base0, document.getElementById('notice').hidden, diffText()], [true, true, T('diffNone')]);
+    eq('…「JSON を出す」の editor は読んだ値でなく、この版の値', exportData().editor, EDITOR);
   }
 
   function stale() {
@@ -865,7 +888,9 @@
         { id: 'cn1', label: 'Alpha', kind: 'customSvc', group: 'cg1' },
         { id: 'cn2', label: 'Beta', kind: 'customSvc', group: 'cg1' }
       ],
-      edges: [['cn1', 'cn2', 'gRPC']]
+      edges: [['cn1', 'cn2', 'gRPC']],
+      // Another editor's "editor", not first: reading ignores it, and Export JSON writes this editor's first (5. below)
+      editor: { name: 'another-editor', url: 'https://example.com/another-editor', license: 'Apache-2.0' }
     };
     document.getElementById('mText').value = JSON.stringify(customDoc);
     document.getElementById('mOk').click();
@@ -902,6 +927,25 @@
       ['flex', false, true]);
     const parsedExport = JSON.parse(document.getElementById('mText').value);
     eq('Export JSON modal contains valid current diagram JSON', [parsedExport.id, parsedExport.nodes.length], ['custom-loaded', 2]);
+    // Shown, copied and downloaded, the JSON starts with this editor's "editor" (the diagram read had another's, last)
+    const shownJson = document.getElementById('mText').value;
+    eq('Export JSON starts with this editor\'s "editor" (name, repository, license), not the one read',
+      [shownJson.startsWith('{\n "editor": {\n'), Object.keys(parsedExport)[0], parsedExport.editor], [true, 'editor', EDITOR]);
+    let copiedJson = null;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { copiedJson = t; return Promise.resolve(); } } });
+    document.getElementById('mOk').click();
+    await new Promise(r => setTimeout(r, 0));
+    delete navigator.clipboard;
+    eq('Copy puts that JSON on the clipboard', copiedJson, shownJson);
+    const realDownload = window.download, dl = [];
+    window.download = (name, blob) => dl.push({ name, blob });
+    document.getElementById('mDownload').click();
+    document.getElementById('mText').value = '';
+    document.getElementById('mDownload').click();
+    window.download = realDownload;
+    const dlTexts = await Promise.all(dl.map(d => d.blob.text())), dlAgain = JSON.parse(dlTexts[1] || '{}');
+    eq('Download .json saves that JSON, and with the text emptied the JSON made afresh: "editor" first both times',
+      [dl.map(d => d.name), dlTexts[0] === shownJson + '\n', Object.keys(dlAgain)[0], dlAgain.editor], [['custom-loaded.json', 'custom-loaded.json'], true, 'editor', EDITOR]);
     document.getElementById('mClose').click();
 
     document.getElementById('bDiff').click();
@@ -2528,6 +2572,8 @@
     eq('The dropdown lists the samples, the default first', [...sel.options].map(o => o.value),
       ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site']);
     eq('…which are the files of examples/', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
+    eq('Every sample starts with "editor" as Export JSON writes it, the one the page carries too',
+      [...Object.entries(window.__examples || {}), ['webapp (page)', SAMPLES[0].data]].filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
     eq('The default is on screen and chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-webapp', 'webapp', false]);
     eq('A copy opened as a file reads the main branch of this repository', [SAMPLE_SRC, sampleUrl('network-site')], ['pollenjp/arch-diagram-editor/main', RAWS + 'network-site.json']);
     eq('The dropdown says where the samples come from', sel.title, I18N.ja.sampleTip);
@@ -2655,8 +2701,8 @@
 
     // 3. Export JSON and --write-json keep the direction
     const ex = exportData();
-    eq('Export JSON writes layout keep, then direction tb and the roots', [Object.keys(ex), ex.layout, ex.direction, ex.roots],
-      [['id', 'title', 'source', 'kinds', 'layers', 'layout', 'direction', 'roots', 'groups', 'nodes', 'edges'], 'keep', 'tb', ['inet', 'remote']]);
+    eq('Export JSON writes "editor" first, layout keep, then direction tb and the roots', [Object.keys(ex), ex.layout, ex.direction, ex.roots],
+      [['editor', 'id', 'title', 'source', 'kinds', 'layers', 'layout', 'direction', 'roots', 'groups', 'nodes', 'edges'], 'keep', 'tb', ['inet', 'remote']]);
     const back = normalize(clone(ex), makeKinds(ex.kinds));
     eq('Read back, it keeps the positions, bends and direction', [back.direction, JSON.stringify(back.nodes.map(n => [n.x, n.y])) === JSON.stringify(S.nodes.map(n => [n.x, n.y])), JSON.stringify(back.edges.map(e => e.pts)) === JSON.stringify(S.edges.map(e => e.pts))],
       ['tb', true, true]);

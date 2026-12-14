@@ -1,4 +1,9 @@
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "example-webapp-after",
   "title": "架空の Web アプリ (変えた後)",
   "source": { "repo": "example/webapp", "note": "検索を外のサービスに移し、キャッシュを足す案" },
