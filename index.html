@@ -2034,6 +2034,10 @@ function routeEdges(st,sides){
         let start=c0-span/2;
         if(start<minFree)start=minFree;
         if(start+span>maxFree)start=maxFree-span;
+        // A box that reaches over the middle of the bus counts for neither bound above, so spreading could push a segment
+        // into it: then the bus stays as it is (no segment moves into a box it did not already run through).
+        const inBox=(s,c)=>nodes.some(n=>isV?c>n.x&&c<n.x+n.w&&s.hi>n.y&&s.lo<n.y+n.h:c>n.y&&c<n.y+n.h&&s.hi>n.x&&s.lo<n.x+n.w);
+        if(grp.some((s,k)=>{const nc=Math.round(start+gap*k);return nc!==s.coord&&inBox(s,nc)&&!inBox(s,s.coord)}))continue;
         grp.forEach((s,k)=>{
           const nc=Math.round(start+gap*k);
           if(nc!==s.coord)movedAny=true;
