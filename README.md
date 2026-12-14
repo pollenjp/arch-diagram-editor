@@ -6,14 +6,14 @@
 
 Single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management. Open the web app, load your local `.json` diagram (via file picker, drag-and-drop, or paste), rearrange boxes and layers interactively, and export Markdown diffs, JSON, SVG, or PNG — all directly in your browser.
 
-> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
+> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The page goes out to the network only when you open a diagram from a public GitHub repository, and then it only downloads that file. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
 
 ![Animated preview of arch-diagram-editor running locally in a browser: a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim and connected base nodes highlight with END endpoint tags, before returning to the full view.](docs/images/readme-hero.en.svg)
 
 ## Key Features
 
 - **Single-file, zero runtime dependencies** — The entire editor lives in [`index.html`](index.html) (Vanilla HTML/CSS/JS). Works on GitHub Pages, locally via `file://`, or as a self-contained embedded HTML file.
-- **Load & Save local JSON** — Open `.json` files via **Load JSON** (file picker or paste) or by **dragging and dropping** a `.json` file anywhere onto the canvas. Switch between *Open as new diagram* (updates metadata, custom `kinds`, and diff baseline) and *Replace current state* (keeps diff baseline, undoable). Export via **Copy** or **Download `.json`**.
+- **Load & Save local JSON** — Open `.json` files via **Load JSON** (file picker, paste, or the URL of a file in a public GitHub repository) or by **dragging and dropping** a `.json` file anywhere onto the canvas. Switch between *Open as new diagram* (updates metadata, custom `kinds`, and diff baseline) and *Replace current state* (keeps diff baseline, undoable). Export via **Copy** or **Download `.json`**.
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
@@ -23,7 +23,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
-- **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url).
+- **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`) or at a file in a public GitHub repository (`#gh=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url) and [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository).
 - **Built-in sample gallery** — Explore 6 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges); **Web App (With Steps)** walks through one photo upload in 6 steps.
 
 ## Quick Start
@@ -52,11 +52,13 @@ A script or tool that has a diagram JSON (for example, a coding agent that just 
 | --- | --- |
 | `#load=<payload>` | Opens the diagram in `<payload>`: the UTF-8 JSON, gzip-compressed, then encoded as base64url (RFC 4648 §5: `-` and `_` instead of `+` and `/`, no `=` padding). Base64url of the plain JSON (no gzip) also works, which is handy for quick manual tests. |
 | `#file=<path>` | Fallback for diagrams too large for a URL. `<path>` is the absolute path of a local `.json` file, encoded with `encodeURIComponent`. A web page cannot read a local file by its path, so the editor shows a bar **Load this file: `<path>`**. Click **Copy path & choose file**: the path is copied to the clipboard and the file picker opens. Paste the path into the picker and press `Enter`; the bar shows the keys for your OS. On Windows, press `Alt+N` to move to the **File name** box, then `Ctrl+V` and `Enter` (the picker may open with the focus on the folder list, where `Ctrl+V` does nothing). On macOS, press `⌘⇧G` to open the location box, then `⌘V` and `Return`. On Linux (GTK picker), press `Ctrl+L` to open the location box, then `Ctrl+V` and `Enter`. The Windows keys were tested in Edge; the macOS and Linux keys are the usual ones for those pickers and have not been tested yet, so the bar also says to browse to the folder if they do not work. If the chosen file has a different name than the one in the URL, the bar says so, but the file is loaded anyway. |
-| `#step=<N>` | Opens step `N` of a diagram with [steps](docs/json-format.md#steps): `1` is the first step and `0` the whole diagram, the same numbers as the step bar. Alone it applies to the diagram already open; after `#load=` or `#file=`, joined with `&`, it applies to the diagram passed there (for `#file=`, once the file is chosen). A number that is not a step of the diagram leaves the position as it is and shows an error. |
+| `#gh=<owner>/<repo>/<ref>/<path>` | Opens a `.json` file of a **public** GitHub repository (a github.com or raw.githubusercontent.com URL also works). Unlike the others, this makes the page download that file from GitHub. See [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository). |
+| `#step=<N>` | Opens step `N` of a diagram with [steps](docs/json-format.md#steps): `1` is the first step and `0` the whole diagram, the same numbers as the step bar. Alone it applies to the diagram already open; after `#load=`, `#file=` or `#gh=`, joined with `&`, it applies to the diagram passed there (for `#file=`, once the file is chosen). A number that is not a step of the diagram leaves the position as it is and shows an error. |
 
 ```text
 https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>
 https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=<encoded absolute path>
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=<owner>/<repo>/<ref>/<path>
 https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>&step=2
 ```
 
@@ -108,6 +110,32 @@ Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=$pat
 Browsers accept long URLs (Chrome and Edge up to 2 MB), but the command or OS API that hands the URL to the browser may cut it much shorter. If a `#load=` URL does not open the diagram, use `#file=`.
 
 > **A `#load=` URL *is* the diagram.** Anyone you send it to gets the whole diagram, and it can stay in places that recorded the URL (browser history, shell history, chat logs). A `#file=` URL carries only the path, which may still reveal user or folder names.
+
+### Open a diagram from a public GitHub repository
+
+A diagram JSON kept in a **public** GitHub repository can be opened by its URL, without downloading it first:
+
+- In the editor: **Load JSON** → paste the URL into **GitHub URL** → **Open from GitHub** (or `Enter`).
+- From a link: `#gh=<owner>/<repo>/<ref>/<path>` (see the table above), for example in a README of the repository that keeps the diagram.
+
+Accepted URLs:
+
+| Form | Example |
+| --- | --- |
+| `https://github.com/<owner>/<repo>/blob/<ref>/<path>` (the page of the file on GitHub; `/raw/` also works) | `https://github.com/example/diagrams/blob/main/docs/system.json` |
+| `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` | `https://raw.githubusercontent.com/example/diagrams/main/docs/system.json` |
+| `<owner>/<repo>/<ref>/<path>` (only in `#gh=`) | `example/diagrams/main/docs/system.json` |
+
+```text
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=example/diagrams/main/docs/system.json
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=example/diagrams/main/docs/system.json&step=2
+https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=https://github.com/example/diagrams/blob/main/docs/system.json
+```
+
+- `<ref>` is a branch, tag or commit SHA, in the same place as in GitHub's own URLs. `HEAD` means the default branch, and a branch name with `/` in it (`feature/new-flow`) works as it is. `?plain=1` and `#L10` at the end of a copied URL are ignored. In `#gh=`, a whole URL may also be encoded with `encodeURIComponent`, and characters such as spaces in the short form are written as `%20`.
+- Only **public** repositories: the editor sends no token and has no GitHub login (no OAuth, no personal access token). GitHub answers a file of a private repository with 404, just like a missing file, so the error says that only files of public repositories can be opened and asks you to check the repository, branch and path.
+- The file opens like `#load=`: as a new diagram, with the bar for saved edits of the same `id`, `&step=N`, and the same error dialog.
+- **The only time the page goes out to the network.** On `#gh=` or **Open from GitHub**, the page downloads that one file from `raw.githubusercontent.com` (without cookies or a referrer) and sends none of your diagram data. The address is built from the owner, repository, ref and path, so any other URL is refused before anything is requested. Nothing is fetched until you open such a URL or press the button. GitHub may serve a file pushed in the last few minutes from its cache.
 
 ## Diagram JSON Format
 

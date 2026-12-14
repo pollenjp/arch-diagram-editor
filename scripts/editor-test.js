@@ -1120,7 +1120,7 @@
     document.documentElement.style.width = '';
   }
 
-  // ---- URL fragment (#load= / #file=) suites ----
+  // ---- URL fragment (#load= / #file= / #gh=) suites ----
   // scripts/test.sh opens these pages with a fragment and replaces window.alert (in <head>) to collect messages into window.__alerts;
   // errors are shown in the in-page dialog (#errDialog), so no alert is expected.
   const INCOMING_ID = 'url-incoming';
@@ -1260,6 +1260,168 @@
     showNotice('stale');
     eq('Stale notice wording is restored', [document.getElementById('nRestart').textContent, document.getElementById('noticeText').textContent], [T('nRestart'), T('noticeStale')]);
     noticeEl.hidden = true;
+  }
+
+  // Standalone index.html opened with ?lang=ja#gh=example/diagrams/main/docs/system%20map.json&step=2. window.fetch is a fake
+  // set in <head> by scripts/test.sh: window.__ghFiles maps a URL to a body text, { status, body } or 'network' (a failed
+  // request); any other URL answers 404, as GitHub does for private repositories and missing files. window.__fetches records
+  // every call, so the suite also checks that nothing but raw.githubusercontent.com is ever asked, and only on demand.
+  async function hashGh() {
+    await hashLoad;
+    const RAW = 'https://raw.githubusercontent.com/', START = RAW + 'example/diagrams/main/docs/system%20map.json';
+    const files = window.__ghFiles, calls = window.__fetches, urls = () => calls.map(c => c.url);
+    const count = () => textOf(document.getElementById('stepCount'));
+    eq('#gh= asks raw.githubusercontent.com for the file, once', urls(), [START]);
+    eq('The request carries no credentials and no referrer', [calls[0].opt.credentials, calls[0].opt.referrerPolicy], ['omit', 'no-referrer']);
+    eq('#gh= opens the file as a new diagram', [META.id, KEY, S.nodes.length > 0], ['steps-test', 'arch-diagram-editor:steps-test', true]);
+    eq('&step=2 opens step 2 of it', count(), '2 / 4');
+    ok('Fragment is removed after loading', hashGone(), location.href);
+    eq('?lang= stays', location.search, '?lang=ja');
+    eq('No error is shown', [errDlg().open, alerts()], [false, []]);
+    eq('Diff baseline is the received diagram', diffText(), T('diffNone'));
+
+    // The address forms that are accepted, all turned into a raw.githubusercontent.com URL
+    const raw = s => { try { return githubRawUrl(s); } catch (e) { return 'ERR ' + [].concat(e).join(' / '); } };
+    eq('github.com blob, github.com raw, raw.githubusercontent.com and the short form', [
+      raw('https://github.com/example/diagrams/blob/main/docs/system.json'),
+      raw('https://github.com/example/diagrams/raw/main/docs/system.json'),
+      raw('https://www.github.com/example/diagrams/blob/v1.2.0/system.json'),
+      raw('https://raw.githubusercontent.com/example/diagrams/refs/heads/main/docs/system.json'),
+      raw('  https://github.com/example/diagrams/blob/main/docs/system.json?plain=1#L10  '),
+      raw('https://github.com/example/diagrams/blob/feature/new-flow/docs/system.json'),
+      raw('https://github.com/example/diagrams/blob/main/docs/my%20diagram%231.json'),
+      raw('example/diagrams/HEAD/system.json'),
+      raw('example/my.diagrams_2/main/a/b/c.json'),
+    ], [
+      RAW + 'example/diagrams/main/docs/system.json',
+      RAW + 'example/diagrams/main/docs/system.json',
+      RAW + 'example/diagrams/v1.2.0/system.json',
+      RAW + 'example/diagrams/refs/heads/main/docs/system.json',
+      RAW + 'example/diagrams/main/docs/system.json',
+      RAW + 'example/diagrams/feature/new-flow/docs/system.json',
+      RAW + 'example/diagrams/main/docs/my%20diagram%231.json',
+      RAW + 'example/diagrams/HEAD/system.json',
+      RAW + 'example/my.diagrams_2/main/a/b/c.json',
+    ]);
+    const BAD = 'ERR ' + T('ghBadUrl');
+    eq('Anything that is not a file of a GitHub repository is refused before any request', [
+      'https://example.com/example/diagrams/main/system.json',
+      'https://github.com.evil.example/example/diagrams/blob/main/system.json',
+      'https://github.com@evil.example/example/diagrams/blob/main/system.json',
+      'https://user:pw@github.com/example/diagrams/blob/main/system.json',
+      'http://github.com/example/diagrams/blob/main/system.json',
+      'https://github.com:8443/example/diagrams/blob/main/system.json',
+      'https://api.github.com/repos/example/diagrams/contents/system.json',
+      'https://gist.githubusercontent.com/example/0123abcd/raw/system.json',
+      'https://github.com/example/diagrams/tree/main/docs',
+      'https://github.com/example/diagrams',
+      'https://raw.githubusercontent.com/example/diagrams/main',
+      'example/diagrams/main/docs/',
+      'example/diagrams/main/%2e%2e/x.json',
+      '-bad/diagrams/main/x.json',
+      'example/../main/x.json',
+      'javascript:alert(1)',
+      'file:///home/me/system.json',
+      'example/diagrams/main/%E0%A4%A.json',
+    ].map(raw), Array(18).fill(BAD));
+    eq('An empty URL says so', raw('   '), 'ERR ' + T('ghEmpty'));
+    eq('Checking the forms asked nothing from the network', urls(), [START]);
+
+    // Errors: the current diagram stays, the fragment is removed, and the message says what to do
+    const before = META.id;
+    await navHash('#gh=https://example.com/x.json');
+    const e0 = takeError() || '';
+    ok('A #gh= that is not a GitHub file shows the accepted forms', e0.includes(T('loadFailGh').trim()) && e0.includes(T('ghBadUrl')), e0);
+    eq('…and asks nothing from the network', urls(), [START]);
+    ok('Fragment is removed after a failure', hashGone(), location.href);
+    await navHash('#gh=example/private-diagrams/main/system.json');
+    const e1 = takeError() || '';
+    ok('404 (a private repository or a missing file) says that only public repositories can be read',
+      e1.includes(T('ghNotFound', RAW + 'example/private-diagrams/main/system.json')) && e1.includes('public'), e1);
+    eq('A failed #gh= keeps the current diagram', META.id, before);
+    files[RAW + 'example/diagrams/main/busy.json'] = { status: 429, body: 'Too Many Requests' };
+    await navHash('#gh=example/diagrams/main/busy.json');
+    const e2 = takeError() || '';
+    ok('Other HTTP errors give the status', e2.includes(T('ghHttp', 429, RAW + 'example/diagrams/main/busy.json')), e2);
+    files[RAW + 'example/diagrams/main/offline.json'] = 'network';
+    await navHash('#gh=example/diagrams/main/offline.json');
+    const e3 = takeError() || '';
+    ok('A failed request says GitHub could not be reached', e3.includes(T('ghNetwork', RAW + 'example/diagrams/main/offline.json')), e3);
+    files[RAW + 'example/diagrams/main/README.md'] = '# not a diagram';
+    await navHash('#gh=example/diagrams/main/README.md');
+    const e4 = takeError() || '';
+    ok('A file that is not JSON shows the parse error', e4.includes(T('errParse', '').trim()), e4);
+    files[RAW + 'example/diagrams/main/bad.json'] = JSON.stringify({ id: 'bad', nodes: [{ id: 'a' }, { id: 'a' }], edges: [['a', 'zz']] });
+    await navHash('#gh=example/diagrams/main/bad.json');
+    const e5 = takeError() || '';
+    ok('Schema errors are listed like Load JSON', e5.includes('zz') && e5.split('\n').length >= 3, e5);
+    eq('Still the same diagram after every failure', META.id, before);
+
+    // A whole URL in #gh=, as is or encoded with encodeURIComponent; a BOM is dropped
+    files[RAW + 'example/diagrams/main/incoming.json'] = '\uFEFF' + JSON.stringify(incomingDoc());
+    await navHash('#gh=https://github.com/example/diagrams/blob/main/incoming.json');
+    eq('#gh= takes a github.com blob URL', [META.id, S.nodes.map(n => n.id), errDlg().open], [INCOMING_ID, ['u1', 'u2'], false]);
+    loadSample(SAMPLES[0].id);
+    await navHash('#gh=' + encodeURIComponent('https://raw.githubusercontent.com/example/diagrams/main/incoming.json'));
+    eq('#gh= takes an encoded raw.githubusercontent.com URL', [META.id, errDlg().open], [INCOMING_ID, false]);
+
+    // Saved edits of the same id: the notice, and &step= waits for the choice
+    files[RAW + 'example/diagrams/main/steps.json'] = files[START];
+    loadSample(SAMPLES[0].id);
+    localStorage.setItem('arch-diagram-editor:steps-test', JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], nodes: [{ id: 'old', label: 'old edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], edges: [], layers: [] } }));
+    await navHash('#gh=example/diagrams/main/steps.json&step=3');
+    const noticeEl = document.getElementById('notice');
+    eq('Saved edits of the same id stay on screen behind the notice', [noticeEl.hidden, S.nodes.map(n => n.id), document.getElementById('nRestart').textContent],
+      [false, ['old'], T('nIncomingOpen')]);
+    document.getElementById('nRestart').click();
+    eq('"Open diagram from URL" opens the file from GitHub at step 3', [noticeEl.hidden, META.id, count()], [true, 'steps-test', '3 / 4']);
+
+    // Load JSON → GitHub URL → Open from GitHub
+    loadSample(SAMPLES[0].id);
+    const m = document.getElementById('modal'), input = document.getElementById('mGhUrl'), btn = document.getElementById('mGhBtn');
+    const nCalls = calls.length;
+    document.getElementById('bLoad').click();
+    eq('Load JSON shows the GitHub row', [shown(input), shown(btn), btn.textContent, document.getElementById('mGhLabel').textContent, input.placeholder],
+      [true, true, T('mGhBtn'), T('mGhLabel'), T('mGhPh')]);
+    ok('The dialog says that only public repositories can be opened and when the page goes to GitHub',
+      T('mGhNote').includes('public') && T('mPrivacy').includes('GitHub'), T('mGhNote') + ' / ' + T('mPrivacy'));
+    eq('Opening the dialog asks nothing from the network', calls.length, nCalls);
+    input.value = 'https://github.com/example/diagrams/blob/main/incoming.json';
+    btn.click();
+    eq('While loading, the button is disabled and says so', [btn.disabled, btn.textContent], [true, T('mGhBusy')]);
+    btn.click();
+    await ghLoad;
+    eq('Open from GitHub opens the file as a new diagram and closes the dialog', [META.id, m.style.display, btn.disabled, btn.textContent], [INCOMING_ID, 'none', false, T('mGhBtn')]);
+    eq('A second press while loading does not ask again', urls().slice(nCalls), [RAW + 'example/diagrams/main/incoming.json']);
+    loadSample(SAMPLES[0].id);
+    openModal(T('modalLoadTitle'), '', 'load');
+    input.value = 'example/diagrams/main/incoming.json';
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await ghLoad;
+    eq('Enter in the URL box opens it too', [META.id, m.style.display], [INCOMING_ID, 'none']);
+    openModal(T('modalLoadTitle'), '', 'load');
+    input.value = 'https://example.com/x.json';
+    const n2 = calls.length;
+    btn.click(); await ghLoad;
+    const e6 = takeError() || '';
+    ok('A URL that is not a GitHub file shows the error and keeps the dialog', e6.includes(T('loadFailGh').trim()) && e6.includes(T('ghBadUrl')) && m.style.display === 'flex', e6);
+    eq('…without asking the network', calls.length, n2);
+    input.value = 'example/private-diagrams/main/system.json';
+    btn.click(); await ghLoad;
+    const e7 = takeError() || '';
+    ok('404 from the dialog says that only public repositories can be read', e7.includes(T('ghNotFound', RAW + 'example/private-diagrams/main/system.json')), e7);
+    eq('The dialog stays for another try, the button is ready', [m.style.display, btn.disabled, input.value], ['flex', false, 'example/private-diagrams/main/system.json']);
+    setLang('en');
+    eq('The GitHub row follows the language', [btn.textContent, document.getElementById('mGhLabel').textContent, document.getElementById('mGhNote').textContent],
+      ['Open from GitHub', 'GitHub URL:', I18N.en.mGhNote]);
+    ok('The LOCAL ONLY tooltip says when the page goes to GitHub (en and ja)',
+      I18N.en.safeBody.includes('GitHub') && I18N.en.safeBody.includes('raw.githubusercontent.com') && I18N.ja.safeBody.includes('GitHub') && I18N.ja.safeBody.includes('raw.githubusercontent.com'),
+      I18N.en.safeBody);
+    setLang('ja');
+    closeModal();
+    ok('Every request went to raw.githubusercontent.com', calls.every(c => c.url.startsWith(RAW)), JSON.stringify(urls()));
+    eq('Still no native alert', alerts(), []);
   }
 
   // Standalone index.html opened with ?lang=ja#file=<encoded Windows path>
@@ -2156,7 +2318,7 @@
     document.documentElement.style.width = '';
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone };
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

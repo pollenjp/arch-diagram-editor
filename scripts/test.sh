@@ -3,7 +3,7 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, compare, comparePhone)
+#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
@@ -162,6 +162,22 @@ run_page hashFile "${work}/hash-file.html" "?lang=ja#file=C%3A%5CUsers%5Cme%5CDi
 "${build}" "${repo_dir}/examples/webapp.json" "${work}/hash-built.html" >/dev/null
 inject "${work}/hash-built.html" hashBuilt "${capture_alerts}"
 run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
+
+# 9a. Diagram from a public GitHub repository (#gh=, Load JSON → Open from GitHub). CI does not reach GitHub, so <head>
+#     replaces window.fetch: window.__ghFiles maps a URL to a body text ({status, body} or 'network' for failures) and every
+#     other URL answers 404 like a private repository or a missing file; window.__fetches records each call. The page opens
+#     with scripts/fixtures/steps.json served at a raw.githubusercontent.com URL and &step=2.
+gh_start='https://raw.githubusercontent.com/example/diagrams/main/docs/system%20map.json'
+gh_steps=$(<"${fixtures}/steps.json")
+gh_fetch="window.__fetches=[];window.__ghFiles={'${gh_start}':JSON.stringify(${gh_steps//</\\u003c})};"
+gh_fetch+="window.fetch=(url,opt)=>{url=String(url);window.__fetches.push({url,opt:opt||{}});const f=window.__ghFiles[url];"
+gh_fetch+="if(f==='network')return Promise.reject(new TypeError('Failed to fetch'));"
+gh_fetch+="if(f==null)return Promise.resolve(new Response('404: Not Found',{status:404}));"
+gh_fetch+="if(typeof f==='object')return Promise.resolve(new Response(f.body||'',{status:f.status}));"
+gh_fetch+="return Promise.resolve(new Response(f,{status:200}));};"
+cp "${repo_dir}/index.html" "${work}/hash-gh.html"
+inject "${work}/hash-gh.html" hashGh "${capture_alerts}${gh_fetch}"
+run_page hashGh "${work}/hash-gh.html" "?lang=ja#gh=example/diagrams/main/docs/system%20map.json&step=2"
 
 # 9b. Node descriptions (detail / detailFormat): the panel, text vs. HTML, the sandboxed frame, links, Run scripts,
 #     editing, JSON round trip. detail runs with a NetLog. No *.probe.invalid host (scripts/fixtures/detail.json points
