@@ -601,8 +601,8 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 6 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layers', 'webapp-steps']);
+    eq('検査する図: examples の 7 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -783,7 +783,7 @@
 
     // 3. Built-in sample switcher
     const selSample = document.getElementById('sSample');
-    eq('Sample dropdown has 6 samples + placeholder', selSample.options.length, 7);
+    eq('Sample dropdown has 7 samples + placeholder', selSample.options.length, 8);
     eq('The default sample has no steps, so the step bar is hidden', document.getElementById('stepBar').hidden, true);
     selSample.value = 'webapp-steps';
     selSample.dispatchEvent(new Event('change'));
@@ -2318,7 +2318,156 @@
     document.documentElement.style.width = '';
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone };
+  // Per-layer positions (layerPos) on examples/webapp-layer-pos.json: the layer "jobs" has positions of its own (6 nodes,
+  // 4 groups, 5 edges), "req" has none.
+  function layerPos() {
+    setLang('ja');
+    const lpOf = (o, l) => (o && o.layerPos && o.layerPos[l]) || undefined;
+    const at = id => { const n = nodeById(id); return [n.x, n.y]; };
+    const grect = id => { const g = S.groups.find(x => x.id === id); return [g.x, g.y, g.w, g.h]; };
+    const cNode = id => canonical().nodes.find(n => n.id === id);
+    const cGroup = id => canonical().groups.find(g => g.id === id);
+    const lpCount = l => { const C = canonical(); return [...C.nodes, ...C.groups, ...C.edges].filter(o => lpOf(o, l)).length; };
+    const undoKey = () => { blur(); key('z', { ctrl: true }); };
+    const drag = (id, dx, dy) => { esc(); const p = nodeAtC(id); dragTo(p, { x: p.x + dx * view.k, y: p.y + dy * view.k }); };
+    const groupHead = id => { const g = S.groups.find(x => x.id === id); return toClient(g.x + g.w - 20, g.y + 14); };
+    const shownJobs = () => ({ nodes: S.nodes.filter(n => (n.layers || []).includes('jobs')), edges: S.edges.filter(e => (e.layers || []).includes('jobs')) });
+
+    // 1. JSON: checked like the rest, kept only where given
+    const one = extra => ({ layers: [{ id: 'a', label: 'A' }], nodes: [{ id: 'n', x: 0, y: 0 }, { id: 'm', x: 300, y: 0 }], ...extra });
+    throwsWith('layerPos がオブジェクトでなければ誤り', () => normalize(one({ nodes: [{ id: 'n', x: 0, y: 0, layerPos: [] }] }), KINDS), 'layerPos は {"<レイヤーの id>": …} のオブジェクト');
+    throwsWith('layerPos の知らないレイヤーは誤り', () => normalize(one({ nodes: [{ id: 'n', x: 0, y: 0, layerPos: { b: { x: 1, y: 2 } } }] }), KINDS), '箱「n」の layerPos の「b」は layers にありません');
+    throwsWith('箱の layerPos に y が無ければ誤り', () => normalize(one({ nodes: [{ id: 'n', x: 0, y: 0, layerPos: { a: { x: 1 } } }] }), KINDS), '{"x", "y"} の数にしてください');
+    throwsWith('グループの layerPos の w が 0 なら誤り', () => normalize(one({ groups: [{ id: 'g', x: 0, y: 0, w: 100, h: 100, layerPos: { a: { x: 1, y: 2, w: 0 } } }] }), KINDS), 'グループ「g」の layerPos の「a」は {"x", "y", "w", "h"}');
+    throwsWith('線の layerPos に pts が無ければ誤り', () => normalize(one({ edges: [{ id: 'e', from: 'n', to: 'm', layerPos: { a: { x: 1 } } }] }), KINDS), '線「e」の layerPos の「a」は {"pts"');
+    const gNorm = normalize(one({ groups: [{ id: 'g', x: 0, y: 0, w: 300, h: 200, layerPos: { a: { x: 5, y: 6 } } }] }), KINDS);
+    eq('グループの layerPos で w・h を省くと、グループの大きさを使う', gNorm.groups[0].layerPos, { a: { x: 5, y: 6, w: 300, h: 200 } });
+    const eNorm = normalize(one({ edges: [{ id: 'e', from: 'n', to: 'm', layerPos: { a: { pts: [] } } }] }), KINDS);
+    eq('線の layerPos の pts は空でもよい (関節なし)', eNorm.edges[0].layerPos, { a: { pts: [] } });
+    ok('layerPos の無い図は、正規化しても layerPos を持たない (保存の指紋も変わらない)',
+      !JSON.stringify(normalize(clone(SAMPLES.find(s => s.id === 'webapp-layers').data), KINDS)).includes('layerPos'));
+    eq('見本を読むと layerPos は jobs の 15 個', lpCount('jobs'), 15);
+
+    // 2. Which positions a view draws
+    eq('すべてを表示: 全体の配置', [at('api'), at('worker'), grect('g-async'), MAT], [[610, 145], [610, 230], [880, 20, 230, 295], null]);
+    soloLayer('jobs');
+    eq('jobs だけを表示: jobs の配置で描く', [at('api'), at('queue'), at('worker'), at('db'), at('mail'), grect('g-async')],
+      [[610, 180], [910, 180], [1140, 180], [1440, 180], [1140, 340], [880, 140, 460, 125]]);
+    eq('jobs の配置の無い箱 (web) は全体の配置のまま、薄く描く', [at('web'), document.querySelector('[data-n="web"]').classList.contains('lv-dim')], [[610, 60], true]);
+    eq('jobs の配置の関節で線を描く', [S.edges.find(e => e.id === 'e-result').pts, S.edges.find(e => e.id === 'e-enqueue').pts], [[{ x: 1375, y: 201 }], undefined]);
+    const lbPos = () => document.getElementById('lbPos');
+    eq('レイヤーバーに「このレイヤーの配置」と、全体の配置と違う物の数', lbPos() && textOf(lbPos()), 'このレイヤーの配置 15');
+    eq('canonical() は全体の配置と layerPos', [cNode('api').x, cNode('api').y, lpOf(cNode('api'), 'jobs')], [610, 145, { x: 610, y: 180 }]);
+    const ex = exportData();
+    eq('「JSON を出す」も全体の配置と layerPos', [ex.nodes.find(n => n.id === 'queue').y, ex.nodes.find(n => n.id === 'queue').layerPos], [60, { jobs: { x: 910, y: 180 } }]);
+    eq('「JSON を出す」を読み直すと、読んだ図と同じ', JSON.stringify(normalize(clone(ex), KINDS)), JSON.stringify(INITIAL));
+    render();
+    const saved = JSON.parse(localStorage.getItem(KEY)).state, sw = saved.nodes.find(n => n.id === 'worker');
+    eq('このブラウザへの保存も全体の配置と layerPos', [sw.x, sw.y, sw.layerPos], [610, 230, { jobs: { x: 1140, y: 180 } }]);
+    document.querySelector('#layerBar [data-lv-id="req"]').click();
+    eq('2 つのレイヤーを重ねると全体の配置', [[...layerView.active].sort(), at('api'), MAT, lbPos()], [['jobs', 'req'], [610, 145], null, null]);
+    soloLayer('jobs');
+    document.querySelector('#layerBar [data-lv="base"]').click();
+    eq('共通も見せても jobs だけなら jobs の配置', [layerView.showBase, at('api')], [true, [610, 180]]);
+    soloLayer('jobs');
+
+    // 3. Moving in the layer's view goes to its positions; elsewhere to the shared ones
+    drag('storage', 40, 40);
+    eq('jobs の表示で動かした箱は jobs の配置に入り、全体の配置は変わらない', [at('storage'), cNode('storage').x, cNode('storage').y, lpOf(cNode('storage'), 'jobs')],
+      [[1480, 305], 1210, 230, { x: 1480, y: 305 }]);
+    ok('右の欄が、jobs では全体の配置と違う所に置いていると言う', (panel.querySelector('.lp-own')?.textContent || '').includes('「非同期の処理」のレイヤーでは'), panel.textContent);
+    setAllLayers();
+    eq('すべてを表示に戻ると全体の配置', [at('storage'), at('api')], [[1210, 230], [610, 145]]);
+    soloLayer('jobs');
+    eq('jobs に戻ると、動かした所', at('storage'), [1480, 305]);
+    undoKey();
+    eq('Ctrl+Z で jobs の配置も戻る', [at('storage'), lpOf(cNode('storage'), 'jobs')], [[1440, 265], { x: 1440, y: 265 }]);
+    esc(); fresh(); press(nodeAtC('storage'));
+    panel.querySelector('[data-act="posReset"]').click();
+    eq('右の欄の「全体の配置に戻す」で、その箱だけ jobs の配置から外れる', [at('storage'), lpOf(cNode('storage'), 'jobs'), lpCount('jobs')], [[1210, 230], undefined, 14]);
+    undoKey();
+    eq('それも Ctrl+Z で戻る', [at('storage'), lpCount('jobs')], [[1440, 265], 15]);
+    setAllLayers();
+    drag('web', 0, -20);
+    eq('すべてを表示で動かすと全体の配置が変わり、layerPos は付かない', [at('web'), cNode('web').layerPos], [[610, 40], undefined]);
+    undoKey();
+    soloLayer('jobs');
+    drag('mail', 0, -150);
+    eq('jobs の表示で重ねた箱 (どこにも置いていない所から) も jobs の配置に入る', lpOf(cNode('mail'), 'jobs'), { x: 1140, y: 190 });
+    const dt = diffText();
+    ok('変更点: jobs の配置でグループが変わった箱', dt.includes('- **メール送信 API**: 非同期の処理 の配置で置き場所 外部→非同期'), dt);
+    ok('変更点: jobs の配置での変更後のグループの中身', dt.includes('### 変更後のグループの中身 (非同期の処理 の配置)') && dt.includes('- 非同期: worker、queue、メール送信 API'), dt);
+    undoKey();
+    eq('元に戻すと変更点も無い', diffText(), T('diffNone'));
+
+    // 4. Auto-route and Layout L→R in the layer's view arrange that layer only
+    const sharedPts = () => canonical().edges.map(e => [e.id, e.pts || null]);
+    const shared0 = sharedPts(), notify0 = S.edges.find(e => e.id === 'e-notify').pts || null;
+    drag('mail', 300, 0);
+    document.getElementById('bRoute').click();
+    eq('jobs の表示で「配線を整える」: 全体の pts は変えない', sharedPts(), shared0);
+    ok('jobs の線は jobs の配置に新しい関節を持つ', JSON.stringify(lpOf(canonical().edges.find(e => e.id === 'e-notify'), 'jobs')) !== JSON.stringify({ pts: notify0 || [] }),
+      JSON.stringify(canonical().edges.find(e => e.id === 'e-notify').layerPos));
+    eq('jobs の線は直交で、箱を貫通しない', checkOrthoAndNoPen(shownJobs()), { nonOrtho: 0, pen: 0 });
+    eq('見えていない線 (req) には jobs の配置を付けない', canonical().edges.filter(e => (e.layers || []).includes('req') && lpOf(e, 'jobs')).map(e => e.id), []);
+    undoKey(); undoKey();
+    const sharedNodes = canonical().nodes.map(n => [n.id, n.x, n.y]);
+    document.getElementById('bLR').click();
+    eq('jobs の表示で「左→右に並べ直す」: 全体の配置は変えない', canonical().nodes.map(n => [n.id, n.x, n.y]), sharedNodes);
+    eq('見えていない箱 (web・cdn・cache・ブラウザ) には jobs の配置を付けない', ['web', 'cdn', 'cache', 'user'].map(id => lpOf(cNode(id), 'jobs')), [undefined, undefined, undefined, undefined]);
+    undoKey();
+    eq('Ctrl+Z で jobs の配置が戻る', [at('api'), at('queue')], [[610, 180], [910, 180]]);
+
+    // 5. Drop the layer's positions (the layer bar), copies, deleting the layer
+    document.querySelector('#layerBar [data-lp="reset"]').click();
+    eq('「全体の配置に戻す」で jobs の配置が全部消え、全体の配置で描く', [lpCount('jobs'), at('api'), lbPos() && textOf(lbPos())], [0, [610, 145], 'このレイヤーの配置 0']);
+    ok('数が 0 の間は「全体の配置に戻す」を押せない', document.querySelector('#layerBar [data-lp="reset"]').disabled);
+    undoKey();
+    eq('Ctrl+Z で jobs の配置が戻る', [lpCount('jobs'), at('api')], [15, [610, 180]]);
+    esc(); fresh(); press(nodeAtC('queue')); key('d', { ctrl: true });
+    const copy = canonical().nodes[canonical().nodes.length - 1];
+    eq('jobs の表示で複製した箱は layerPos を持たず、複製した所が全体の配置になる', [copy.layerPos, copy.x, copy.y], [undefined, 940, 210]);
+    undoKey();
+    deleteLayer('jobs');
+    ok('レイヤーを消すと、そのレイヤーの配置も消える', !JSON.stringify(canonical()).includes('"jobs"') && MAT === null);
+    undoKey();
+    eq('Ctrl+Z でレイヤーも配置も戻る', [S.layers.length, lpCount('jobs')], [2, 15]);
+
+    // 6. Hide: what is hidden takes no room; groups without a rect in the layer wrap what they show
+    soloLayer('req');
+    setHiddenMode('hide');
+    eq('req だけ + 完全に隠す: 枠を決めていないグループは見えている箱に合わせて縮む', [grect('g-edge'), grect('g-app'), grect('g-data')],
+      [[280, 20, 230, 125], [580, 20, 230, 210], [1180, 20, 230, 210]]);
+    eq('見える箱の無いグループ (非同期・外部) は描かない', [...document.querySelectorAll('#cv rect.ghead')].map(r => r.dataset.g), ['g-edge', 'g-app', 'g-data']);
+    const fr = contentBox(S, layerView);
+    eq('画像の範囲も描いた物だけ (下は縮めた枠の下 + 30px)', [fr.y, fr.y + fr.h], [-10, 260]);
+    drag('api', 0, 50);
+    eq('縮めた枠は、見えている箱を動かすと付いてくる', grect('g-app'), [580, 20, 230, 260]);
+    eq('付いてきた枠はレイヤーの配置に入らず、動かした箱だけが入る', [lpOf(cGroup('g-app'), 'req'), lpOf(cNode('api'), 'req')], [undefined, { x: 610, y: 195 }]);
+    undoKey();
+    esc();
+    const hd = groupHead('g-app');
+    dragTo(hd, { x: hd.x + 30 * view.k, y: hd.y });
+    eq('縮めた枠を動かすと、その枠がレイヤーの配置に入る', lpOf(cGroup('g-app'), 'req'), { x: 610, y: 20, w: 230, h: 210 });
+    undoKey();
+    setHiddenMode('dim');
+    eq('薄く表示では枠を縮めない', grect('g-app'), [580, 20, 230, 295]);
+    soloLayer('jobs');
+    setHiddenMode('hide');
+    document.getElementById('bImg').click();
+    ok('「画像を出す」は jobs の配置で、見えている物だけの範囲', imgCur.fr.x === 550 && imgCur.fr.y === 110 && imgCur.svg.includes('data-n="queue"') && !imgCur.svg.includes('data-n="web"'), JSON.stringify(imgCur.fr));
+    ok('「画像を出す」の情報欄に、どのレイヤーの配置かが出る', document.getElementById('imgInfo').textContent.includes('配置: 非同期の処理 のレイヤーの配置。'), document.getElementById('imgInfo').textContent);
+    closeImage();
+    fit();
+    ok('「全体を表示」は描いた物が収まるように合わせる', wholeInView());
+    setLang('en');
+    eq('English: the layer bar says "This layer\'s positions"', lbPos() && textOf(lbPos()), 'This layer\'s positions 15');
+    setLang('ja');
+    setAllLayers();
+    setHiddenMode('dim');
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

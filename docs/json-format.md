@@ -8,6 +8,7 @@ Examples live in [`examples/`](../examples/):
 - `webapp.json` — Basic Web App (`layout: "lr"`)
 - `webapp-before.json` / `webapp-after.json` — Before/after pair with fixed coordinates (`layout: "keep"`)
 - `webapp-steps.json` — One photo upload walked through in 6 steps (`steps`)
+- `webapp-layer-pos.json` — A diagram with positions of its own for when the layer "非同期の処理" (background jobs) is shown alone (`layerPos`)
 
 ```json
 {
@@ -46,7 +47,7 @@ Examples live in [`examples/`](../examples/):
 | `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
 | `kinds` | Optional | Replaces the 8 built-in node kinds (see [Kinds](#kinds)). |
 | `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
-| `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points with 30px padding, widened where an edge label would be cut. |
+| `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points that are drawn (not what "Hide" hides) with 30px padding, widened where an edge label would be cut. |
 | `layout` | Optional | `"lr"` (auto left-to-right column layout) or `"keep"` (use explicit coordinates). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
 | `groups` | Optional | Group containers (see [Groups](#groups)). |
 | `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
@@ -61,6 +62,7 @@ Examples live in [`examples/`](../examples/):
 | `label` | Header bar label. |
 | `x`, `y`, `w`, `h` | Coordinates and dimensions (required when `layout: "keep"`). |
 | `note` | Optional note included in Export Diff. |
+| `layerPos` | Coordinates and dimensions for when a layer is shown alone, `{ "<layer id>": { "x", "y", "w", "h" } }` (see [Per-layer positions](#per-layer-positions-layerpos)). |
 
 ## Nodes
 
@@ -75,6 +77,7 @@ Examples live in [`examples/`](../examples/):
 | `w`, `h` | Dimensions (defaults to `170` × `60`). |
 | `status` | Change marker: `"keep"` (default), `"new"`, `"change"`, or `"remove"`. |
 | `layers` | Optional array of layer `id`s (e.g. `["auth", "api"]`). Omitted or empty means "Base" (shared). |
+| `layerPos` | Coordinates for when a layer is shown alone, `{ "<layer id>": { "x", "y" } }` (see [Per-layer positions](#per-layer-positions-layerpos)). |
 | `note` | Optional rationale or memo. |
 | `detail` | Optional description, opened in a panel right of the diagram when the node is clicked (see [Descriptions](#descriptions)). Empty or missing means no description. |
 | `detailFormat` | How `detail` is shown: `"text"` (default) or `"html"`. |
@@ -102,6 +105,7 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 - `label`: Text drawn beside the line, at a place the editor and the image export pick clear of boxes, other labels and group titles (the place is not stored).
 - `dashed`: Renders as a dashed line for indirect or optional flows.
 - `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
+- `layerPos`: Bend points for when a layer is shown alone, `{ "<layer id>": { "pts": [{ "x", "y" }, ...] } }` (`[]` for none; see [Per-layer positions](#per-layer-positions-layerpos)).
 
 ## Descriptions
 
@@ -179,6 +183,61 @@ A node can carry a longer description in `detail`, as plain text (default) or as
 - `color`: Optional CSS color applied to `keep` edges, arrowheads, and node indicator dots.
 
 When filtering layers, nodes not belonging to the active layer that are endpoints of an active edge are automatically highlighted as **Endpoint (`END` / `端点`)** context nodes so the diagram remains readable.
+
+## Per-layer positions (`layerPos`)
+
+`layerPos` overrides, per node, group and edge, where it sits while a layer is shown alone; use it when one diagram stacks layers with different viewpoints (such as the path of requests and the background jobs).
+
+```json
+"groups": [
+  { "id": "g-async", "label": "Async", "x": 880, "y": 20, "w": 230, "h": 295,
+    "layerPos": { "jobs": { "x": 880, "y": 140, "w": 460, "h": 125 } } }
+],
+"nodes": [
+  { "id": "queue", "label": "queue", "kind": "job", "x": 910, "y": 60, "layers": ["jobs"],
+    "layerPos": { "jobs": { "x": 910, "y": 180 } } }
+],
+"edges": [
+  { "id": "e-result", "from": "worker", "to": "db", "layers": ["jobs"], "pts": [{ "x": 1156, "y": 266 }],
+    "layerPos": { "jobs": { "pts": [{ "x": 1375, "y": 201 }] } } }
+]
+```
+
+| On | Value |
+| --- | --- |
+| Nodes | `{ "<layer id>": { "x", "y" } }` |
+| Groups | `{ "<layer id>": { "x", "y", "w", "h" } }` (without `w` / `h`: the size of the group) |
+| Edges | `{ "<layer id>": { "pts": [{ "x", "y" }, …] } }` (`[]` for no bends) |
+
+- **Which positions a view draws**
+  - A view of exactly one layer (only that chip selected in the layer bar, whether "Base" is on or off) is drawn with that layer's positions.
+  - What has a `layerPos` for that layer sits there; everything else sits at its shared position (`x`, `y`, `w`, `h`, `pts`).
+  - All layers, two or more layers together and "Base" alone are drawn with the shared positions (so that nodes placed for different layers do not land on each other).
+  - `scripts/export.sh` and `scripts/export.ps1` do the same: with exactly one layer in `--layers` (`-Layers`), they draw that layer's positions.
+- **Moving things in the editor**
+  - Nodes, groups (their size too) and bends moved while one layer is shown alone go to that layer's `layerPos`; the shared positions stay as they are.
+  - In such a view, **Auto-route**, **Auto** and **Layout L→R** arrange only what the view shows (not what it dims or hides), into the layer's positions.
+  - Moving things in any other view changes the shared positions, and what has no `layerPos` for a layer moves in that layer's view too.
+  - Something moved back to its shared position drops out of `layerPos`.
+  - The number after **This layer's positions** in the layer bar counts the nodes, groups and edges placed apart from the shared positions, and **Use shared positions** drops all of that layer's `layerPos`.
+  - **Use shared position** in the side panel puts back only the selected item.
+  - Added and duplicated items take the place where they are put as their shared position, without `layerPos`.
+- **Group frames with "Hide"**
+  - While one layer is shown alone with "Hide", a group without a frame in that layer's positions is drawn just big enough to hold the nodes (and groups inside) that it shows.
+  - The margins are those of **Wrap in group (G)** (30px at the sides, 40px above, 25px below), and the frame never grows past the group's shared frame.
+  - Such a frame follows the nodes inside when they move.
+  - Moving or resizing such a frame puts that frame into the layer's positions.
+  - With "Dim", and with two or more layers together, frames are not shrunk (a shrunk frame written to the shared positions would change the frame in every other view).
+- **Bends**
+  - An edge without a `layerPos` for the layer is drawn with its shared bends (`pts`).
+  - When nodes sit elsewhere than in the shared positions such lines take detours, so run **Auto-route** in that layer's view, or write the bends in with `--route --write-json` on export (see the [README](../README.md#headless-svg--png--compare--gif-export)).
+  - With "Dim", the nodes and edges of other layers are drawn faded at their shared positions, so they can overlap the nodes of the layer's positions.
+- **Saving, undo and export**
+  - `Ctrl+Z`, the saved edits in this browser, Export JSON and Load JSON keep `layerPos`.
+  - Export Diff lists nodes whose group changed in a layer's positions (apart from changes in the shared positions), and the groups after the changes for each layer that has positions of its own.
+  - Deleting a layer drops its `layerPos` too (`Ctrl+Z` brings it back).
+  - Steps highlight in the positions of the current view.
+  - A diagram without `layerPos` works as before (its saved-edits base does not change either).
 
 ## Steps
 
@@ -267,5 +326,6 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Valid CSS color values for layer `color`
 - Node `detail` is a string and `detailFormat` is `"text"` or `"html"`
 - `steps` is an array of objects with non-empty, unique `id`s, string `title` and `text`, and `nodes` / `edges` arrays that refer to existing node and edge `id`s
+- `layerPos` is an object whose keys are defined layer `id`s, with numbers `x` / `y` on nodes, numbers `x` / `y` (and `w` / `h` greater than 0) on groups, and a `pts` array of `{ "x", "y" }` on edges
 - Valid `layout` (`"lr"` or `"keep"`) and coordinates when `layout: "keep"`
 - Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)

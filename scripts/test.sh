@@ -3,10 +3,11 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, compare, comparePhone)
+#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, compare,
+#   comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
-# - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers)
+# - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
 #
@@ -256,6 +257,13 @@ run_page stepsStale "${work}/steps-stale.html" "?lang=ja#step=2"
 inject "${work}/steps-phone.html" stepsPhone
 run_page stepsPhone "${work}/steps-phone.html" "?lang=ja" 500,812
 
+# 9e. Per-layer positions (layerPos, examples/webapp-layer-pos.json): reading and checking them, which view draws which
+#     positions, moving / Auto-route / Layout L→R in a layer's view, the layer bar and side panel, Ctrl+Z, saving, Export
+#     JSON / Diff / Image, deleting a layer, and groups that wrap what they show with "Hide".
+"${build}" "${repo_dir}/examples/webapp-layer-pos.json" "${work}/layer-pos.html" >/dev/null
+inject "${work}/layer-pos.html" layerPos
+run_page layerPos "${work}/layer-pos.html" "?lang=ja"
+
 # 10. Headless export CLI tests
 echo "## export"
 check() {
@@ -352,6 +360,77 @@ bad_layer_stops() {
     && grep -q 'nope' "${exp}/bad-layer.err"
 }
 check "Unknown --layers stops with error" bad_layer_stops
+# The viewBox of the root <svg> (the first one; markers have their own).
+viewbox_of() { sed -n '/viewBox=/{s/.*viewBox="\([^"]*\)".*/\1/p;q;}' "$1"; }
+# Hidden nodes take no room: the hide view of flow is smaller than the dim view (which draws everything).
+hide_is_smaller() {
+  local dim_box hide_box
+  dim_box=$(viewbox_of "${exp}/sh/layers-dim/webapp-layers.svg")
+  hide_box=$(viewbox_of "${exp}/sh/layers-hide/webapp-layers.svg")
+  [[ -n ${dim_box} && -n ${hide_box} && ${dim_box} != "${hide_box}" ]] \
+    && (($(cut -d' ' -f3 <<<"${hide_box}") * $(cut -d' ' -f4 <<<"${hide_box}") < $(cut -d' ' -f3 <<<"${dim_box}") * $(cut -d' ' -f4 <<<"${dim_box}")))
+}
+check "--hidden hide: the image covers only what it draws (smaller than --hidden dim)" hide_is_smaller
+
+# --route / --write-json: an lr diagram gets its routed bends and positions (layout keep), once; a second run writes
+# nothing. The layer of webapp-layer-pos.json with its own positions gets layerPos.jobs.pts and keeps the shared pts.
+mkdir -p "${exp}/route"
+cp "${repo_dir}/examples/webapp.json" "${exp}/route/webapp.json"
+python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+for e in d["edges"]:
+    e.pop("layerPos", None)
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)' "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
+mkdir -p "${exp}/route-ps1"
+cp "${exp}/route/webapp.json" "${exp}/route/layer-pos.json" "${exp}/route-ps1/"
+route_log=${exp}/route/log
+write_once() {
+  "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/out1" "${exp}/route/webapp.json" >"${route_log}" \
+    && grep -qF 'webapp.json (updated positions (layout keep), pts)' "${route_log}"
+}
+lr_routed() {
+  python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert all("x" in o and "y" in o for o in d["nodes"] + d["groups"]), "positions"
+assert any(isinstance(e, dict) and e.get("pts") for e in d["edges"]), "pts"' "${exp}/route/webapp.json"
+}
+write_again_keeps() {
+  cp "${exp}/route/webapp.json" "${exp}/route/webapp.first.json"
+  "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/out2" "${exp}/route/webapp.json" >"${route_log}" \
+    && ! grep -qF 'updated' "${route_log}" && cmp -s "${exp}/route/webapp.json" "${exp}/route/webapp.first.json" \
+    && cmp -s "${exp}/route/out1/webapp.svg" "${exp}/route/out2/webapp.svg"
+}
+write_layer() {
+  "${repo_dir}/scripts/export.sh" --layers jobs --hidden hide --route --write-json --out "${exp}/route/jobs1" "${exp}/route/layer-pos.json" >"${route_log}" \
+    && grep -qF 'layer-pos.json (updated pts of layer jobs)' "${route_log}"
+}
+layer_pts_only() {
+  python3 -c 'import json, sys
+before = json.load(open(sys.argv[1], encoding="utf-8"))
+after = json.load(open(sys.argv[2], encoding="utf-8"))
+for b, a in zip(before["edges"], after["edges"]):
+    assert a.get("pts") == b.get("pts"), "shared pts changed: " + a["id"]
+    jobs = "jobs" in a.get("layers", [])
+    assert ("layerPos" in a) == jobs, "layerPos on " + a["id"]
+assert before["nodes"] == after["nodes"] and before["groups"] == after["groups"], "positions changed"' \
+    "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
+}
+write_layer_again_keeps() {
+  cp "${exp}/route/layer-pos.json" "${exp}/route/layer-pos.first.json"
+  "${repo_dir}/scripts/export.sh" --layers jobs --hidden hide --route --write-json --out "${exp}/route/jobs2" "${exp}/route/layer-pos.json" >"${route_log}" \
+    && ! grep -qF 'updated' "${route_log}" && cmp -s "${exp}/route/layer-pos.json" "${exp}/route/layer-pos.first.json"
+}
+write_needs_route() {
+  ! "${repo_dir}/scripts/export.sh" --write-json --out "${exp}/route/x" "${exp}/route/webapp.json" 2>"${exp}/route/err" \
+    && grep -qF -- '--write-json requires --route' "${exp}/route/err"
+}
+check "export.sh --route --write-json writes the routed bends (and positions of an lr diagram) into the JSON" write_once
+check "The written lr diagram has positions and bends" lr_routed
+check "A second --route --write-json writes nothing and draws the same SVG (idempotent)" write_again_keeps
+check "export.sh --layers jobs --route --write-json writes layerPos.jobs.pts" write_layer
+check "Routing the jobs view leaves the shared pts and all positions as they are" layer_pts_only
+check "A second --layers jobs --route --write-json writes nothing (idempotent)" write_layer_again_keeps
+check "--write-json without --route stops" write_needs_route
 
 if have pwsh; then
   check "export.ps1 -Align -Compare runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
@@ -365,6 +444,20 @@ if have pwsh; then
     check "export.ps1 matches export.sh layer output (webapp-layers.${ext})" \
       cmp -s "${exp}/sh/layers-dim/webapp-layers.${ext}" "${exp}/ps1/layers-dim/webapp-layers.${ext}"
   done
+  check "export.ps1 -Route -WriteJson runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/route-ps1/out1" -Route -WriteJson -Browser "${browser}" "${exp}/route-ps1/webapp.json"
+  check "export.ps1 -Route -WriteJson writes the same JSON as export.sh" cmp -s "${exp}/route/webapp.first.json" "${exp}/route-ps1/webapp.json"
+  check "export.ps1 -Layers jobs -Hidden hide -Route -WriteJson runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/route-ps1/jobs1" -Layers jobs -Hidden hide -Route -WriteJson -Browser "${browser}" "${exp}/route-ps1/layer-pos.json"
+  check "export.ps1 writes the same layerPos.jobs.pts as export.sh" cmp -s "${exp}/route/layer-pos.first.json" "${exp}/route-ps1/layer-pos.json"
+  for f in out1/webapp.svg out1/webapp.png jobs1/layer-pos.svg jobs1/layer-pos.png; do
+    check "export.ps1 matches export.sh with routing (${f})" cmp -s "${exp}/route/${f}" "${exp}/route-ps1/${f}"
+  done
+  ps1_needs_route() {
+    ! pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" -Out "${exp}/route-ps1/x" -WriteJson -Browser "${browser}" \
+      "${exp}/route-ps1/webapp.json" 2>"${exp}/route-ps1/err" && grep -qF -- '-WriteJson requires -Route' "${exp}/route-ps1/err"
+  }
+  check "export.ps1 -WriteJson without -Route stops" ps1_needs_route
 
   real_browser=$(command -v "${browser}")
   fake_browser() {

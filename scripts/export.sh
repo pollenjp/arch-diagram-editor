@@ -6,11 +6,15 @@
 #
 #   scripts/export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif]
 #                     [--layers <id,...>] [--no-base] [--hidden dim|hide]
-#                     [--lang ja|en] <diagram>.json...
+#                     [--route [--write-json]] [--lang ja|en] <diagram>.json...
+#
+# --route runs Auto-route in the exported view before drawing (and before measuring for --align). --write-json also writes
+# the routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly
+# one layer is exported. Like --align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
 set -eu -o pipefail
 
 usage() {
-  echo "Usage: export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] [--layers <id,...>] [--no-base] [--hidden dim|hide] [--lang ja|en] <diagram>.json..." >&2
+  echo "Usage: export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--lang ja|en] <diagram>.json..." >&2
   exit 2
 }
 
@@ -28,6 +32,8 @@ layers_set=
 layers_arg=
 no_base=
 hidden_mode=
+route=
+write_json=
 lang_arg=
 jsons=()
 while (($# > 0)); do
@@ -69,6 +75,14 @@ while (($# > 0)); do
       hidden_mode=$2
       shift 2
       ;;
+    --route)
+      route=1
+      shift
+      ;;
+    --write-json)
+      write_json=1
+      shift
+      ;;
     --lang)
       (($# >= 2)) || usage
       lang_arg=$2
@@ -100,6 +114,10 @@ if [[ -n ${lang_arg} && ${lang_arg} != ja && ${lang_arg} != en ]]; then
 fi
 if [[ -n ${compare}${gif} ]] && ((${#jsons[@]} < 2)); then
   echo "--compare and --gif require at least 2 diagrams" >&2
+  exit 2
+fi
+if [[ -n ${write_json} && -z ${route} ]]; then
+  echo "--write-json requires --route" >&2
   exit 2
 fi
 
@@ -169,23 +187,7 @@ run_page() {
 }
 field() { awk -v k="$1" '$1 == k { $1 = ""; sub(/^ /, ""); print; exit }' "${work}/result"; }
 
-frame_arg=
-if [[ -n ${align} ]]; then
-  x0='' y0='' x1='' y1=''
-  for j in "${jsons[@]}"; do
-    run_page "${j}" "pjp-export;measure"
-    read -r bx by bw bh <<<"$(field box)"
-    if [[ -z ${x0} ]]; then
-      x0=${bx} y0=${by} x1=$((bx + bw)) y1=$((by + bh))
-    else
-      x0=$((bx < x0 ? bx : x0)) y0=$((by < y0 ? by : y0))
-      x1=$((bx + bw > x1 ? bx + bw : x1)) y1=$((by + bh > y1 ? by + bh : y1))
-    fi
-  done
-  frame_arg="${x0},${y0},$((x1 - x0)),$((y1 - y0))"
-  echo "# aligned frame: x ${x0}, y ${y0}, w $((x1 - x0)), h $((y1 - y0))"
-fi
-
+# The view to export (also measured by --align): layer filter, language, routing.
 extra_hash=
 if [[ -n ${layers_set} ]]; then
   extra_hash+=";layers=${layers_arg}"
@@ -199,6 +201,30 @@ fi
 if [[ -n ${lang_arg} ]]; then
   extra_hash+=";lang=${lang_arg}"
 fi
+if [[ -n ${route} ]]; then
+  extra_hash+=";route"
+fi
+
+frame_arg=
+if [[ -n ${align} ]]; then
+  x0='' y0='' x1='' y1=''
+  for j in "${jsons[@]}"; do
+    run_page "${j}" "pjp-export;measure${extra_hash}"
+    read -r bx by bw bh <<<"$(field box)"
+    if [[ -z ${x0} ]]; then
+      x0=${bx} y0=${by} x1=$((bx + bw)) y1=$((by + bh))
+    else
+      x0=$((bx < x0 ? bx : x0)) y0=$((by < y0 ? by : y0))
+      x1=$((bx + bw > x1 ? bx + bw : x1)) y1=$((by + bh > y1 ? by + bh : y1))
+    fi
+  done
+  frame_arg="${x0},${y0},$((x1 - x0)),$((y1 - y0))"
+  echo "# aligned frame: x ${x0}, y ${y0}, w $((x1 - x0)), h $((y1 - y0))"
+fi
+
+if [[ -n ${write_json} ]]; then
+  extra_hash+=";write"
+fi
 
 pngs=()
 sizes=()
@@ -208,18 +234,20 @@ for i in "${!jsons[@]}"; do
   dir=${dest_dir:-$(dirname -- "${j}")}
   if [[ -n ${frame_arg} ]]; then
     run_page "${j}" "pjp-export;scale=${scale};frame=${frame_arg}${extra_hash}"
+  else
+    run_page "${j}" "pjp-export;scale=${scale}${extra_hash}"
+  fi
+  if [[ -n ${frame_arg}${write_json} ]]; then
     new_json=$(field json)
     if [[ ${new_json} != - ]]; then
       base64 -d <<<"${new_json}" >"${j}"
-      echo "${j} (updated frame)"
+      echo "${j} (updated $(field changed))"
       html_path=${j%.json}.html
       if [[ -f ${html_path} ]]; then
         "${here}/build.sh" "${j}" "${html_path}" >/dev/null
         echo "${html_path} (rebuilt)"
       fi
     fi
-  else
-    run_page "${j}" "pjp-export;scale=${scale}${extra_hash}"
   fi
   field svg | base64 -d >"${dir}/${stem}.svg"
   field png | base64 -d >"${dir}/${stem}.png"

@@ -17,6 +17,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
+- **Per-layer positions** — Layers with different viewpoints can share one diagram: with only one layer selected, the diagram is drawn with that layer's own positions (`layerPos`). Nodes, groups and bends moved there change only in that layer, and every other view keeps the shared positions. Nodes hidden with **Hide** no longer widen the image, and with only one layer selected group frames shrink to the nodes they show. See [Per-layer positions](docs/json-format.md#per-layer-positions-layerpos).
 - **Step-by-step walkthroughs** — Give a diagram `steps` (each with a title, a text, and the nodes and edges it is about) to walk readers through it in order. A step bar (◀ ▶, a slider, or the `←` `→` keys) moves between the steps: the current step's nodes and edges get a highlighter mark and the rest fades, either cumulatively (earlier steps stay visible) or for the current step only, and the step's text opens next to the diagram. Steps work on top of layers, and `#step=N` in the URL opens a diagram at step N. See [Steps](docs/json-format.md#steps).
 - **Node descriptions (text or HTML)** — Give a node a longer description in `detail`; nodes that have one show 📄, and clicking such a node opens the description in a panel right of the diagram (✕, `Esc` or a click on empty canvas closes it). Text stays plain text (URLs become links that open in a new tab). HTML is shown only inside a sandboxed frame without network access: its links open in a new tab, and its scripts run only after the viewer presses **Run scripts** above it (remembered in this browser for that diagram and that exact text). See [Descriptions](docs/json-format.md#descriptions).
 - **Interactive editing** — Drag nodes (5px snap) and groups (header moves contained nodes), marquee or Shift+click multi-select, connect edges (`E`), wrap groups (`G`), reconnect edge endpoints, add/remove bend points by double-clicking, duplicate (`Ctrl+D`), and undo (`Ctrl+Z`).
@@ -24,7 +25,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`) or at a file in a public GitHub repository (`#gh=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url) and [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository).
-- **Built-in sample gallery** — Explore 6 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges); **Web App (With Steps)** walks through one photo upload in 6 steps.
+- **Built-in sample gallery** — Explore 7 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges); **Web App (With Steps)** walks through one photo upload in 6 steps, and **Web App (Per-Layer Positions)** rearranges itself when only its layer for background jobs is selected.
 
 ## Quick Start
 
@@ -201,12 +202,30 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-la
 
 # Align before/after frames pixel-for-pixel and generate compare.html + compare.gif
 ./scripts/export.sh --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
+
+# Auto-route before exporting and write the routed bends back into the diagram JSON (a second run rewrites nothing)
+./scripts/export.sh --route --write-json --out dist my-diagram.json
+
+# One layer alone: drawn with that layer's positions, no room left for hidden nodes, bends written to layerPos
+./scripts/export.sh --layers jobs --hidden hide --route --write-json --out dist/jobs my-diagram.json
 ```
 
 ```powershell
 # Windows (uses Edge or Chrome; byte-identical output to export.sh)
 powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Align -Compare -Out dist examples/webapp-before.json examples/webapp-after.json
+powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -Out dist my-diagram.json
 ```
+
+- **`--route` (`-Route`)** — Applies the same routing as **Auto-route** in the exported view before drawing (`--align` measures the frame after it, too).
+- **`--write-json` (`-WriteJson`, together with `--route`)** — Writes the routed bends back into the diagram JSON.
+  - In a view of the shared positions they go to each edge's `pts`; in a view of one layer alone, to that layer's `layerPos.<id>.pts`.
+  - The JSON is written only when something changed, and `<name>.html` next to it is rebuilt if there is one (as `--align` does with the frame).
+  - Like `--align`, it rewrites the file with one line per top-level field and per array item.
+  - A diagram with `layout: "lr"` also gets the positions it was routed with and `layout: "keep"` (an lr diagram drops every bend when it is read).
+  - The editor then draws the JSON with the same routes as the exported image.
+  - Routes also depend on how wide the edge labels are, so write the bends back from one environment (browser and fonts); the devShell in `nix/` pins the fonts.
+- **`--hidden hide`** — Hidden nodes, groups and edges take no room in the image.
+  - With exactly one layer in `--layers`, the image is drawn with that layer's positions ([`layerPos`](docs/json-format.md#per-layer-positions-layerpos)) and group frames shrink to the nodes they show.
 
 If Chromium is not in `PATH` and [Nix](https://nixos.org/) is installed, `scripts/export.sh` and `scripts/test.sh` automatically enter the devShell in [`nix/`](nix/) (`nix develop path:./nix`).
 

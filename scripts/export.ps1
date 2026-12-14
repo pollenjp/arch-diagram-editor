@@ -1,7 +1,11 @@
 ﻿# Export diagram JSON files to SVG and PNG using headless Edge or Chromium.
 # Byte-identical output to scripts/export.sh.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts/export.ps1 [-Out <dir>] [-Scale <n>] [-Align] [-Compare] [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Lang ja|en] [-Browser <path>] [-TimeoutSec <n>] <diagram>.json...
+#   powershell -ExecutionPolicy Bypass -File scripts/export.ps1 [-Out <dir>] [-Scale <n>] [-Align] [-Compare] [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Lang ja|en] [-Browser <path>] [-TimeoutSec <n>] <diagram>.json...
+#
+# -Route runs Auto-route in the exported view before drawing (and before measuring for -Align). -WriteJson also writes the
+# routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly one
+# layer is exported. Like -Align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
 #
 # Saved with UTF-8 BOM (EF BB BF) for Windows PowerShell 5.1 compatibility.
 param(
@@ -13,6 +17,8 @@ param(
   [string]$Layers,
   [switch]$NoBase,
   [string]$Hidden,
+  [switch]$Route,
+  [switch]$WriteJson,
   [string]$Lang,
   [string]$Browser,
   [ValidateRange(1, 3600)][int]$TimeoutSec = 120
@@ -33,6 +39,7 @@ $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if ($Hidden -and $Hidden -notin @('dim', 'hide')) { Fail "-Hidden must be dim or hide: $Hidden" }
 if ($Lang -and $Lang -notin @('ja', 'en')) { Fail "-Lang must be ja or en: $Lang" }
 if ($Compare -and $Json.Count -lt 2) { Fail '-Compare requires at least 2 diagrams' }
+if ($WriteJson -and -not $Route) { Fail '-WriteJson requires -Route' }
 
 if (-not $Browser) { $Browser = $env:ARCH_DIAGRAM_BROWSER }
 if (-not $Browser) { $Browser = $env:PJP_ARCH_EDITOR_BROWSER }
@@ -156,11 +163,19 @@ function Invoke-Page([string]$JsonPath, [string]$Hash) {
 }
 
 try {
+  # The view to export (also measured by -Align): layer filter, language, routing.
+  $extraHash = ''
+  if ($PSBoundParameters.ContainsKey('Layers')) { $extraHash += ";layers=$Layers" }
+  if ($NoBase) { $extraHash += ';base=0' }
+  if ($Hidden) { $extraHash += ";hidden=$Hidden" }
+  if ($Lang) { $extraHash += ";lang=$Lang" }
+  if ($Route) { $extraHash += ';route' }
+
   $frameArg = $null
   if ($Align) {
     $x0 = $null; $y0 = $null; $x1 = $null; $y1 = $null
     foreach ($j in $paths) {
-      $f = Invoke-Page $j 'pjp-export;measure'
+      $f = Invoke-Page $j "pjp-export;measure$extraHash"
       $b = $f['box'] -split ' ' | ForEach-Object { [int]$_ }
       if ($null -eq $x0) { $x0 = $b[0]; $y0 = $b[1]; $x1 = $b[0] + $b[2]; $y1 = $b[1] + $b[3] }
       else {
@@ -172,11 +187,7 @@ try {
     Write-Output "# aligned frame: x $x0, y $y0, w $($x1 - $x0), h $($y1 - $y0)"
   }
 
-  $extraHash = ''
-  if ($PSBoundParameters.ContainsKey('Layers')) { $extraHash += ";layers=$Layers" }
-  if ($NoBase) { $extraHash += ';base=0' }
-  if ($Hidden) { $extraHash += ";hidden=$Hidden" }
-  if ($Lang) { $extraHash += ";lang=$Lang" }
+  if ($WriteJson) { $extraHash += ';write' }
 
   $pngs = @()
   $sizes = @()
@@ -186,18 +197,18 @@ try {
     $dir = if ($Out) { $Out } else { Split-Path -Parent $j }
     if ($frameArg) {
       $f = Invoke-Page $j "pjp-export;scale=$Scale;frame=$frameArg$extraHash"
-      if ($f['json'] -ne '-') {
-        [IO.File]::WriteAllBytes($j, [Convert]::FromBase64String($f['json']))
-        Write-Output "$j (updated frame)"
-        $htmlPath = [IO.Path]::ChangeExtension($j, '.html')
-        if (Test-Path -LiteralPath $htmlPath -PathType Leaf) {
-          & $buildPs1 $j $htmlPath | Out-Null
-          Write-Output "$htmlPath (rebuilt)"
-        }
-      }
     }
     else {
       $f = Invoke-Page $j "pjp-export;scale=$Scale$extraHash"
+    }
+    if (($frameArg -or $WriteJson) -and $f['json'] -ne '-') {
+      [IO.File]::WriteAllBytes($j, [Convert]::FromBase64String($f['json']))
+      Write-Output "$j (updated $($f['changed']))"
+      $htmlPath = [IO.Path]::ChangeExtension($j, '.html')
+      if (Test-Path -LiteralPath $htmlPath -PathType Leaf) {
+        & $buildPs1 $j $htmlPath | Out-Null
+        Write-Output "$htmlPath (rebuilt)"
+      }
     }
     $svgPath = Join-Path $dir "$name.svg"
     $pngPath = Join-Path $dir "$name.png"
