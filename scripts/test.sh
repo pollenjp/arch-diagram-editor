@@ -8,7 +8,7 @@
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json,
-#   also of a tree laid out top to bottom)
+#   also of a tree laid out top to bottom, and the "editor" first in what they write back)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling, the samples a built HTML carries)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
 #
@@ -490,6 +490,42 @@ write_tree_again_keeps() {
 check "export.sh --route --write-json writes a tree's positions and bends (layout keep, direction tb)" write_tree_once
 check "The written tree keeps direction tb right after layout, its roots, positions and bends" tree_kept
 check "A second --route --write-json of the tree writes nothing and draws the same SVG (idempotent)" write_tree_again_keeps
+
+# "editor" (this editor's name, repository and license) first in what export.sh writes back. A JSON without it (written
+# before it) or with another editor's elsewhere gets it, also when nothing else changes, and nothing else changes with it:
+# the result is the JSON the earlier runs wrote. A second run writes nothing.
+# set_editor <from> <to> <"editor" as JSON, or - to leave it out>: <to> is <from> with its "editor" last, or without one.
+set_editor() {
+  python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+d.pop("editor", None)
+if sys.argv[3] != "-":
+    d["editor"] = json.loads(sys.argv[3])
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)' "$@"
+}
+write_editor_only() {
+  set_editor "${exp}/route/webapp.first.json" "${exp}/route/editor-elsewhere.json" '{"name": "another-editor", "license": "Apache-2.0"}' \
+    && "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/editor1" "${exp}/route/editor-elsewhere.json" >"${route_log}" \
+    && grep -qF 'editor-elsewhere.json (updated editor)' "${route_log}" \
+    && cmp -s "${exp}/route/editor-elsewhere.json" "${exp}/route/webapp.first.json"
+}
+write_editor_again_keeps() {
+  "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/editor2" "${exp}/route/editor-elsewhere.json" >"${route_log}" \
+    && ! grep -qF 'updated' "${route_log}" && cmp -s "${exp}/route/editor-elsewhere.json" "${exp}/route/webapp.first.json"
+}
+align_writes_editor() {
+  local log
+  mkdir -p "${exp}/no-editor" \
+    && set_editor "${exp}/sh/webapp-before.json" "${exp}/no-editor/webapp-before.json" - \
+    && set_editor "${exp}/sh/webapp-after.json" "${exp}/no-editor/webapp-after.json" - \
+    && log=$("${repo_dir}/scripts/export.sh" --align --out "${exp}/no-editor/img" "${exp}/no-editor/webapp-before.json" "${exp}/no-editor/webapp-after.json") \
+    && [[ ${log} == *'webapp-before.json (updated editor)'* && ${log} == *'webapp-after.json (updated editor)'* ]] \
+    && cmp -s "${exp}/no-editor/webapp-before.json" "${exp}/sh/webapp-before.json" \
+    && cmp -s "${exp}/no-editor/webapp-after.json" "${exp}/sh/webapp-after.json"
+}
+check "--write-json puts this editor's \"editor\" first, in place of another one elsewhere, and changes nothing else" write_editor_only
+check "A second --write-json after it writes nothing (idempotent)" write_editor_again_keeps
+check "--align writes \"editor\" into aligned JSONs without it, and only that" align_writes_editor
 
 if have pwsh; then
   check "export.ps1 -Align -Compare runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \

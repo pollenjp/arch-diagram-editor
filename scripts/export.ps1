@@ -6,6 +6,8 @@
 # -Route runs Auto-route in the exported view before drawing (and before measuring for -Align). -WriteJson also writes the
 # routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly one
 # layer is exported. Like -Align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
+# A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
+# without it, or with another one, gets it once even when nothing else changes.
 #
 # Saved with UTF-8 BOM (EF BB BF) for Windows PowerShell 5.1 compatibility.
 param(

@@ -11,6 +11,8 @@
 # --route runs Auto-route in the exported view before drawing (and before measuring for --align). --write-json also writes
 # the routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly
 # one layer is exported. Like --align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
+# A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
+# without it, or with another one, gets it once even when nothing else changes.
 set -eu -o pipefail
 
 usage() {

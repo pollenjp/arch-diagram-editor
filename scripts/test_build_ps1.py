@@ -1,12 +1,14 @@
-"""Verify PowerShell scripts have UTF-8 BOM, examples JSON files are valid, and
-the placeholders of index.html are the ones that the build scripts and the
-GitHub Pages workflow fill in.
+"""Verify PowerShell scripts have UTF-8 BOM, examples JSON files are valid and
+start with the "editor" that the editor writes, and the placeholders of
+index.html are the ones that the build scripts and the GitHub Pages workflow
+fill in.
 
 Windows PowerShell 5.1 reads files without a BOM using the system ANSI code page,
 so UTF-8 BOM (EF BB BF) must be preserved on every scripts/*.ps1 file.
 """
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -40,6 +42,21 @@ class BuildPs1EncodingTest(unittest.TestCase):
                 self.assertTrue(data["nodes"])
                 # scripts/build.sh and build.ps1 put only plainly named files into a built HTML as its samples.
                 self.assertRegex(f.stem, r"^[A-Za-z0-9._-]+$")
+
+    def test_examples_start_with_editor(self):
+        # "editor" as the editor writes it: EDITOR in index.html, whose license is the one in LICENSE.
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        m = re.search(r"^const EDITOR=Object\.freeze\(\{(.*)\}\);$", html, re.M)
+        self.assertIsNotNone(m, "index.html must define const EDITOR=Object.freeze({...}); on one line")
+        editor = dict(re.findall(r"(\w+):'([^']*)'", m.group(1)))
+        self.assertEqual(list(editor), ["name", "url", "license"])
+        license_line = (ROOT / "LICENSE").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(license_line, f"{editor['license']} License")
+        for f in sorted((ROOT / "examples").glob("*.json")):
+            with self.subTest(file=f.name):
+                data = json.loads(f.read_text(encoding="utf-8"))
+                self.assertEqual(next(iter(data)), "editor", "editor must be the first key")
+                self.assertEqual(data["editor"], editor)
 
     def test_index_placeholders(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")

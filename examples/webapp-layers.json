@@ -1,4 +1,9 @@
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "example-webapp-layers",
   "title": "架空の Web アプリ (レイヤー見本)",
   "source": {

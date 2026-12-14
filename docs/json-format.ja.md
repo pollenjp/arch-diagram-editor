@@ -15,6 +15,11 @@ English: [json-format.md](json-format.md)
 
 ```json
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "example-webapp",
   "title": "架空の Web アプリ",
   "source": {
@@ -45,6 +50,7 @@ English: [json-format.md](json-format.md)
 
 | 欄 | 要否 | 中身 |
 | --- | --- | --- |
+| `editor` | 推奨 | この JSON を開くエディタの名前・repo・license で、エディタは書き出すときに先頭に書き、読むときは見ない ([エディタ](#エディタ-editor))。 |
 | `id` | 推奨 | ブラウザの `localStorage` 保存キー (`arch-diagram-editor:<id>`)。省略時は `title`、それも無ければ `default`。 |
 | `title` | 推奨 | ページタイトル・ヘッダー・「変更点を出す」の見出しに表示。 |
 | `source` | 任意 | 元の図の出どころ。文字列または `{ "repo", "commit", "files", "note" }`。 |
@@ -58,6 +64,29 @@ English: [json-format.md](json-format.md)
 | `nodes` | **必須** | ノードの配列 ([ノード](#ノード-nodes))。 |
 | `edges` | 任意 | エッジの配列 ([エッジ](#エッジ-edges))。 |
 | `steps` | 任意 | 図を 1 つずつ辿る手順の配列 ([手順](#手順-steps))。 |
+
+## エディタ (`editor`)
+
+`editor` は、JSON だけを渡された人に、どのエディタで開くものか・そのエディタの在りか・エディタの license を伝える。
+
+| 欄 | 値 |
+| --- | --- |
+| `name` | `"arch-diagram-editor"` |
+| `url` | `"https://github.com/pollenjp/arch-diagram-editor"` (エディタの repo) |
+| `license` | `"MIT"` (エディタの license で、[LICENSE](../LICENSE) と同じ) |
+
+- **どの license か**
+  - `license` はエディタの license で、図の中身の license ではない。
+- **書き出し**
+  - 「JSON を出す」(表示・コピー・ダウンロード) は、いつも `editor` を先頭のキーに、書き出すエディタの値で書く。
+  - `scripts/export.sh` の `--align`・`--write-json` (`export.ps1` の `-Align`・`-WriteJson`) も、書き戻す JSON の先頭に書く。
+  - `editor` の無い JSON・ほかの値や別の位置に持つ JSON は、ほかに変わる所が無くても先頭に書き直し、2 回目は何も書かない。
+- **読み込み**
+  - エディタは `editor` を見ないので、有っても無くても、中身が何でも同じに読む。
+  - 読んだ値は持ち越さないので、書き出すのはいつもそのエディタの値である。
+  - そのため `editor` は「変更点を出す」に出ず、足しても外しても、ブラウザに保存した編集と比べる元の図 (差分の基準) は変わらない。
+- **手・script・エージェントで書く JSON**
+  - 上の値で、`editor` を先頭に書く。
 
 ## 自動配置 (`layout`)
 
@@ -391,3 +420,5 @@ English: [json-format.md](json-format.md)
 - `layout` が `"lr"`・`"tb"`・`"tree"`・`"keep"` のどれかであり、`"keep"` 時に全座標が揃っていること
 - `roots` が定義済みのノードの `id` の配列で、`direction` が `"lr"` か `"tb"` であること
 - `frame` の 4 値が数値で `w > 0`・`h > 0` であること
+
+`editor` は検証せず、中身が何でも、無くても同じに読む ([エディタ](#エディタ-editor))。

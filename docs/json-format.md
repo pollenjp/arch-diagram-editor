@@ -15,6 +15,11 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 
 ```json
 {
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
   "id": "example-webapp",
   "title": "Sample Web App",
   "source": {
@@ -45,6 +50,7 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 
 | Field | Required | Description |
 | --- | --- | --- |
+| `editor` | Recommended | The editor that opens the JSON, its repository and its license, which the editor writes first and ignores when reading (see [Editor](#editor-editor)). |
 | `id` | Recommended | Browser `localStorage` key suffix (`arch-diagram-editor:<id>`). Falls back to `title`, then `default`. |
 | `title` | Recommended | Displayed in page title, header, and Export Diff heading. |
 | `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
@@ -58,6 +64,29 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
 | `edges` | Optional | Directed connections (see [Edges](#edges)). |
 | `steps` | Optional | A walk through the diagram, one step at a time (see [Steps](#steps)). |
+
+## Editor (`editor`)
+
+`editor` tells whoever is handed only the JSON which editor opens it, where to find that editor and under which license the editor is.
+
+| Field | Value |
+| --- | --- |
+| `name` | `"arch-diagram-editor"` |
+| `url` | `"https://github.com/pollenjp/arch-diagram-editor"` (the repository of the editor) |
+| `license` | `"MIT"` (the license of the editor, as in [LICENSE](../LICENSE)) |
+
+- **Whose license**
+  - `license` is the license of the editor, not of the diagram.
+- **Writing**
+  - Export JSON (shown, copied or downloaded) always writes `editor` as the first key, with the values of the editor that writes it.
+  - `scripts/export.sh --align` and `--write-json` (`export.ps1 -Align` and `-WriteJson`) put it first in the JSON they write back, too.
+  - A JSON without `editor`, with other values in it or with it in another place is written back with it first even when nothing else changes, and a second run writes nothing.
+- **Reading**
+  - The editor does not look at `editor`: a JSON reads the same with it, without it or with any other value in it.
+  - The values read are not carried over, so what the editor writes is always its own.
+  - So `editor` never shows up in Export Diff, and adding or removing it does not change the base that the edits saved in the browser are compared with.
+- **A JSON written by hand, by a script or by an agent**
+  - Write `editor` first, with the values above.
 
 ## Layouts
 
@@ -391,3 +420,5 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Valid `layout` (`"lr"`, `"tb"`, `"tree"` or `"keep"`) and coordinates when `layout: "keep"`
 - `roots` is an array of existing node `id`s, and `direction` is `"lr"` or `"tb"`
 - Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)
+
+`editor` is not checked: any value, or none, reads the same (see [Editor](#editor-editor)).
