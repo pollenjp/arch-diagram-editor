@@ -47,7 +47,7 @@
     try { fn(); ok(name, false, 'did not throw'); } catch (e) { const msg = [].concat(e).join(' / '); ok(name, msg.includes(part), msg); }
   };
   // ---- Header helpers ----
-  const ALL_TOOLS = ['bAdd', 'bGroup', 'bConnect', 'bDup', 'bDel', 'sep', 'bUndo', 'bFit', 'bLR', 'bRoute', 'bAutoRoute', 'sep',
+  const ALL_TOOLS = ['bAdd', 'bGroup', 'bConnect', 'bDup', 'bDel', 'sep', 'bUndo', 'bFit', 'bLR', 'bTB', 'bTree', 'bRoute', 'bAutoRoute', 'sep',
     'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'sSample'];
   const hdrEl = () => document.querySelector('header');
   const rectOf = el => el.getBoundingClientRect();
@@ -601,8 +601,8 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 7 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['ecommerce-layers', 'label-column', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
+    eq('検査する図: examples の 8 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['ecommerce-layers', 'label-column', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -724,17 +724,30 @@
     eq('測れないときは見積もりの幅 (全角 3 字 = 34.5px と縁 8px)', est && est.box && Math.round((est.box.x1 - est.box.x0) * 10) / 10, 42.5);
   }
 
-  function standalone() {
+  async function standalone() {
     // 1. Standalone startup without embedded JSON
     eq('Standalone mode starts without #load-error', document.getElementById('load-error'), null);
     eq('Standalone flag is true', STANDALONE, true);
     eq('App container is visible', document.getElementById('app').hidden, false);
-    eq('Default sample is ecommerce-layers (13 nodes, 4 groups, 21 edges, 4 layers)',
+    eq('Default sample is webapp (9 nodes, 3 groups, 11 edges, no layers)',
       [META.id, S.nodes.length, S.groups.length, S.edges.length, S.layers.length],
-      ['example-ecommerce-layers', 13, 4, 21, 4]);
+      ['example-webapp', 9, 3, 11, 0]);
     ok('Default sample starts pre-routed orthogonally without node penetration',
       S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0,
       JSON.stringify(checkOrthoAndNoPen(S)));
+    eq('The page carries only the default sample, and no bundle of samples', [SAMPLES.filter(s => s.data).map(s => s.id), BUNDLED], [['webapp'], null]);
+    // The other samples come from GitHub: here a fake fetch serves examples/*.json (window.__examples, put in by test.sh).
+    const RAWS = 'https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/', fetched = [];
+    window.fetch = (url, opt) => {
+      url = String(url); fetched.push({ url, opt: opt || {} });
+      const ex = url.startsWith(RAWS) && (window.__examples || {})[url.slice(RAWS.length).replace(/\.json$/, '')];
+      return Promise.resolve(ex ? new Response(JSON.stringify(ex), { status: 200 }) : new Response('404: Not Found', { status: 404 }));
+    };
+    const selSample = document.getElementById('sSample');
+    const pick = async id => { selSample.value = id; selSample.dispatchEvent(new Event('change')); await sampleLoad; };
+    await pick('ecommerce-layers');
+    eq('A sample that the page does not carry comes from examples/ of this repository on GitHub (main)',
+      [META.id, S.nodes.length, S.layers.length, fetched.map(f => f.url), fetched[0] && fetched[0].opt.credentials], ['example-ecommerce-layers', 13, 4, [RAWS + 'ecommerce-layers.json'], 'omit']);
 
     // 2. Bilingual UI via the LANG menu in the top-right corner (EN <-> JA)
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
@@ -781,28 +794,27 @@
     langItem('en').click();
     eq('Clicking English in the menu switches back to English', [LANG, langMenu.hidden, textOf(langBtn)], ['en', true, 'LANG: EN']);
 
-    // 3. Built-in sample switcher
-    const selSample = document.getElementById('sSample');
-    eq('Sample dropdown has 7 samples + placeholder', selSample.options.length, 8);
-    eq('The default sample has no steps, so the step bar is hidden', document.getElementById('stepBar').hidden, true);
-    selSample.value = 'webapp-steps';
-    selSample.dispatchEvent(new Event('change'));
+    // 3. Sample switcher
+    eq('Sample dropdown has 8 samples + placeholder', selSample.options.length, 9);
+    eq('A sample without steps hides the step bar', document.getElementById('stepBar').hidden, true);
+    await pick('webapp-steps');
     eq('Switching to webapp-steps shows its 6 steps in the step bar, at the whole diagram',
       [META.id, S.steps.length, document.getElementById('stepBar').hidden, textOf(document.getElementById('stepCount'))], ['example-webapp-steps', 6, false, '0 / 6']);
     ok('The steps sample starts pre-routed orthogonally without node penetration',
       S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0, JSON.stringify(checkOrthoAndNoPen(S)));
     key('ArrowRight');
     eq('→ goes to its first step', [textOf(document.getElementById('stepCount')), document.getElementById('detailPanel').hidden], ['1 / 6', false]);
-    selSample.value = 'webapp-layers';
-    selSample.dispatchEvent(new Event('change'));
+    await pick('webapp-layers');
     eq('Switching to webapp-layers updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-layers', 10, 3]);
     eq('A sample without steps hides the step bar and the step text again', [document.getElementById('stepBar').hidden, document.getElementById('detailPanel').hidden], [true, true]);
-    selSample.value = 'webapp-after';
-    selSample.dispatchEvent(new Event('change'));
+    await pick('webapp-after');
     eq('Switching to webapp-after updates diagram', [META.id, S.nodes.length, S.layers.length], ['example-webapp-after', 11, 0]);
-    selSample.value = 'ecommerce-layers';
-    selSample.dispatchEvent(new Event('change'));
+    await pick('ecommerce-layers');
     eq('Switching back to ecommerce-layers restores 4-layer diagram', [META.id, S.nodes.length, S.layers.length], ['example-ecommerce-layers', 13, 4]);
+    await pick('webapp');
+    eq('The default sample opens without the network', META.id, 'example-webapp');
+    eq('Each sample was asked from GitHub once (a second choice uses the copy)', fetched.map(f => f.url.slice(RAWS.length)),
+      ['ecommerce-layers.json', 'webapp-steps.json', 'webapp-layers.json', 'webapp-after.json']);
 
     // 4. Load JSON modal: open as new diagram with custom kinds + replace mode
     document.getElementById('bLoad').click();
@@ -1890,13 +1902,17 @@
     eq('許可を書いた欄は箱にも図にも残らない', [['allowScripts', 'scripts', 'sandbox', 'allow'].filter(k => k in n('run')), 'allowScripts' in exportData(), 'allowedScripts' in exportData()], [[], false, false]);
     esc(); esc();
 
-    // 10. The built-in samples equal examples/*.json; the default sample carries a text and an HTML description
-    eq('見本 (SAMPLES) は examples/*.json と同じ', SAMPLES.map(s => [s.id, JSON.stringify(canon(s.data)) === JSON.stringify(canon((window.__examples || {})[s.id]))]), SAMPLES.map(s => [s.id, true]));
-    const ec = SAMPLES.find(s => s.id === 'ecommerce-layers').data.nodes, ecN = id => ec.find(x => x.id === id);
-    eq('既定の見本にテキストと HTML の説明がある', [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
+    // 10. The sample in the page and the bundle of a built HTML equal examples/*.json; the e-commerce sample carries a text
+    //     and an HTML description
+    eq('ページに入っている見本 (webapp) は examples/webapp.json と同じ', SAMPLES.filter(s => s.data).map(s => [s.id, JSON.stringify(canon(s.data)) === JSON.stringify(canon((window.__examples || {})[s.id]))]), [['webapp', true]]);
+    eq('見本の一覧は examples/*.json の名前と同じ', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
+    eq('作った HTML には examples/*.json が全部そのまま、ファイル名のバイト順に入る', Object.keys(BUNDLED || {}).map(k => [k, JSON.stringify(BUNDLED[k]) === JSON.stringify((window.__examples || {})[k])]),
+      Object.keys(window.__examples || {}).map(k => k + '.json').sort().map(f => [f.slice(0, -5), true]));
+    const ec = window.__examples['ecommerce-layers'].nodes, ecN = id => ec.find(x => x.id === id);
+    eq('EC の見本 (ecommerce-layers) にテキストと HTML の説明がある', [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
     eq('見本の HTML の説明もそのまま枠に入る (抜く物が無い)', tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead()}</head><body>${ecN('order').detail}</body></html>`, 'text/html')), 0);
     const pay = ecN('pay');
-    eq('既定の見本に、スクリプトを使う HTML の説明が 1 つある (Payment API)', [pay.detailFormat, ec.filter(x => x.detailFormat === 'html' && detailHasScripts(x.detail)).map(x => x.id)], ['html', ['pay']]);
+    eq('EC の見本に、スクリプトを使う HTML の説明が 1 つある (Payment API)', [pay.detailFormat, ec.filter(x => x.detailFormat === 'html' && detailHasScripts(x.detail)).map(x => x.id)], ['html', ['pay']]);
     eq('見本のスクリプトの説明も、許したときはそのまま枠に入る (抜く物が無い)',
       tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead(true)}</head><body>${pay.detail}</body></html>`, 'text/html'), true), 0);
     eq('見本の HTML の説明のリンクは、新しいタブで開く形で書いてある', [...new DOMParser().parseFromString(ecN('order').detail + pay.detail, 'text/html').querySelectorAll('a')].map(a => [a.target, a.rel]),
@@ -2345,7 +2361,7 @@
     const eNorm = normalize(one({ edges: [{ id: 'e', from: 'n', to: 'm', layerPos: { a: { pts: [] } } }] }), KINDS);
     eq('線の layerPos の pts は空でもよい (関節なし)', eNorm.edges[0].layerPos, { a: { pts: [] } });
     ok('layerPos の無い図は、正規化しても layerPos を持たない (保存の指紋も変わらない)',
-      !JSON.stringify(normalize(clone(SAMPLES.find(s => s.id === 'webapp-layers').data), KINDS)).includes('layerPos'));
+      !JSON.stringify(normalize(clone(BUNDLED['webapp-layers']), KINDS)).includes('layerPos'));
     eq('見本を読むと layerPos は jobs の 15 個', lpCount('jobs'), 15);
 
     // 2. Which positions a view draws
@@ -2467,7 +2483,243 @@
     setHiddenMode('dim');
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos };
+  // Standalone index.html (?lang=ja): the samples it does not carry come from examples/ of this repository on GitHub (main
+  // for a page that is not deployed). <head> replaces window.fetch like hashGh does: window.__ghFiles maps the
+  // raw.githubusercontent.com URL of every examples/*.json to its text ('network' fails like being offline, a missing one
+  // answers 404), window.__fetches records each call, and window.__examples holds examples/*.json.
+  async function samples() {
+    setLang('ja');
+    const RAWS = 'https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/';
+    const files = window.__ghFiles, calls = window.__fetches, sel = document.getElementById('sSample');
+    const pick = id => { sel.value = id; sel.dispatchEvent(new Event('change')); return sampleLoad; };
+    const nb = id => nodeById(id), below = (a, b) => a.y + a.h <= b.y;
+    eq('Opening the page asks nothing from the network', calls.length, 0);
+    eq('The dropdown lists the samples, the default first', [...sel.options].map(o => o.value),
+      ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site']);
+    eq('…which are the files of examples/', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
+    eq('The default is on screen and chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-webapp', 'webapp', false]);
+    eq('A copy opened as a file reads the main branch of this repository', [SAMPLE_SRC, sampleUrl('network-site')], ['pollenjp/arch-diagram-editor/main', RAWS + 'network-site.json']);
+    eq('The dropdown says where the samples come from', sel.title, I18N.ja.sampleTip);
+
+    const loading = pick('network-site');
+    eq('While a sample comes from GitHub, the dropdown is off and says so', [sel.disabled, sel.options[0].textContent, sel.value], [true, T('sampleBusy'), '']);
+    eq('…and the diagram on screen stays until it arrives', META.id, 'example-webapp');
+    eq('A second choice meanwhile is ignored', (sel.dispatchEvent(new Event('change')), calls.length), 1);
+    await loading;
+    eq('The sample opens as a new diagram once it arrives', [META.id, S.nodes.length, S.groups.length, S.layers.map(l => l.id), sel.value, sel.disabled, sel.options[0].textContent],
+      ['example-network-site', 15, 4, ['wire', 'vpn'], 'network-site', false, T('samplePlaceholder')]);
+    eq('The request carries no credentials and no referrer', [calls[0].url, calls[0].opt.credentials, calls[0].opt.referrerPolicy], [RAWS + 'network-site.json', 'omit', 'no-referrer']);
+    ok('The network sample is a tree from top to bottom, routed from bottoms to tops',
+      S.direction === 'tb' && S.edges.every(e => below(nb(e.from), nb(e.to))) && S.edges.every(e => e.pts && e.pts.length ? e.pts[0].y > nb(e.from).y + nb(e.from).h - 1 : true)
+      && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0, JSON.stringify(checkOrthoAndNoPen(S)));
+    eq('Its diff baseline is the sample as read', diffText(), T('diffNone'));
+    await pick('webapp');
+    await pick('network-site');
+    eq('A sample read once opens again from the copy', [META.id, calls.length], ['example-network-site', 1]);
+
+    // Offline, and a file that is not there: the error says why, and the diagram on screen stays
+    files[RAWS + 'webapp-layers.json'] = 'network';
+    await pick('webapp-layers');
+    const e1 = takeError() || '';
+    ok('Without the network: the error names the sample, the address and where the samples come from',
+      e1.includes(T('sampleFail', sampleName(SAMPLES.find(x => x.id === 'webapp-layers'))).trim()) && e1.includes(T('ghNetwork', RAWS + 'webapp-layers.json')) && e1.includes(T('sampleHint').trim()), e1);
+    eq('…and the diagram on screen stays, chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-network-site', 'network-site', false]);
+    delete files[RAWS + 'webapp-steps.json'];
+    await pick('webapp-steps');
+    const e2 = takeError() || '';
+    ok('A file that GitHub does not have answers 404', e2.includes(T('ghNotFound', RAWS + 'webapp-steps.json')), e2);
+    eq('…and the diagram on screen stays', META.id, 'example-network-site');
+    files[RAWS + 'webapp-layers.json'] = JSON.stringify(window.__examples['webapp-layers']);
+    await pick('webapp-layers');
+    eq('Back online, the sample opens', [META.id, errDlg().open], ['example-webapp-layers', false]);
+    eq('Every request went to examples/ of this repository on raw.githubusercontent.com', calls.filter(c => !c.url.startsWith(RAWS)).map(c => c.url), []);
+
+    setLang('en');
+    eq('The names of the samples follow the language', [...sel.options].slice(-2).map(o => o.textContent), ['E-Commerce Platform (4 Layers)', 'Site Network (Tree Layout)']);
+    ok('The LOCAL ONLY tooltip says that choosing a sample reads a file from GitHub (en and ja)',
+      I18N.en.safeBody.includes('choose a sample') && I18N.en.safeBody.includes('raw.githubusercontent.com') && I18N.ja.safeBody.includes('見本を選んだとき') && I18N.ja.safeBody.includes('raw.githubusercontent.com'),
+      I18N.en.safeBody);
+    setLang('ja');
+    eq('No native alert', alerts(), []);
+  }
+
+  // index.html as the GitHub Pages workflow deploys it (the repository and commit written into SAMPLE_SRC), with the same
+  // fake fetch as samples.
+  async function samplesStamped() {
+    const SRC = 'example/fork/0123456789abcdef0123456789abcdef01234567', RAWS = 'https://raw.githubusercontent.com/' + SRC + '/examples/';
+    eq('The deployed page reads the samples of its own commit', [SAMPLE_SRC, sampleUrl('webapp-layers')], [SRC, RAWS + 'webapp-layers.json']);
+    const sel = document.getElementById('sSample');
+    sel.value = 'webapp-layers'; sel.dispatchEvent(new Event('change')); await sampleLoad;
+    eq('…and opens them from there', [META.id, window.__fetches.map(c => c.url)], ['example-webapp-layers', [RAWS + 'webapp-layers.json']]);
+  }
+
+  // An HTML built by scripts/build.sh (examples/webapp-layers.json): it carries every sample (window.__examples holds
+  // examples/*.json to compare), and choosing one never goes to the network.
+  async function samplesBuilt() {
+    setLang('ja');
+    const calls = [], sel = document.getElementById('sSample'), ex = window.__examples || {};
+    window.fetch = url => { calls.push(String(url)); return Promise.reject(new TypeError('Failed to fetch')); };
+    eq('The built HTML carries every examples/*.json as it is, in byte order of the file names', Object.keys(BUNDLED || {}).map(k => [k, JSON.stringify(BUNDLED[k]) === JSON.stringify(ex[k])]),
+      Object.keys(ex).map(k => k + '.json').sort().map(f => [f.slice(0, -5), true]));
+    eq('The dropdown says that the samples are in this HTML', sel.title, T('sampleTipBundled'));
+    sel.value = 'network-site'; sel.dispatchEvent(new Event('change'));
+    eq('A sample opens at once, without the network', [META.id, sel.disabled, calls], ['example-network-site', false, []]);
+    await sampleLoad;
+    eq('…as a tree from top to bottom, routed', [S.direction, S.edges.some(e => e.pts && e.pts.length), sel.value], ['tb', true, 'network-site']);
+    delete BUNDLED['webapp-after'];
+    sel.value = 'webapp-after'; sel.dispatchEvent(new Event('change')); await sampleLoad;
+    const e1 = takeError() || '';
+    ok('A sample that the HTML does not carry says so, without the network', e1.includes(T('sampleNotBundled', sampleName(SAMPLES.find(x => x.id === 'webapp-after')))) && !e1.includes(T('sampleHint').trim()) && calls.length === 0, e1);
+    eq('…and the diagram on screen stays', META.id, 'example-network-site');
+  }
+
+  // Layouts tb and tree: on examples/network-site.json (layout tree, roots inet and remote, VLAN groups, layers wire and
+  // vpn), and on small diagrams read with normalize().
+  function layouts() {
+    setLang('ja');
+    const nb = id => nodeById(id), gb = id => S.groups.find(g => g.id === id);
+    const below = (a, b) => a.y + a.h <= b.y;
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const pairs = arr => arr.flatMap((a, i) => arr.slice(i + 1).map(b => [a, b]));
+    const inGroup = (n, g) => n.x >= g.x && n.y >= g.y && n.x + n.w <= g.x + g.w && n.y + n.h <= g.y + g.h;
+    const raw = id => DATA.nodes.find(n => n.id === id);
+
+    // 1. The network sample as read
+    eq('The network sample is laid out as a tree, top to bottom', [META.id, S.direction, META.roots], ['example-network-site', 'tb', ['inet', 'remote']]);
+    eq('Every line runs from a box down to a box below it', S.edges.filter(e => !below(nb(e.from), nb(e.to))).map(e => e.id), []);
+    eq('The roots stand in the top row, in the order of "roots"', [nb('inet').y, nb('remote').y, nb('inet').x < nb('remote').x], [20, 20, true]);
+    eq('No two boxes overlap', pairs(S.nodes).filter(([a, b]) => overlap(a, b)).map(([a, b]) => a.id + '×' + b.id), []);
+    eq('No two groups overlap', pairs(S.groups).filter(([a, b]) => overlap(a, b)).map(([a, b]) => a.id + '×' + b.id), []);
+    eq('Each box of a group (VLAN) sits inside it and in no other group', S.nodes.filter(n => raw(n.id).group && (!inGroup(n, gb(raw(n.id).group)) || S.groups.some(g => g.id !== raw(n.id).group && overlap(n, g)))).map(n => n.id), []);
+    eq('A box in no group stays out of every group', S.nodes.filter(n => !raw(n.id).group && S.groups.some(g => overlap(n, g))).map(n => n.id), []);
+    ok('Inside a group a parent stands above its children: gw1 → sw1 → hv1 and ap1 side by side',
+      below(nb('gw1'), nb('sw1')) && below(nb('sw1'), nb('hv1')) && nb('hv1').y === nb('ap1').y && nb('hv1').x < nb('ap1').x);
+    ok('A group hangs below the box it hangs from: VLAN 20 (under hv1, the left one) first, then VLAN 30 and VLAN 40',
+      below(gb('g-mgmt'), gb('g-srv')) && gb('g-srv').y === gb('g-work').y && gb('g-work').y === gb('g-home').y && gb('g-srv').x < gb('g-work').x && gb('g-work').x < gb('g-home').x,
+      JSON.stringify(S.groups));
+    eq('The top row of a group starts right of its title (lines coming down into it miss the title)', S.groups.filter(g => {
+      const ns = S.nodes.filter(n => inGroup(n, g)), y0 = Math.min(...ns.map(n => n.y));
+      return ns.some(n => n.y === y0 && n.x < g.x + groupTitleW(g));
+    }).map(g => g.id), []);
+    eq('No bends until routed', S.edges.filter(e => e.pts).length, 0);
+
+    // 2. Auto-route goes top to bottom, and the labels keep clear
+    autoRouteEdges(S);
+    render();
+    const ends = e => { const p = edgePoly(e, nb(e.from), nb(e.to), null); return [p[0], p[p.length - 1]]; };
+    eq('Auto-route: a line leaves its box by the bottom and enters the box below by the top',
+      S.edges.filter(e => { const [a, b] = ends(e); return a.y !== nb(e.from).y + nb(e.from).h || b.y !== nb(e.to).y; }).map(e => e.id), []);
+    eq('Auto-route: lines stay orthogonal and out of the boxes', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+    const dom = domLabelBoxes(), inner = b => ({ x0: b.x0 + 1, y0: b.y0 + 1, x1: b.x1 - 1, y1: b.y1 - 1 });
+    eq('Labels stay off the boxes and each other', [labelsOnNodes(dom, S.nodes), labelsOnLabels(dom)], [[], []]);
+    eq('Labels stay off the other lines', dom.flatMap(l => S.edges.filter(e => e.id !== l.id).filter(e => {
+      const p = edgePoly(e, nb(e.from), nb(e.to), null);
+      return p.slice(1).some((q, i) => segInBox(p[i], q, inner(l.box)));
+    }).map(e => `${l.id} "${l.text}" × ${e.id}`)), []);
+    eq('Labels stay off the group frames', dom.filter(l => S.groups.some(g => [[g.x, g.y, g.x + g.w, g.y], [g.x, g.y + g.h, g.x + g.w, g.y + g.h], [g.x, g.y, g.x, g.y + g.h], [g.x + g.w, g.y, g.x + g.w, g.y + g.h]]
+      .some(([x0, y0, x1, y1]) => boxesHit(inner(l.box), { x0, y0, x1, y1 })))).map(l => `${l.id} "${l.text}"`), []);
+    eq('Lines do not cross the group titles', S.edges.filter(e => { const p = edgePoly(e, nb(e.from), nb(e.to), null);
+      return S.groups.some(g => { const t = textExtent(g.label, GTITLE_FONT), B = { x0: g.x + 10, y0: g.y + 18 - t.a + 3, x1: g.x + 10 + t.l + t.r - 6, y1: g.y + 18 + t.d - 3 };
+        return p.slice(1).some((q, i) => segInBox(p[i], q, B)); }); }).map(e => e.id), []);
+
+    // 3. Export JSON and --write-json keep the direction
+    const ex = exportData();
+    eq('Export JSON writes layout keep, then direction tb and the roots', [Object.keys(ex), ex.layout, ex.direction, ex.roots],
+      [['id', 'title', 'source', 'kinds', 'layers', 'layout', 'direction', 'roots', 'groups', 'nodes', 'edges'], 'keep', 'tb', ['inet', 'remote']]);
+    const back = normalize(clone(ex), makeKinds(ex.kinds));
+    eq('Read back, it keeps the positions, bends and direction', [back.direction, JSON.stringify(back.nodes.map(n => [n.x, n.y])) === JSON.stringify(S.nodes.map(n => [n.x, n.y])), JSON.stringify(back.edges.map(e => e.pts)) === JSON.stringify(S.edges.map(e => e.pts))],
+      ['tb', true, true]);
+    const small = { id: 'p', layout: 'tree', roots: ['a'], nodes: [{ id: 'a', kind: 'net' }, { id: 'b', kind: 'net' }, { id: 'c', kind: 'net' }], edges: [['a', 'b'], ['a', 'c']] };
+    const C1 = autoRouteEdges(normalize(clone(small), KINDS)), w1 = patchRoutes(small, C1, null);
+    eq('--write-json of a tree: positions and bends, layout keep and direction tb right after it',
+      [Object.keys(w1.data), w1.data.layout, w1.data.direction, w1.what], [['id', 'layout', 'direction', 'roots', 'nodes', 'edges'], 'keep', 'tb', ['positions (layout keep)', 'pts']]);
+    eq('…and once written, a second run writes nothing', patchRoutes(w1.data, autoRouteEdges(normalize(clone(w1.data), KINDS)), null), null);
+
+    // 4. Reading: errors, tb, tree, and lr as before
+    throwsWith('layout は lr・tb・tree・keep のどれか', () => normalize({ layout: 'grid', nodes: [{ id: 'x', kind: 'net' }] }, KINDS), '"lr"・"tb"・"tree"・"keep"');
+    throwsWith('roots は箱の id の配列', () => normalize({ layout: 'tree', roots: 'x', nodes: [{ id: 'x', kind: 'net' }] }, KINDS), 'roots は箱の id の配列');
+    throwsWith('roots の箱は nodes に要る', () => normalize({ layout: 'tree', roots: ['nope'], nodes: [{ id: 'x', kind: 'net' }] }, KINDS), 'roots の「nope」は nodes にありません');
+    throwsWith('direction は lr か tb', () => normalize({ direction: 'rl', nodes: [{ id: 'x', kind: 'net', x: 0, y: 0 }] }, KINDS), 'direction は "lr" か "tb"');
+    const N = ids => ids.map(id => ({ id, kind: 'net' })), at = (st, id) => st.nodes.find(n => n.id === id), grp = (st, id) => st.groups.find(g => g.id === id);
+    const tbSt = normalize({ layout: 'tb', groups: [{ id: 'top', label: '画面の側' }, { id: 'mid', label: 'API' }, { id: 'low', label: 'データ' }],
+      nodes: [{ id: 'u', kind: 'net' }, { id: 'a', kind: 'net', group: 'top' }, { id: 'b', kind: 'net', group: 'top' }, { id: 'c', kind: 'net', group: 'mid' }, { id: 'd', kind: 'net', group: 'low' }],
+      edges: [['u', 'a'], ['a', 'c'], ['b', 'c'], ['c', 'd']] }, KINDS);
+    ok('tb: groups are rows from top to bottom in the order written, all as wide as the widest',
+      below(grp(tbSt, 'top'), grp(tbSt, 'mid')) && below(grp(tbSt, 'mid'), grp(tbSt, 'low')) && new Set(tbSt.groups.map(g => g.w + ',' + g.x)).size === 1, JSON.stringify(tbSt.groups));
+    ok('tb: the nodes of a group stand side by side in the order written, right of the title',
+      at(tbSt, 'a').y === at(tbSt, 'b').y && at(tbSt, 'a').x < at(tbSt, 'b').x && inGroup(at(tbSt, 'a'), grp(tbSt, 'top')) && inGroup(at(tbSt, 'b'), grp(tbSt, 'top')) && at(tbSt, 'a').x >= grp(tbSt, 'top').x + groupTitleW(grp(tbSt, 'top')));
+    ok('tb: nodes in no group make a row above the groups', below(at(tbSt, 'u'), grp(tbSt, 'top')));
+    eq('tb: goes top to bottom', tbSt.direction, 'tb');
+    const tree = d => normalize(Object.assign({ layout: 'tree' }, d), KINDS);
+    const t1 = tree({ nodes: N(['a', 'b', 'c']), edges: [['a', 'b'], ['b', 'c'], ['a', 'c']] });
+    ok('tree: a line that skips a level does not pull a box up (c hangs from b, the deeper parent)', below(at(t1, 'a'), at(t1, 'b')) && below(at(t1, 'b'), at(t1, 'c')));
+    const t2 = tree({ nodes: N(['r', 'x', 'y', 'z']), edges: [['r', 'z'], ['r', 'x'], ['r', 'y']] });
+    ok('tree: children side by side in the order of the nodes, the parent in the middle above them',
+      at(t2, 'x').x < at(t2, 'y').x && at(t2, 'y').x < at(t2, 'z').x && at(t2, 'r').x === at(t2, 'y').x && at(t2, 'x').y === at(t2, 'z').y && below(at(t2, 'r'), at(t2, 'x')));
+    const t3 = tree({ nodes: N(['p', 'q', 'p1', 'q1']), edges: [['p', 'p1'], ['q', 'q1']] });
+    ok('tree: two trees stand side by side, tops in line', at(t3, 'p').y === at(t3, 'q').y && at(t3, 'p1').x < at(t3, 'q1').x && below(at(t3, 'q'), at(t3, 'q1')));
+    const t4 = tree({ nodes: N(['c1', 'c2', 'c3']), edges: [['c1', 'c2'], ['c2', 'c3'], ['c3', 'c1']] });
+    ok('tree: a cycle that nothing leads into starts at its first box, cut where it comes back', below(at(t4, 'c1'), at(t4, 'c2')) && below(at(t4, 'c2'), at(t4, 'c3')));
+    const t5 = tree({ roots: ['top'], nodes: N(['top', 'mid', 'leaf']), edges: [['top', 'mid'], ['leaf', 'mid']] });
+    ok('tree: with roots, a child written "child → parent" still hangs below its parent', below(at(t5, 'top'), at(t5, 'mid')) && below(at(t5, 'mid'), at(t5, 'leaf')));
+    const t6 = tree({ nodes: N(['top', 'mid', 'leaf']), edges: [['top', 'mid'], ['leaf', 'mid']] });
+    eq('tree: without roots, every box that no line points to is a root', at(t6, 'top').y, at(t6, 'leaf').y);
+    const t7 = normalize({ layout: 'tree', layers: [{ id: 'w', label: 'wire' }, { id: 'o', label: 'overlay' }], nodes: N(['r', 'a', 'b']),
+      edges: [{ from: 'r', to: 'a', layers: ['w'] }, { from: 'r', to: 'b', layers: ['w'] }, { from: 'a', to: 'b', layers: ['o'] }] }, KINDS);
+    eq('tree: the lines of the first layer shape the tree; a later layer does not reshape it', at(t7, 'a').y, at(t7, 'b').y);
+    const t8 = tree({ groups: [{ id: 'G', label: 'グループ' }], nodes: [{ id: 'r', kind: 'net' }, { id: 'g1', kind: 'net', group: 'G' }, { id: 'g2', kind: 'net', group: 'G' }, { id: 'o', kind: 'net' }],
+      edges: [['r', 'g1'], ['g1', 'o'], ['r', 'g2']] });
+    ok('tree: a group is one block, with what hangs from its boxes below it', below(at(t8, 'r'), t8.groups[0]) && inGroup(at(t8, 'g1'), t8.groups[0]) && inGroup(at(t8, 'g2'), t8.groups[0]) && below(t8.groups[0], at(t8, 'o')));
+    const t9 = tree({ groups: [{ id: 'E', label: '空のグループ' }], nodes: N(['a']) });
+    ok('tree: a group with no boxes gets a place of its own', !overlap(t9.groups[0], at(t9, 'a')) && t9.groups[0].w >= 230);
+    const t10 = tree({ nodes: N(['solo']) });
+    eq('tree: a single box stands at the top left', [at(t10, 'solo').x, at(t10, 'solo').y], [40, 20]);
+    const t11 = tree({ nodes: N(['a', 'b', 'c']), edges: [['a', 'a']] });
+    ok('tree: boxes without lines stand side by side in the top row (a line to itself does not count)',
+      ['a', 'b', 'c'].every(id => at(t11, id).y === 20) && at(t11, 'a').x < at(t11, 'b').x && at(t11, 'b').x < at(t11, 'c').x);
+    const t12 = tree({ groups: [{ id: 'A', label: 'A' }, { id: 'B', label: 'B' }], nodes: [] });
+    ok('tree: groups without boxes do not overlap', !overlap(t12.groups[0], t12.groups[1]));
+    const tb2 = normalize({ layout: 'tb', nodes: N(['p', 'q']), edges: [['p', 'q']] }, KINDS);
+    ok('tb: without groups, the boxes make one row', at(tb2, 'p').y === at(tb2, 'q').y && at(tb2, 'p').x < at(tb2, 'q').x);
+    const tb3 = normalize({ layout: 'tb', groups: [{ id: 'G', label: 'G' }, { id: 'H', label: 'H' }], nodes: [{ id: 'g', kind: 'net', group: 'G' }] }, KINDS);
+    ok('tb: a group without boxes still gets its row', below(grp(tb3, 'G'), grp(tb3, 'H')) && grp(tb3, 'H').h >= 120);
+    const lr = normalize(clone(BUNDLED['webapp']), makeKinds(BUNDLED['webapp'].kinds)), lrAt = id => { const n = at(lr, id); return [n.x, n.y]; };
+    eq('lr is laid out as before, without a direction', [lrAt('user'), lrAt('lb'), lrAt('web'), [grp(lr, 'g-web').x, grp(lr, 'g-web').y, grp(lr, 'g-web').w, grp(lr, 'g-web').h], 'direction' in lr],
+      [[40, 145], [280, 140], [550, 60], [520, 20, 230, 295], false]);
+
+    // 5. The Layout buttons (shared positions), Ctrl+Z
+    const undo = () => { blur(); key('z', { ctrl: true }); };
+    document.getElementById('bLR').click();
+    eq('Layout L→R lays it out left to right and takes the direction back to lr', ['direction' in S, gb('g-mgmt').y === gb('g-srv').y], [false, true]);
+    undo();
+    eq('Ctrl+Z brings back the tree and its direction', [S.direction, below(gb('g-mgmt'), gb('g-srv'))], ['tb', true]);
+    document.getElementById('bTB').click();
+    ok('Layout T→B stacks the groups as rows in reading order, the boxes in no group above them',
+      S.direction === 'tb' && below(gb('g-mgmt'), gb('g-srv')) && below(gb('g-srv'), gb('g-work')) && below(gb('g-work'), gb('g-home'))
+      && ['inet', 'onu', 'remote'].every(id => nb(id).y === nb('inet').y && below(nb(id), gb('g-mgmt'))), JSON.stringify(S.groups));
+    document.getElementById('bTree').click();
+    ok('Layout Tree lays it out as a tree again, from the roots of the JSON', S.direction === 'tb' && nb('inet').y === nb('remote').y && S.edges.every(e => below(nb(e.from), nb(e.to))));
+    setLang('en');
+    eq('The buttons follow the language', ['bLR', 'bTB', 'bTree'].map(id => document.getElementById(id).textContent), ['Layout L→R', 'Layout T→B', 'Layout Tree']);
+    setLang('ja');
+    eq('…in Japanese too', ['bLR', 'bTB', 'bTree'].map(id => document.getElementById(id).textContent), ['左→右に並べ直す', '上→下に並べ直す', '木の形に並べ直す']);
+
+    // 6. In a layer shown alone, Layout Tree arranges what it shows into that layer's positions
+    const shared = () => JSON.stringify(canonical().nodes.map(n => [n.id, n.x, n.y]));
+    const before = shared();
+    soloLayer('vpn');
+    setHiddenMode('hide');
+    document.getElementById('bTree').click();
+    eq('In the vpn layer alone, Layout Tree arranges only what it shows', shownPart(S, layerView).nodes.map(n => n.id).sort(), ['gw1', 'pc1', 'remote', 'vm-dns', 'vm-web']);
+    ok('…as a tree of that layer\'s lines: remote → gw1 → the three it reaches', below(nb('remote'), nb('gw1')) && ['vm-web', 'vm-dns', 'pc1'].every(id => below(nb('gw1'), nb(id))));
+    eq('…into the layer\'s own positions; the shared positions stay', [shared() === before, ['remote', 'gw1', 'vm-web', 'vm-dns', 'pc1'].every(id => !!canonical().nodes.find(n => n.id === id).layerPos?.vpn)], [true, true]);
+    undo();
+    eq('Ctrl+Z takes the layer\'s positions away again', canonical().nodes.filter(n => n.layerPos).map(n => n.id), []);
+    setHiddenMode('dim');
+    setAllLayers();
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

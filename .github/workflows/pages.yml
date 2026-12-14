@@ -28,6 +28,10 @@ jobs:
         run: |
           mkdir -p _site/examples
           cp index.html _site/index.html
+          # The page reads the samples it does not carry from this repository at the commit it was deployed from
+          # (SAMPLE_SRC in index.html).
+          sed -i "s|__ARCH_SAMPLES_SRC__|${GITHUB_REPOSITORY}/${GITHUB_SHA}|" _site/index.html
+          grep -qF "('${GITHUB_REPOSITORY}/${GITHUB_SHA}')" _site/index.html
           cp examples/*.json _site/examples/
           touch _site/.nojekyll
 

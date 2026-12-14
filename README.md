@@ -6,7 +6,7 @@
 
 Single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management. Open the web app, load your local `.json` diagram (via file picker, drag-and-drop, or paste), rearrange boxes and layers interactively, and export Markdown diffs, JSON, SVG, or PNG — all directly in your browser.
 
-> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The page goes out to the network only when you open a diagram from a public GitHub repository, and then it only downloads that file. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
+> **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The page goes out to the network only when you open a diagram from a public GitHub repository or choose a sample that the page does not carry, and then it only downloads that file. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
 
 ![Animated preview of arch-diagram-editor running locally in a browser: a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim and connected base nodes highlight with END endpoint tags, before returning to the full view.](docs/images/readme-hero.en.svg)
 
@@ -14,6 +14,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 
 - **Single-file, zero runtime dependencies** — The entire editor lives in [`index.html`](index.html) (Vanilla HTML/CSS/JS). Works on GitHub Pages, locally via `file://`, or as a self-contained embedded HTML file.
 - **Load & Save local JSON** — Open `.json` files via **Load JSON** (file picker, paste, or the URL of a file in a public GitHub repository) or by **dragging and dropping** a `.json` file anywhere onto the canvas. Switch between *Open as new diagram* (updates metadata, custom `kinds`, and diff baseline) and *Replace current state* (keeps diff baseline, undoable). Export via **Copy** or **Download `.json`**.
+- **Automatic layouts** — A diagram can leave out every coordinate and pick how it is laid out: groups as columns from left to right (`"lr"`), groups as rows from top to bottom (`"tb"`), or a tree that follows the edges from the roots downward (`"tree"`, for networks, org charts and call trees, with each group kept as one block). **Layout L→R**, **Layout T→B** and **Layout Tree** do the same in the editor, and with `"tb"` and `"tree"` auto-routing lets edges leave and enter boxes by their bottoms and tops. See [Layouts](docs/json-format.md#layouts).
 - **PCB-style orthogonal auto-routing** — Click **Auto-route** (or toggle **Auto**) to distribute pins across node edges, route around obstacles on a non-uniform orthogonal grid with A*, and separate parallel buses cleanly without crossing through boxes.
 - **Edge labels that keep off the boxes** — Each label is measured in the font it is drawn with and placed beside its line: above or below a horizontal run, to the right or left of a vertical one (so it hides neither the line nor its arrowhead), clear of boxes, other labels and group titles. When auto-routing still leaves a label on a box, that line is routed again over, under or around its boxes so that the label gets a straight run of its own.
 - **Multi-layer view management** — Organize nodes and edges into named, color-coded layers (e.g., Auth, Data Flow, API Calls, Observability). Solo or combine layers, toggle Base elements, and switch between **Dim** and **Hide** modes. Connected endpoints outside the active layer are automatically highlighted with `END` tags.
@@ -25,7 +26,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 - **Bilingual UI (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`) or at a file in a public GitHub repository (`#gh=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url) and [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository).
-- **Built-in sample gallery** — Explore 7 ready-to-use examples from the **Samples** dropdown, starting with a 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges); **Web App (With Steps)** walks through one photo upload in 6 steps, and **Web App (Per-Layer Positions)** rearranges itself when only its layer for background jobs is selected.
+- **Sample gallery** — Explore the 8 examples of [`examples/`](examples/) from the **Samples** dropdown, starting with a basic Web App (9 nodes, 3 groups, 11 edges); **Web App (With Steps)** walks through one photo upload in 6 steps, **Web App (Per-Layer Positions)** rearranges itself when only its layer for background jobs is selected, and **Site Network (Tree Layout)** is a network laid out as a tree. The page carries the first one and reads the others from GitHub when chosen (see [Samples](#samples)).
 
 ## Quick Start
 
@@ -136,7 +137,24 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=https://github.com/ex
 - `<ref>` is a branch, tag or commit SHA, in the same place as in GitHub's own URLs. `HEAD` means the default branch, and a branch name with `/` in it (`feature/new-flow`) works as it is. `?plain=1` and `#L10` at the end of a copied URL are ignored. In `#gh=`, a whole URL may also be encoded with `encodeURIComponent`, and characters such as spaces in the short form are written as `%20`.
 - Only **public** repositories: the editor sends no token and has no GitHub login (no OAuth, no personal access token). GitHub answers a file of a private repository with 404, just like a missing file, so the error says that only files of public repositories can be opened and asks you to check the repository, branch and path.
 - The file opens like `#load=`: as a new diagram, with the bar for saved edits of the same `id`, `&step=N`, and the same error dialog.
-- **The only time the page goes out to the network.** On `#gh=` or **Open from GitHub**, the page downloads that one file from `raw.githubusercontent.com` (without cookies or a referrer) and sends none of your diagram data. The address is built from the owner, repository, ref and path, so any other URL is refused before anything is requested. Nothing is fetched until you open such a URL or press the button. GitHub may serve a file pushed in the last few minutes from its cache.
+- **When the page goes out to the network.** On `#gh=` or **Open from GitHub** (and when you choose a sample that the page does not carry: see [Samples](#samples)), the page downloads that one file from `raw.githubusercontent.com` (without cookies or a referrer) and sends none of your diagram data. The address is built from the owner, repository, ref and path, so any other URL is refused before anything is requested. Nothing is fetched until you open such a URL or press the button. GitHub may serve a file pushed in the last few minutes from its cache.
+
+### Samples
+
+The **Samples** dropdown opens the diagrams of [`examples/`](examples/). The page carries only the first one, **Web App (Basic)** (`examples/webapp.json`), which it shows when it opens without a diagram of its own; it reads the others from this repository on GitHub when you choose them, the way `#gh=` does.
+
+| Page | Where the other samples come from |
+| --- | --- |
+| [GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/) | `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/<commit>/examples/<name>.json`, at the commit the page was deployed from (so the list and the files always match) |
+| `index.html` of a clone, opened as a file (`file://`) | The same address at `main` |
+| An HTML file built with `scripts/build.sh` / `build.ps1` | Nowhere: the file carries every `examples/*.json`, so the dropdown works without a network connection |
+
+- While a sample is on its way, the dropdown is off and says **Loading sample…**; the diagram on screen stays until the sample arrives.
+- A sample read once opens again without the network until the page is reloaded.
+- Without a network connection (or when GitHub cannot be reached), the error says so and the diagram on screen stays as it is.
+- Choosing a sample sends nothing of your diagrams: it downloads one public file, without cookies or a referrer.
+
+**Site Network (Tree Layout)** ([`examples/network-site.json`](examples/network-site.json)) is a diagram that left to right does not suit: the wiring of a site from the internet through a gateway and a switch down to a virtualization host with its VMs, PCs and home appliances, laid out as a tree (`"layout": "tree"`) with the VLANs as groups and the physical wiring and what a VPN reaches as layers. [Open it on GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=pollenjp/arch-diagram-editor/main/examples/network-site.json).
 
 ## Diagram JSON Format
 
@@ -173,7 +191,7 @@ Minimal example:
 }
 ```
 
-`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them). `steps` is an optional walk through the diagram, one step at a time.
+`detail` is an optional description that opens when the node is clicked: plain text by default, or HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them). `steps` is an optional walk through the diagram, one step at a time. Without coordinates, the nodes are laid out left to right; `"layout": "tb"` or `"layout": "tree"` lays them out top to bottom or as a tree instead (see [Layouts](docs/json-format.md#layouts)).
 
 ## Local CLI Tools (Optional)
 
@@ -190,6 +208,8 @@ You can also embed a JSON diagram into a standalone HTML file or export SVG/PNG 
 # Windows (PowerShell 5.1 / 7)
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-layers.json out.html
 ```
+
+The built file also carries every `examples/*.json` of the repository as its samples, so it never goes to the network for them.
 
 ### Headless SVG / PNG / Compare / GIF export
 
@@ -221,7 +241,7 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
   - In a view of the shared positions they go to each edge's `pts`; in a view of one layer alone, to that layer's `layerPos.<id>.pts`.
   - The JSON is written only when something changed, and `<name>.html` next to it is rebuilt if there is one (as `--align` does with the frame).
   - Like `--align`, it rewrites the file with one line per top-level field and per array item.
-  - A diagram with `layout: "lr"` also gets the positions it was routed with and `layout: "keep"` (an lr diagram drops every bend when it is read).
+  - A diagram laid out by `layout: "lr"`, `"tb"` or `"tree"` also gets the positions it was routed with and `layout: "keep"` (those layouts drop every bend when the JSON is read); `"tb"` and `"tree"` also get `"direction": "tb"`, so that the diagram keeps routing top to bottom.
   - The editor then draws the JSON with the same routes as the exported image.
   - Routes also depend on how wide the edge labels are, so write the bends back from one environment (browser and fonts); the devShell in `nix/` pins the fonts.
 - **`--hidden hide`** — Hidden nodes, groups and edges take no room in the image.

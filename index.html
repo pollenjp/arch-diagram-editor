@@ -290,6 +290,8 @@ svg#cv.panning{cursor:grabbing}
       <button id="bUndo">Undo</button>
       <button id="bFit">Fit</button>
       <button id="bLR">Layout L→R</button>
+      <button id="bTB">Layout T→B</button>
+      <button id="bTree">Layout Tree</button>
       <button id="bRoute">Auto-route</button>
       <button id="bAutoRoute">Auto</button>
       <span class="sep"></span>
@@ -407,6 +409,7 @@ svg#cv.panning{cursor:grabbing}
 </div></div>
 <div id="dropOverlay" hidden><div class="drop-box"><strong id="dropTitle"></strong><span id="dropSub"></span></div></div>
 <script type="application/json" id="diagram-data">__ARCH_DIAGRAM_JSON__</script>
+<script type="application/json" id="sample-data">__ARCH_SAMPLES_JSON__</script>
 <script>
 // ---- i18n ----
 const LANG_KEY='arch-diagram-editor:lang';
@@ -423,6 +426,8 @@ const I18N={
     bUndo:'元に戻す', bUndoTip:'Ctrl+Z',
     bFit:'全体を表示', bFitTip:'図全体が収まるように表示する',
     bLR:'左→右に並べ直す', bLRTip:'グループを列にして、左から右へ並べ直す',
+    bTB:'上→下に並べ直す', bTBTip:'グループを行にして、上から下へ積み直す',
+    bTree:'木の形に並べ直す', bTreeTip:'線をたどって、根から下へ枝分かれに並べ直す (グループは 1 つの塊のまま)',
     bRoute:'配線を整える', bRouteTip:'線の軌道を回路基板のように自動で整える (Ctrl+Z で戻せる)',
     bAutoRoute:'自動配線', bAutoRouteTip:'ON にすると、箱や線を変えた後に自動で配線を整える',
     bDiff:'変更点を出す', bDiffTip:'元の図からの変更を文章にして出す。会話に貼る用',
@@ -434,8 +439,13 @@ const I18N={
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
     langTip:'UI の言語を切り替える', langMenu:'UI の言語',
     safeTitle:'図のデータはブラウザの外へ出ません',
-    safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) だけです。そのときも、指した 1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
-    samplePlaceholder:'見本を選ぶ…', sampleTip:'同梱の見本図に切り替える',
+    safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき (この repo の examples/ のファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
+    samplePlaceholder:'見本を選ぶ…', sampleBusy:'見本を読み込み中…',
+    sampleTip:'見本の図に切り替える (このページに入っている 1 つのほかは、GitHub のこの repo の examples/ から読む)',
+    sampleTipBundled:'見本の図に切り替える (どれもこの HTML に入っている)',
+    sampleFail:n=>`見本「${n}」を開けませんでした (今の図はそのままです):\n`,
+    sampleHint:'\n見本はこのページに 1 つだけ入っていて、ほかは選んだときに GitHub (raw.githubusercontent.com) から読みます。ネットにつながらない所では、scripts/build.sh (build.ps1) で作った HTML を開くと、見本も全部入っています。',
+    sampleNotBundled:n=>`この HTML には見本「${n}」が入っていません (scripts/build.sh で作ったときの examples/ に無かった)`,
     samples:{
       'ecommerce-layers':'EC プラットフォーム (4 レイヤー)',
       'webapp-layers':'Web アプリ (レイヤー付き)',
@@ -443,7 +453,8 @@ const I18N={
       'webapp-before':'Web アプリ (変更前)',
       'webapp-after':'Web アプリ (変更後)',
       'webapp-steps':'Web アプリ (手順つき)',
-      'webapp-layer-pos':'Web アプリ (レイヤーごとの配置)'
+      'webapp-layer-pos':'Web アプリ (レイヤーごとの配置)',
+      'network-site':'拠点のネットワーク (木の形)'
     },
     hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
     hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
@@ -475,6 +486,7 @@ const I18N={
       +'・空いた所 (グループの中も) からドラッグで範囲選択。まとめて動かせる。Shift+クリックで足す・外す<br>'
       +'・スクロールは右ボタンのドラッグ (中ボタン・Space+ドラッグでも)<br>・空いた所をダブルクリックでノードを足す<br>'
       +'・「線をつなぐ」(E キー) → 元 → 先 の順に押す<br>・「配線を整える」で線を回路基板のように直交配線に整える。「自動配線」を ON にすると箱や線を変えた後に自動で整える<br>'
+      +'・「左→右に並べ直す」「上→下に並べ直す」はグループを列・行にして、「木の形に並べ直す」は線を根から下へたどって並べ直す (Ctrl+Z で戻せる)<br>'
       +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
@@ -595,7 +607,10 @@ const I18N={
     errDetailType:id=>`箱「${id}」の detail (説明) は文字列にしてください`,
     errDetailFormat:(id,v)=>`箱「${id}」の detailFormat は "text" か "html" にしてください (今は ${v})`,
     errEdgeNode:(eid,a,b,id)=>`線「${eid}」(${a} → ${b}) の「${id}」は nodes にありません`,
-    errLayout:v=>`layout は "lr" か "keep" にしてください (今は ${v})`,
+    errLayout:v=>`layout は "lr"・"tb"・"tree"・"keep" のどれかにしてください (今は ${v})`,
+    errRootsArr:'roots は箱の id の配列にしてください',
+    errDirection:v=>`direction は "lr" か "tb" にしてください (今は ${v})`,
+    errRootNode:r=>`roots の「${r}」は nodes にありません`,
     errKeepPos:id=>`layout が "keep" なのに「${id}」に x・y がありません`,
     errFrame:v=>`frame は {"x", "y", "w", "h"} の数にしてください (w・h は 0 より大きく。今は ${v})`,
     errStepsArr:'steps (手順) は配列にしてください',
@@ -621,6 +636,8 @@ const I18N={
     bUndo:'Undo', bUndoTip:'Undo (Ctrl+Z)',
     bFit:'Fit', bFitTip:'Fit entire diagram in view',
     bLR:'Layout L→R', bLRTip:'Arrange groups into columns left-to-right',
+    bTB:'Layout T→B', bTBTip:'Stack groups as rows from top to bottom',
+    bTree:'Layout Tree', bTreeTip:'Follow the lines from the roots and branch downward (each group stays one block)',
     bRoute:'Auto-route', bRouteTip:'PCB-style orthogonal auto-routing (Ctrl+Z to undo)',
     bAutoRoute:'Auto', bAutoRouteTip:'When ON, automatically re-route edges after edits',
     bDiff:'Export Diff', bDiffTip:'Generate Markdown summary of changes from initial diagram',
@@ -632,8 +649,13 @@ const I18N={
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
     langTip:'Change the UI language', langMenu:'UI language',
     safeTitle:'Your diagrams never leave your browser',
-    safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
-    samplePlaceholder:'Samples…', sampleTip:'Switch to a built-in sample diagram',
+    safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
+    samplePlaceholder:'Samples…', sampleBusy:'Loading sample…',
+    sampleTip:'Switch to a sample diagram (all but the one in this page are read from examples/ of this repository on GitHub)',
+    sampleTipBundled:'Switch to a sample diagram (all of them are in this HTML)',
+    sampleFail:n=>`Could not open the sample "${n}" (the diagram on screen stays as it is):\n`,
+    sampleHint:'\nThis page carries one sample; the others are read from GitHub (raw.githubusercontent.com) when chosen. Without a network connection, open an HTML built by scripts/build.sh (build.ps1): it carries all the samples.',
+    sampleNotBundled:n=>`This HTML does not carry the sample "${n}" (examples/ did not have it when scripts/build.sh built it)`,
     samples:{
       'ecommerce-layers':'E-Commerce Platform (4 Layers)',
       'webapp-layers':'Web App (With Layers)',
@@ -641,7 +663,8 @@ const I18N={
       'webapp-before':'Web App (Before)',
       'webapp-after':'Web App (After)',
       'webapp-steps':'Web App (With Steps)',
-      'webapp-layer-pos':'Web App (Per-Layer Positions)'
+      'webapp-layer-pos':'Web App (Per-Layer Positions)',
+      'network-site':'Site Network (Tree Layout)'
     },
     hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
     hintConnectSrc:'Click source node (Esc to cancel)',
@@ -675,6 +698,7 @@ const I18N={
       +'• Double-click empty canvas to add a node.<br>'
       +'• Click "Connect" (E) → source → target to draw an edge.<br>'
       +'• Click "Auto-route" for PCB-style orthogonal routing; toggle "Auto" to re-route automatically.<br>'
+      +'• "Layout L→R" and "Layout T→B" arrange the groups as columns or rows; "Layout Tree" follows the lines from the roots downward (Ctrl+Z to undo).<br>'
       +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
       +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
@@ -795,7 +819,10 @@ const I18N={
     errDetailType:id=>`Node "${id}": "detail" (description) must be a string`,
     errDetailFormat:(id,v)=>`Node "${id}": "detailFormat" must be "text" or "html" (got ${v})`,
     errEdgeNode:(eid,a,b,id)=>`Edge "${eid}" (${a} → ${b}): "${id}" is not defined in "nodes"`,
-    errLayout:v=>`"layout" must be "lr" or "keep" (got ${v})`,
+    errLayout:v=>`"layout" must be "lr", "tb", "tree" or "keep" (got ${v})`,
+    errRootsArr:'"roots" must be an array of node ids',
+    errDirection:v=>`"direction" must be "lr" or "tb" (got ${v})`,
+    errRootNode:r=>`"roots": node "${r}" is not defined in "nodes"`,
     errKeepPos:id=>`layout is "keep" but "${id}" is missing x/y coordinates`,
     errFrame:v=>`"frame" must be {"x","y","w","h"} with w > 0 and h > 0 (got ${v})`,
     errStepsArr:'"steps" must be an array',
@@ -825,117 +852,16 @@ let LANG=detectLang();
 const T=(k,...args)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...args):v};
 const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||''));
 
-// ---- Built-in samples (mirrors examples/*.json for zero-dependency file:// and GitHub Pages startup) ----
+// ---- Samples (the "Samples" dropdown) ----
+// The page carries one of them, the default (shown when the page opens without a diagram of its own): it stays the same as
+// examples/webapp.json. The others are the files examples/<id>.json of this repository. An HTML built by scripts/build.sh
+// (build.ps1) carries them all (<script id="sample-data">) and never goes to the network for them; the page itself (GitHub
+// Pages, a clone opened as a file) reads the one chosen from GitHub the way #gh= does (SAMPLE_SRC, sampleUrl).
+// autoRoute: Auto-route once when the sample is opened.
 const SAMPLES=[
   {
-    id:'ecommerce-layers',
-    autoRoute:true,
-    data:{
-      id:'example-ecommerce-layers',
-      title:'E-Commerce Platform (4 Layers)',
-      source:{repo:'example/ecommerce',files:['docs/architecture.md','compose.yaml'],note:'Sample architecture showcasing PCB-style auto-routing and 4-layer views'},
-      layers:[
-        {id:'auth',label:'Auth & RBAC',color:'#9333ea'},
-        {id:'flow',label:'Order Flow',color:'#2563eb'},
-        {id:'api',label:'API Calls',color:'#ea580c'},
-        {id:'obs',label:'Observability & Audit',color:'#16a34a'}
-      ],
-      groups:[
-        {id:'g-edge',label:'Edge & Gateway'},
-        {id:'g-core',label:'Core Services'},
-        {id:'g-async',label:'Async & Workers'},
-        {id:'g-data',label:'Data & External'}
-      ],
-      nodes:[
-        {id:'user',label:'Browser / App',kind:'actor',h:48},
-        {id:'cdn',label:'CDN / WAF',sub:'Edge Cache',kind:'entry',group:'g-edge'},
-        {id:'gw',label:'API Gateway',sub:'TLS / Rate Limit',kind:'entry',group:'g-edge',layers:['auth','api'],
-          detailFormat:'text',
-          detail:'Single entry point for the public API (/v1/*).\n\n- Terminates TLS and checks the OIDC access token issued by the IdP\n- Rate limit: 100 requests/s per client (burst 200)\n- Routes /v1/orders to the Order API and /v1/items to the Catalog API\n\nRunbook: https://example.com/runbooks/api-gateway'},
-        {id:'web',label:'Storefront',sub:'SSR / SPA',kind:'service',group:'g-core'},
-        {id:'order',label:'Order API',sub:'Checkout / Cart',kind:'service',group:'g-core',layers:['auth','flow','api'],
-          detailFormat:'html',
-          detail:'<h3>Checkout flow</h3>\n<p>The Order API owns the cart and checkout. One checkout runs:</p>\n<ol>\n<li><b>Authorize</b> the payment with the Payment API</li>\n<li><b>Save</b> the order in the Primary DB (<code>orders</code>)</li>\n<li><b>Publish</b> <code>OrderPlaced</code> to the Order Queue</li>\n</ol>\n<table>\n<tr><th>Owner</th><td>Checkout team</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style="margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)">Payment calls must stay idempotent: one idempotency key per cart.</p>\n<p>Runbook: <a href="https://example.com/runbooks/checkout" target="_blank" rel="noopener noreferrer">checkout runbook</a></p>'},
-        {id:'catalog',label:'Catalog API',sub:'Products / Search',kind:'service',group:'g-core',layers:['api']},
-        {id:'idp',label:'IdP / OAuth',sub:'OIDC / RBAC',kind:'ext',group:'g-core',layers:['auth']},
-        {id:'queue',label:'Order Queue',sub:'Event Bus',kind:'job',group:'g-async',layers:['flow']},
-        {id:'worker',label:'Fulfillment Worker',sub:'Stock / Email',kind:'job',group:'g-async',layers:['flow','obs']},
-        {id:'db',label:'Primary DB',sub:'Orders / Users',kind:'db',group:'g-data'},
-        {id:'cache',label:'Cache / Search',sub:'Redis / Index',kind:'ai',group:'g-data',layers:['api']},
-        {id:'pay',label:'Payment API',sub:'External PSP',kind:'ext',group:'g-data',layers:['api','flow'],
-          detailFormat:'html',
-          detail:'<h3>Retry with backoff</h3>\n<p>Calls to the payment provider that time out or fail with a 5xx are retried, each time waiting up to twice as long as before (with random jitter).</p>\n<p id="hint" style="padding:6px 10px;border-left:3px solid #2563eb;background:rgba(37,99,235,.1)">The calculator below is a small script. It runs only after you press the button above this description.</p>\n<p><label>Retries <input id="n" type="number" min="1" max="8" value="4" style="width:4em"></label> <label>First wait (ms) <input id="b" type="number" min="50" step="50" value="200" style="width:6em"></label></p>\n<table id="t"></table>\n<p>Provider status: <a href="https://example.com/status/payments" target="_blank" rel="noopener noreferrer">status page</a></p>\n<script>\nconst n = document.getElementById("n"), b = document.getElementById("b"), t = document.getElementById("t");\nfunction row(cells, head) {\n  const r = t.insertRow();\n  for (const v of cells) { const c = document.createElement(head ? "th" : "td"); c.textContent = v; r.appendChild(c); }\n}\nfunction draw() {\n  const k = Math.min(8, Math.max(1, Math.round(+n.value) || 1)), first = Math.max(50, +b.value || 50);\n  let total = 0;\n  t.textContent = "";\n  row(["Retry", "Waits up to"], true);\n  for (let i = 0; i < k; i++) { const w = first * 2 ** i; total += w; row([i + 1, w + " ms"]); }\n  row(["In total", total + " ms"], true);\n}\ndocument.getElementById("hint").remove();\nn.addEventListener("input", draw);\nb.addEventListener("input", draw);\ndraw();\n<\/script>'},
-        {id:'siem',label:'Logs & Metrics',sub:'SIEM / Traces',kind:'unused',group:'g-data',layers:['obs']}
-      ],
-      edges:[
-        {id:'e-c1',from:'user',to:'cdn',label:'HTTPS'},
-        {id:'e-c2',from:'cdn',to:'web',label:'Static / SSR'},
-        {id:'e-auth-1',from:'cdn',to:'gw',label:'API / Auth',layers:['auth','api']},
-        {id:'e-auth-2',from:'gw',to:'idp',label:'OIDC / Token',layers:['auth']},
-        {id:'e-auth-3',from:'order',to:'idp',label:'RBAC Check',layers:['auth']},
-        {id:'e-auth-4',from:'user',to:'idp',label:'SSO Login',dashed:true,layers:['auth']},
-        {id:'e-flow-1',from:'web',to:'order',label:'1. Submit Order',layers:['flow','api']},
-        {id:'e-flow-2',from:'order',to:'pay',label:'2. Authorize',layers:['flow','api']},
-        {id:'e-flow-3',from:'order',to:'db',label:'3. Save Order',layers:['flow']},
-        {id:'e-flow-4',from:'order',to:'queue',label:'4. Publish Event',layers:['flow']},
-        {id:'e-flow-5',from:'queue',to:'worker',label:'5. Consume',layers:['flow']},
-        {id:'e-flow-6',from:'worker',to:'db',label:'6. Update Status',layers:['flow']},
-        {id:'e-api-1',from:'gw',to:'order',label:'/v1/orders',layers:['api']},
-        {id:'e-api-2',from:'gw',to:'catalog',label:'/v1/items',layers:['api']},
-        {id:'e-api-3',from:'web',to:'catalog',label:'Search / List',layers:['api']},
-        {id:'e-api-4',from:'catalog',to:'cache',label:'Read / Query',layers:['api']},
-        {id:'e-api-5',from:'catalog',to:'db',label:'Sync Read',layers:['api']},
-        {id:'e-obs-1',from:'gw',to:'siem',label:'Access Log',dashed:true,layers:['obs']},
-        {id:'e-obs-2',from:'order',to:'siem',label:'Audit Trail',dashed:true,layers:['obs']},
-        {id:'e-obs-3',from:'worker',to:'siem',label:'Job Metrics',dashed:true,layers:['obs']},
-        {id:'e-obs-4',from:'idp',to:'siem',label:'Auth Events',dashed:true,layers:['obs','auth']}
-      ]
-    }
-  },
-  {
-    id:'webapp-layers',
-    data:{
-      id:'example-webapp-layers',
-      title:'架空の Web アプリ (レイヤー見本)',
-      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
-      layers:[
-        {id:'auth',label:'権限・認証',color:'#9333ea'},
-        {id:'flow',label:'データの流れ',color:'#2563eb'},
-        {id:'api',label:'API 呼び出し',color:'#ea580c'}
-      ],
-      groups:[
-        {id:'g-web',label:'Web 層'},
-        {id:'g-async',label:'非同期の処理'},
-        {id:'g-data',label:'データ・外部'}
-      ],
-      nodes:[
-        {id:'user',label:'ブラウザ',kind:'actor',h:44},
-        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry'},
-        {id:'web',label:'web',sub:'SPA の配信',kind:'service',group:'g-web'},
-        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web',layers:['auth','api']},
-        {id:'idp',label:'IdP / OAuth',sub:'認証基盤',kind:'ext',group:'g-web',layers:['auth']},
-        {id:'queue',label:'queue',sub:'ジョブキュー',kind:'job',group:'g-async',layers:['flow']},
-        {id:'worker',label:'worker',sub:'非同期ワーカー',kind:'job',group:'g-async',layers:['flow']},
-        {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
-        {id:'store',label:'object storage',sub:'ファイル保管',kind:'db',group:'g-data',layers:['flow']},
-        {id:'extapi',label:'決済 API',sub:'外部 REST',kind:'ai',group:'g-data',layers:['api']}
-      ],
-      edges:[
-        ['user','lb','HTTPS'],
-        ['lb','web'],
-        {id:'e-auth-1',from:'lb',to:'idp',label:'OIDC 認証',layers:['auth']},
-        {id:'e-auth-2',from:'api',to:'idp',label:'JWT 検証',layers:['auth','api']},
-        {id:'e-flow-1',from:'web',to:'api',label:'1. 投稿送信',layers:['flow','api']},
-        {id:'e-flow-2',from:'api',to:'queue',label:'2. ジョブ登録',layers:['flow']},
-        {id:'e-flow-3',from:'queue',to:'worker',label:'3. 取得',layers:['flow']},
-        {id:'e-flow-4',from:'worker',to:'store',label:'4. 保存',layers:['flow']},
-        {id:'e-flow-5',from:'worker',to:'db',label:'5. 完了記録',layers:['flow']},
-        {id:'e-api-1',from:'api',to:'extapi',label:'POST /charge',layers:['api']}
-      ]
-    }
-  },
-  {
     id:'webapp',
+    autoRoute:true,
     data:{
       id:'example-webapp',
       title:'架空の Web アプリ',
@@ -971,178 +897,13 @@ const SAMPLES=[
       ]
     }
   },
-  {
-    id:'webapp-before',
-    data:{
-      id:'example-webapp-before',
-      title:'架空の Web アプリ (今)',
-      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
-      layout:'keep',
-      groups:[
-        {id:'g-web',label:'Web 層',x:460,y:40,w:230,h:345},
-        {id:'g-async',label:'非同期の処理',x:760,y:40,w:230,h:345},
-        {id:'g-data',label:'データ',x:1060,y:40,w:230,h:345}
-      ],
-      nodes:[
-        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:160,w:170,h:44},
-        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry',x:250,y:150},
-        {id:'web',label:'web',sub:'SPA の配信',kind:'service',x:490,y:80},
-        {id:'api',label:'api',sub:'REST API',kind:'service',x:490,y:165},
-        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',x:790,y:80},
-        {id:'worker',label:'worker',sub:'重い処理',kind:'job',x:790,y:165},
-        {id:'db',label:'database',sub:'RDB',kind:'db',x:1090,y:80},
-        {id:'store',label:'object storage',sub:'ファイル',kind:'db',x:1090,y:165},
-        {id:'search',label:'search',sub:'全文検索 (自前)',kind:'ai',x:1090,y:250}
-      ],
-      edges:[
-        ['user','lb'],
-        ['lb','web'],
-        ['web','api','/api/*'],
-        ['api','queue','enqueue'],
-        ['queue','worker','dequeue'],
-        {id:'api-db',from:'api',to:'db',pts:[{x:720,y:240},{x:1025,y:240},{x:1025,y:110}]},
-        ['worker','db'],
-        ['worker','store','書き込み'],
-        {id:'worker-search',from:'worker',to:'search',label:'index'},
-        {id:'api-search',from:'api',to:'search',label:'query',pts:[{x:575,y:330},{x:1040,y:330}]},
-        {id:'user-store',from:'user',to:'store',label:'署名付き URL',dashed:true,pts:[{x:125,y:15},{x:1320,y:15},{x:1320,y:195}]}
-      ]
-    }
-  },
-  {
-    id:'webapp-after',
-    data:{
-      id:'example-webapp-after',
-      title:'架空の Web アプリ (変えた後)',
-      source:{repo:'example/webapp',note:'検索を外のサービスに移し、キャッシュを足す案'},
-      layout:'keep',
-      groups:[
-        {id:'g-web',label:'Web 層',x:460,y:40,w:230,h:345},
-        {id:'g-async',label:'非同期の処理',x:760,y:40,w:230,h:345},
-        {id:'g-data',label:'データ',x:1060,y:40,w:230,h:345}
-      ],
-      nodes:[
-        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:160,w:170,h:44},
-        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry',x:250,y:150},
-        {id:'web',label:'web',sub:'SPA の配信',kind:'service',x:490,y:80},
-        {id:'api',label:'api',sub:'REST API',kind:'service',x:490,y:165},
-        {id:'cache',label:'cache',sub:'セッション・読み取り',kind:'db',x:490,y:250,status:'new'},
-        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',x:790,y:80},
-        {id:'worker',label:'worker',sub:'重い処理',kind:'job',x:790,y:165},
-        {id:'db',label:'database',sub:'RDB',kind:'db',x:1090,y:80},
-        {id:'store',label:'object storage',sub:'ファイル',kind:'db',x:1090,y:165},
-        {id:'search',label:'search',sub:'全文検索 (自前)',kind:'ai',x:1090,y:250,status:'remove'},
-        {id:'search-saas',label:'検索 SaaS',sub:'外のサービス',kind:'ext',x:1360,y:250,status:'new'}
-      ],
-      edges:[
-        ['user','lb'],
-        ['lb','web'],
-        ['web','api','/api/*'],
-        ['api','queue','enqueue'],
-        ['queue','worker','dequeue'],
-        {id:'api-db',from:'api',to:'db',pts:[{x:720,y:240},{x:1025,y:240},{x:1025,y:110}]},
-        ['worker','db'],
-        ['worker','store','書き込み'],
-        {id:'api-cache',from:'api',to:'cache',status:'new'},
-        {id:'worker-search',from:'worker',to:'search',label:'index',status:'remove'},
-        {id:'worker-saas',from:'worker',to:'search-saas',label:'index (API)',status:'new'},
-        {id:'api-search',from:'api',to:'search-saas',label:'query',status:'change',pts:[{x:575,y:360},{x:1445,y:360}]},
-        {id:'user-store',from:'user',to:'store',label:'署名付き URL',dashed:true,pts:[{x:125,y:15},{x:1320,y:15},{x:1320,y:195}]}
-      ]
-    }
-  },
-  {
-    id:'webapp-steps',
-    autoRoute:true,
-    data:{
-      id:'example-webapp-steps',
-      title:'Photo Upload, Step by Step',
-      source:{repo:'example/photos',files:['docs/architecture.md'],note:'Sample that walks through one photo upload with steps'},
-      groups:[
-        {id:'g-edge',label:'Edge'},
-        {id:'g-app',label:'Application'},
-        {id:'g-jobs',label:'Background Jobs'},
-        {id:'g-data',label:'Data'}
-      ],
-      nodes:[
-        {id:'user',label:'Browser',kind:'actor',h:44},
-        {id:'cdn',label:'CDN',sub:'Static files',kind:'entry',group:'g-edge'},
-        {id:'lb',label:'Load Balancer',sub:'TLS',kind:'entry',group:'g-edge'},
-        {id:'web',label:'web',sub:'Pages (SSR)',kind:'service',group:'g-app'},
-        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-app'},
-        {id:'queue',label:'queue',sub:'Job queue',kind:'job',group:'g-jobs'},
-        {id:'worker',label:'worker',sub:'Thumbnails',kind:'job',group:'g-jobs'},
-        {id:'cache',label:'cache',sub:'Sessions',kind:'db',group:'g-data'},
-        {id:'db',label:'database',sub:'Photos table',kind:'db',group:'g-data'},
-        {id:'store',label:'object storage',sub:'Image files',kind:'db',group:'g-data'}
-      ],
-      edges:[
-        {id:'e-static',from:'user',to:'cdn',label:'Static files'},
-        {id:'e-https',from:'user',to:'lb',label:'HTTPS'},
-        {id:'e-page',from:'lb',to:'web',label:'Pages'},
-        {id:'e-api',from:'web',to:'api',label:'REST'},
-        {id:'e-session',from:'api',to:'cache',label:'Session'},
-        {id:'e-original',from:'api',to:'store',label:'PUT original'},
-        {id:'e-row',from:'api',to:'db',label:'INSERT'},
-        {id:'e-enqueue',from:'api',to:'queue',label:'Enqueue'},
-        {id:'e-dequeue',from:'queue',to:'worker',label:'Dequeue'},
-        {id:'e-thumb',from:'worker',to:'store',label:'PUT thumbnail'},
-        {id:'e-ready',from:'worker',to:'db',label:'UPDATE ready'}
-      ],
-      steps:[
-        {id:'open',title:'Open the page',text:'The browser gets the page from web through the load balancer, where TLS ends, and the images, styles and scripts from the CDN.\n\nGo on with → or the slider; ← goes back.',edges:['e-static','e-https','e-page']},
-        {id:'sign-in',title:'Sign in',text:'web sends the sign-in form to api. api checks the password and keeps the session in cache, so later requests skip the check.',edges:['e-api','e-session']},
-        {id:'upload',title:'Upload a photo',text:'api stores the original file in object storage first, then adds a row to the photos table.\nThe row says that the thumbnail is not ready yet.',edges:['e-api','e-original','e-row']},
-        {id:'enqueue',title:'Hand the slow part to a job',text:'Making a thumbnail takes time, so api puts a job on the queue and answers the browser at once.',edges:['e-enqueue']},
-        {id:'thumbnail',title:'Make the thumbnail',text:'worker takes the job, writes the thumbnail next to the original and marks the row as ready.\n\nRunbook: https://example.com/runbooks/thumbnails',edges:['e-dequeue','e-thumb','e-ready']},
-        {id:'data',title:'Where the data lives',text:'cache: sessions only; losing it signs people out, nothing more.\ndatabase: one row per photo.\nobject storage: the image files (originals and thumbnails).',nodes:['cache','db','store']}
-      ]
-    }
-  },
-  {
-    id:'webapp-layer-pos',
-    data:{
-      id:'example-webapp-layer-pos',
-      title:'架空の Web アプリ (レイヤーごとの配置)',
-      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
-      layout:'keep',
-      layers:[
-        {id:'req',label:'リクエストの流れ',color:'#2563eb'},
-        {id:'jobs',label:'非同期の処理',color:'#16a34a'}
-      ],
-      groups:[
-        {id:'g-edge',label:'入口',x:280,y:20,w:230,h:295},
-        {id:'g-app',label:'アプリ',x:580,y:20,w:230,h:295,layerPos:{jobs:{x:580,y:140,w:230,h:125}}},
-        {id:'g-async',label:'非同期',x:880,y:20,w:230,h:295,layerPos:{jobs:{x:880,y:140,w:460,h:125}}},
-        {id:'g-data',label:'データ',x:1180,y:20,w:230,h:295,layerPos:{jobs:{x:1410,y:140,w:230,h:210}}},
-        {id:'g-ext',label:'外部',x:1480,y:20,w:230,h:295,layerPos:{jobs:{x:1110,y:300,w:230,h:125}}}
-      ],
-      nodes:[
-        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:145,h:44,layers:['req']},
-        {id:'cdn',label:'CDN',sub:'静的ファイル',kind:'entry',x:310,y:60,layers:['req']},
-        {id:'web',label:'web',sub:'画面 (SSR)',kind:'service',x:610,y:60,layers:['req']},
-        {id:'api',label:'api',sub:'REST API',kind:'service',x:610,y:145,layers:['req','jobs'],layerPos:{jobs:{x:610,y:180}}},
-        {id:'worker',label:'worker',sub:'非同期ワーカー',kind:'job',x:610,y:230,layers:['jobs'],layerPos:{jobs:{x:1140,y:180}}},
-        {id:'queue',label:'queue',sub:'ジョブキュー',kind:'job',x:910,y:60,layers:['jobs'],layerPos:{jobs:{x:910,y:180}}},
-        {id:'cache',label:'cache',sub:'セッション',kind:'db',x:1210,y:60,layers:['req']},
-        {id:'db',label:'database',sub:'RDB',kind:'db',x:1210,y:145,layers:['req','jobs'],layerPos:{jobs:{x:1440,y:180}}},
-        {id:'storage',label:'object storage',sub:'ファイル',kind:'db',x:1210,y:230,layers:['jobs'],layerPos:{jobs:{x:1440,y:265}}},
-        {id:'mail',label:'メール送信 API',sub:'外部 SaaS',kind:'ai',x:1510,y:60,layers:['jobs'],layerPos:{jobs:{x:1140,y:340}}}
-      ],
-      edges:[
-        {id:'e-https',from:'user',to:'cdn',label:'HTTPS',layers:['req'],pts:[{x:273,y:167},{x:273,y:90}]},
-        {id:'e-page',from:'cdn',to:'web',label:'画面',layers:['req']},
-        {id:'e-call',from:'web',to:'api',label:'API 呼び出し',layers:['req']},
-        {id:'e-session',from:'api',to:'cache',label:'セッション',layers:['req'],pts:[{x:1156,y:175},{x:1156,y:90}]},
-        {id:'e-rw',from:'api',to:'db',label:'読み書き',layers:['req'],pts:[{x:1168,y:193},{x:1168,y:166}]},
-        {id:'e-enqueue',from:'api',to:'queue',label:'ジョブを積む',layers:['jobs'],pts:[{x:863,y:157},{x:863,y:81}],layerPos:{jobs:{pts:[]}}},
-        {id:'e-dequeue',from:'queue',to:'worker',label:'取り出す',layers:['jobs'],pts:[{x:898,y:99},{x:898,y:166},{x:827,y:166},{x:827,y:242}],layerPos:{jobs:{pts:[]}}},
-        {id:'e-result',from:'worker',to:'db',label:'結果を書く',layers:['jobs'],pts:[{x:1156,y:266},{x:1156,y:201},{x:1198,y:201},{x:1198,y:184}],layerPos:{jobs:{pts:[{x:1375,y:201}]}}},
-        {id:'e-file',from:'worker',to:'storage',label:'ファイルを置く',layers:['jobs'],pts:[{x:995,y:278}],layerPos:{jobs:{pts:[{x:1393,y:219},{x:1393,y:295}]}}},
-        {id:'e-notify',from:'worker',to:'mail',label:'通知を送る',layers:['jobs'],pts:[{x:1168,y:254},{x:1168,y:215},{x:1463,y:215},{x:1463,y:90}],layerPos:{jobs:{pts:[]}}}
-      ]
-    }
-  }
+  {id:'webapp-layers'},
+  {id:'webapp-steps',autoRoute:true},
+  {id:'webapp-layer-pos'},
+  {id:'webapp-before'},
+  {id:'webapp-after'},
+  {id:'ecommerce-layers',autoRoute:true},
+  {id:'network-site',autoRoute:true}
 ];
 
 // ---- Diagram data & schema ----
@@ -1177,6 +938,14 @@ let txtCtx=null;
 const txtCache=new Map();
 
 let STANDALONE=false;
+// The samples an HTML built by scripts/build.sh carries ({"<id>": <diagram>} from examples/*.json), or null on the page
+// itself (GitHub Pages, a clone opened as a file), which reads them from GitHub.
+const BUNDLED=(()=>{const t=document.getElementById('sample-data').textContent.trim().replace(/^\uFEFF/,'');
+  if(!t||/^__ARCH_SAMPLES_/.test(t))return null;
+  try{const o=JSON.parse(t);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}})();
+// Samples read from GitHub in this page, a sample coming from GitHub (the dropdown is off meanwhile), and the last load.
+const sampleCache=new Map();
+let sampleBusy=false,sampleLoad=Promise.resolve(false);
 function readData(){
   const t=document.getElementById('diagram-data').textContent.trim().replace(/^\uFEFF/,'');
   if(!t||/^__(?:ARCH_DIAGRAM|PJP_DIAGRAM)_/.test(t)){
@@ -1295,15 +1064,19 @@ function normalize(d,kinds){
   const steps=normSteps(d.steps,nIds,new Set(edges.map(e=>e.id)),errs);
   const hasPos=o=>isNum(o.x)&&isNum(o.y);
   const layout=d.layout??([...nodes,...groups].every(hasPos)?'keep':'lr');
-  if(layout!=='lr'&&layout!=='keep')errs.push(T('errLayout',JSON.stringify(layout)));
+  if(!LAYOUTS.includes(layout))errs.push(T('errLayout',JSON.stringify(layout)));
   if(layout==='keep')[...nodes,...groups].forEach(o=>{if(!hasPos(o))errs.push(T('errKeepPos',o.id))});
+  const roots=normRoots(d.roots,nIds,errs);
+  const dir=d.direction??(layout==='tb'||layout==='tree'?'tb':'lr');
+  if(dir!=='lr'&&dir!=='tb')errs.push(T('errDirection',JSON.stringify(dir)));
   if(d.frame!=null&&!okFrame(d.frame))errs.push(T('errFrame',JSON.stringify(d.frame)));
   if(errs.length)throw errs;
   const st=layers.length?{groups,nodes,edges,layers}:{groups,nodes,edges};
   if(steps)st.steps=steps;
-  if(layout==='lr'){
+  if(dir==='tb')st.direction='tb';
+  if(layout!=='keep'){
     const byG=new Map(groups.map(g=>[g.id,g]));
-    layoutLR(st,{order:'array',member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
+    autoLayout(layout,st,{order:'array',roots,member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
   }
   nodes.forEach(n=>delete n.group);
   // A group's rect in a layer takes the group's own size where it leaves w / h out (known only after the layout).
@@ -1325,6 +1098,150 @@ function layoutLR(st,opt={}){
   (st.edges||[]).forEach(e=>delete e.pts);
   return st;
 }
+// ---- Automatic layouts ("layout" in the JSON, and the Layout buttons of the editor for what is on screen) ----
+//   lr   groups as columns from left to right (layoutLR)      tb    groups as rows from top to bottom (layoutTB)
+//   tree the lines followed from the roots downward (layoutTree)   keep  the x / y written in the JSON
+// The editor's buttons pass no opt.order (nodes and groups go in reading order, top to bottom and left to right, so that a
+// layout can be fixed up by moving a box and laying out again) and no opt.member (a node belongs to the smallest group it
+// sits in). All of them drop the bends of the lines they lay out.
+const LAYOUTS=['lr','tb','tree','keep'];
+function autoLayout(how,st,opt={}){return how==='tb'?layoutTB(st,opt):how==='tree'?layoutTree(st,opt):layoutLR(st,opt)}
+// "roots" (layout tree): node ids, each once. Returns them, or null when the JSON has none.
+function normRoots(v,nIds,errs){
+  if(v==null)return null;
+  if(!Array.isArray(v)||v.some(r=>typeof r!=='string'&&typeof r!=='number')){errs.push(T('errRootsArr'));return null}
+  const out=[];v.map(String).forEach(id=>{if(!nIds.has(id))errs.push(T('errRootNode',id));else if(!out.includes(id))out.push(id)});
+  return out;
+}
+// The width that a group needs for its title (drawn 10px in from the left), in steps of 10px.
+function groupTitleW(g){if(!g.label)return 0;const t=textExtent(g.label,GTITLE_FONT);return Math.ceil((t.l+t.r+20)/10)*10}
+// Layout T→B ("tb"), the mirror of Layout L→R: groups become rows from top to bottom, all as wide as the widest, each
+// with its nodes side by side in the middle; nodes in no group make a row above them.
+function layoutTB(st,opt={}){
+  const GAP=30,TOP=40,SIDE=30,BOT=25,ROWGAP=70,X0=40,Y0=20, byArr=opt.order==='array', member=opt.member||(n=>containing(n,st));
+  const gs=byArr?[...st.groups]:[...st.groups].sort((a,b)=>a.y-b.y||a.x-b.x), memb=new Map(gs.map(g=>[g.id,[]])), free=[];
+  st.nodes.forEach(n=>{const g=member(n);(g?memb.get(g.id):free).push(n)});
+  if(!byArr){free.sort((a,b)=>a.x-b.x||a.y-b.y);memb.forEach(a=>a.sort((a,b)=>a.x-b.x||a.y-b.y))}
+  const rowW=a=>a.length?a.reduce((s,n)=>s+n.w,0)+GAP*(a.length-1):0, rowH=a=>a.length?Math.max(...a.map(n=>n.h)):H;
+  // A row starts right of its group's title, so that the lines coming down into it do not cross the title.
+  const lead=g=>Math.max(SIDE,groupTitleW(g));
+  const gw=Math.max(W+2*SIDE,...gs.map(g=>lead(g)+rowW(memb.get(g.id))+SIDE));
+  const width=Math.max(rowW(free),gs.length?gw:0);
+  const row=(a,x,y,h)=>a.forEach(n=>{n.x=x;n.y=y+Math.floor((h-n.h)/2);x+=n.w+GAP});
+  let y=Y0;
+  if(free.length){const h=rowH(free);row(free,X0+Math.floor((width-rowW(free))/2),y,h);y+=h+ROWGAP}
+  gs.forEach(g=>{const a=memb.get(g.id),h=rowH(a);g.x=X0+Math.floor((width-gw)/2);g.y=y;g.w=gw;g.h=TOP+h+BOT;
+    row(a,g.x+Math.max(lead(g),Math.floor((gw-rowW(a))/2)),y+TOP,h);y+=g.h+ROWGAP});
+  (st.edges||[]).forEach(e=>delete e.pts);
+  return st;
+}
+// Places trees of boxes (o.w, o.h; kids(o) the children in order) side by side, tg apart, and returns the size of what it
+// placed (from (0, 0)): each box in the row of its depth (rows vg apart), a parent in the middle above its children, and
+// each subtree as close to the one on its left as the rows they share allow (hg apart; the outline of a subtree is kept
+// row by row, so that a narrow branch can stand next to a wide one). Sets o.x and o.y.
+function tidy(tops,kids,hg,vg,tg){
+  const rowH=[],rel=new Map(),shape=new Map();
+  // Puts the outlines cs (per row [left, right]) next to acc, gap apart; returns where cs goes (added to acc).
+  const pack=(acc,cs,gap)=>{if(!acc.length){cs.forEach(([l,r])=>acc.push([l,r]));return 0}
+    let sh=-Infinity;for(let k=0;k<Math.min(acc.length,cs.length);k++)sh=Math.max(sh,acc[k][1]+gap-cs[k][0]);
+    cs.forEach(([l,r],k)=>{if(k<acc.length){acc[k][0]=Math.min(acc[k][0],l+sh);acc[k][1]=Math.max(acc[k][1],r+sh)}else acc.push([l+sh,r+sh])});
+    return sh};
+  const build=(o,d)=>{
+    rowH[d]=Math.max(rowH[d]||0,o.h);
+    const ks=kids(o),acc=[];ks.forEach(c=>build(c,d+1));
+    const off=ks.map(c=>pack(acc,shape.get(c),hg));
+    const px=ks.length?Math.floor((off[0]+off[ks.length-1]+ks[ks.length-1].w-o.w)/2):0;
+    ks.forEach((c,i)=>rel.set(c,off[i]-px));
+    shape.set(o,[[0,o.w],...acc.map(([l,r])=>[l-px,r-px])]);
+  };
+  tops.forEach(o=>build(o,0));
+  const all=[],at=tops.map(o=>pack(all,shape.get(o),tg)),x0=all.length?Math.min(...all.map(([l])=>l)):0;
+  const rowY=[0];for(let d=1;d<rowH.length;d++)rowY[d]=rowY[d-1]+rowH[d-1]+vg;
+  const put=(o,x,d)=>{o.x=x;o.y=rowY[d];kids(o).forEach(c=>put(c,x+rel.get(c),d+1))};
+  tops.forEach((o,i)=>put(o,at[i]-x0,0));
+  return {w:all.length?Math.max(...all.map(([,r])=>r))-x0:0,h:rowH.length?rowY[rowH.length-1]+rowH[rowH.length-1]:0};
+}
+// Layout Tree ("tree"): parents above their children, following the lines from the roots downward.
+// - The roots are opt.roots ("roots" in the JSON) or else every node that no line points to. A part of the diagram that the
+//   lines from them do not reach starts a tree of its own at its first node that no line points to (or at its first node).
+// - A node hangs from the deepest node it is reached from along the lines (from → to), so that a line that skips levels
+//   does not pull a box up; a walk along the lines that comes back to a box (a cycle) is cut there. A node that the lines
+//   do not reach that way hangs from the deepest placed node that one of its own lines points to (a child written as
+//   "child → parent"). Lines in no layer go first, then those of each layer in the order of "layers" (a line in several
+//   layers goes with its first), so that a layer of overlay lines does not reshape the tree.
+// - A group is one block: its nodes make a small tree of their own inside it (parents and children within the group),
+//   and what hangs from its nodes (other groups and nodes) goes below it, in the order of the nodes it hangs from. So
+//   groups never overlap; a line between two blocks may go up.
+// - Siblings, and the trees side by side, keep the order of the nodes.
+function layoutTree(st,opt={}){
+  const HG=40,VG=70,IH=30,IV=50,TOP=40,SIDE=30,BOT=25,TREEGAP=80,X0=40,Y0=20;
+  const byArr=opt.order==='array', member=opt.member||(n=>containing(n,st));
+  const nodes=byArr?[...st.nodes]:[...st.nodes].sort((a,b)=>a.y-b.y||a.x-b.x);
+  const rank=new Map(nodes.map((n,i)=>[n.id,i])), byId=new Map(nodes.map(n=>[n.id,n])), byRank=(a,b)=>rank.get(a.id)-rank.get(b.id);
+  const edges=(st.edges||[]).filter(e=>e.from!==e.to&&byId.has(e.from)&&byId.has(e.to));
+  // Each node's parent (null for a root) and depth, and the order the nodes were placed in.
+  const lo=new Map((st.layers||[]).map((l,i)=>[l.id,i]));
+  const prio=e=>e.layers&&e.layers.length?1+Math.min(...e.layers.map(id=>lo.has(id)?lo.get(id):lo.size)):0;
+  const sets=[...new Set(edges.map(prio))].sort((a,b)=>a-b).map(p=>{
+    const fw=new Map();edges.forEach(e=>{if(prio(e)!==p)return;if(!fw.has(e.from))fw.set(e.from,[]);fw.get(e.from).push(byId.get(e.to))});
+    fw.forEach(a=>a.sort(byRank));return fw;
+  });
+  const parent=new Map(),depth=new Map(),order=[];
+  const put=(n,p)=>{parent.set(n.id,p);depth.set(n.id,p?depth.get(p.id)+1:0)};
+  const better=(u,b)=>!b||depth.get(u.id)-depth.get(b.id)>0||depth.get(u.id)===depth.get(b.id)&&rank.get(u.id)<rank.get(b.id);
+  // What the lines fw reach from the placed nodes. Each gets its deepest parent (the longest way down, cycles cut where a
+  // walk along the lines comes back to itself), so that a line skipping levels does not pull a box up.
+  const forward=fw=>{
+    const R=[],inR=new Set(),q=[...order];
+    for(let i=0;i<q.length;i++)(fw.get(q[i].id)||[]).forEach(m=>{if(!parent.has(m.id)&&!inR.has(m.id)){inR.add(m.id);R.push(m);q.push(m)}});
+    if(!R.length)return false;
+    const state=new Map(),back=new Set(),post=[];
+    const dfs=v=>{state.set(v.id,1);(fw.get(v.id)||[]).forEach(m=>{if(!inR.has(m.id))return;const s=state.get(m.id);
+      if(s===1)back.add(v.id+'\n'+m.id);else if(!s)dfs(m)});state.set(v.id,2);post.push(v)};
+    R.forEach(v=>{if(!state.has(v.id))dfs(v)});
+    const ins=new Map();[...order,...R].forEach(u=>(fw.get(u.id)||[]).forEach(m=>{
+      if(inR.has(m.id)&&!back.has(u.id+'\n'+m.id)){if(!ins.has(m.id))ins.set(m.id,[]);ins.get(m.id).push(u)}}));
+    post.reverse().forEach(v=>{let b=null;(ins.get(v.id)||[]).forEach(u=>{if(depth.has(u.id)&&better(u,b))b=u});put(v,b)});
+    order.push(...R.sort((a,b)=>depth.get(a.id)-depth.get(b.id)||rank.get(a.id)-rank.get(b.id)));
+    return true;
+  };
+  // A node whose line fw points at a placed node (a child written as "child → parent") hangs from the deepest such node.
+  const backward=fw=>{let any=false;
+    for(let more=true;more;){more=false;nodes.forEach(v=>{if(parent.has(v.id))return;let b=null;
+      (fw.get(v.id)||[]).forEach(u=>{if(parent.has(u.id)&&better(u,b))b=u});if(b){put(v,b);order.push(v);more=any=true}})}
+    return any};
+  const grow=()=>sets.forEach(fw=>{for(let more=true;more;)more=forward(fw)|backward(fw)});
+  const indeg=new Map(nodes.map(n=>[n.id,0]));edges.forEach(e=>indeg.set(e.to,indeg.get(e.to)+1));
+  const given=(opt.roots||[]).map(id=>byId.get(id)).filter(Boolean);
+  (given.length?given:nodes.filter(n=>!indeg.get(n.id))).forEach(n=>{if(!parent.has(n.id)){put(n,null);order.push(n)}});
+  grow();
+  for(let rest;(rest=nodes.filter(n=>!parent.has(n.id))).length;){const r=rest.find(n=>!indeg.get(n.id))||rest[0];put(r,null);order.push(r);grow()}
+  // Blocks: a group with its nodes, or a node in no group. Each is laid out inside first, at (0, 0).
+  const units=new Map(),unitOf=n=>{const g=member(n)||null,k=g?'g\n'+g.id:'n\n'+n.id;
+    if(!units.has(k))units.set(k,{g,ns:[],kids:[],w:0,h:0});return units.get(k)};
+  const uOf=new Map();order.forEach(n=>{const u=unitOf(n);u.ns.push(n);uOf.set(n.id,u)});
+  units.forEach(u=>{
+    if(!u.g){const n=u.ns[0];n.x=0;n.y=0;u.w=n.w;u.h=n.h;return}
+    const inG=new Set(u.ns.map(n=>n.id)),kids=new Map(u.ns.map(n=>[n.id,[]])),tops=[];
+    u.ns.forEach(n=>{const p=parent.get(n.id);if(p&&inG.has(p.id))kids.get(p.id).push(n);else tops.push(n)});
+    kids.forEach(a=>a.sort(byRank));
+    // The top row of the block starts right of the group's title, so that the lines coming down into it do not cross it.
+    const sz=tidy(tops,n=>kids.get(n.id),IH,IV,IH),top0=Math.min(...tops.map(n=>n.x));
+    const lead=Math.max(SIDE,groupTitleW(u.g)-top0),w=Math.max(lead+sz.w+SIDE,W+2*SIDE),dx=Math.max(lead,Math.floor((w-sz.w)/2));
+    u.ns.forEach(n=>{n.x+=dx;n.y+=TOP});u.w=w;u.h=TOP+sz.h+BOT;
+  });
+  // A block hangs from the block of the parent of its first node, after the blocks that hang from nodes further left.
+  const tops=[],at=new Map(order.map((n,i)=>[n.id,i])),from=u=>parent.get(u.ns[0].id);
+  units.forEach(u=>{const p=from(u);if(p)uOf.get(p.id).kids.push(u);else tops.push(u)});
+  units.forEach(u=>u.kids.sort((a,b)=>{const p=from(a),q=from(b);return p.x+p.w/2-(q.x+q.w/2)||at.get(a.ns[0].id)-at.get(b.ns[0].id)}));
+  // A group with no nodes gets a block of its own after the trees.
+  const empty=st.groups.filter(g=>!units.has('g\n'+g.id)).map(g=>({g,ns:[],kids:[],w:Math.max(W+2*SIDE,groupTitleW(g)+SIDE),h:TOP+H+BOT}));
+  tidy([...tops,...empty],u=>u.kids,HG,VG,TREEGAP);
+  [...units.values(),...empty].forEach(u=>{const ox=X0+u.x,oy=Y0+u.y;
+    u.ns.forEach(n=>{n.x+=ox;n.y+=oy});if(u.g){u.g.x=ox;u.g.y=oy;u.g.w=u.w;u.g.h=u.h}});
+  (st.edges||[]).forEach(e=>delete e.pts);
+  return st;
+}
 function fingerprint(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
 function showLoadError(errs){
   document.getElementById('app').hidden=true;
@@ -1341,6 +1258,8 @@ function diagramName(meta){return meta.id||meta.title||'default'}
 function storageKeyFor(meta){return 'arch-diagram-editor:'+diagramName(meta)}
 function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
 
+// The diagram's "roots" (checked by normalize), kept for Layout Tree and Export JSON.
+function rootsOf(d){return Array.isArray(d.roots)?[...new Set(d.roots.map(String))]:null}
 // S: the diagram being edited, its items at the positions of the view on screen (see "Per-layer positions"); MAT: what
 // takes them back out to the shared positions and layerPos (null while the view draws the shared positions).
 let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
@@ -1355,7 +1274,7 @@ try{
   if(STANDALONE&&SAMPLES[0].autoRoute)autoRouteEdges(INITIAL);
 }catch(e){showLoadError(e);throw new Error('Failed to load diagram JSON')}
 
-META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,
+META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,roots:rootsOf(DATA),
   frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
 kindsStyleEl.textContent=kindsCss(KINDS);
 KEY=storageKeyFor(META);
@@ -1532,7 +1451,11 @@ function placeLabel(poly,ext,own,env){
   const heads=env.heads.map((H,j)=>j===own||near(H)?H:null);
   const boxAt=(x,y)=>({x0:x-ext.l,y0:y-ext.a,x1:x+ext.r,y1:y+ext.d});
   const done=(x,y)=>{x=Math.round(x*10)/10;y=Math.round(y*10)/10;return{x,y,box:boxAt(x,y)}};
-  if(!base||!base.steep){const p=edgeLabelPos(poly),B=boxAt(p.x,p.y);if(!hard.some(R=>rectHit(B,R)))return done(p.x,p.y)}
+  // The usual spot, when nothing is in the way there (with env.slide, nor another line, arrowhead or group frame).
+  const clear=B=>{const Bi={x0:B.x0+1,y0:B.y0+1,x1:B.x1-1,y1:B.y1-1};
+    return !hard.some(R=>rectHit(B,R))&&(!env.slide||!segs.some(g=>g.i!==own&&segInBox(g.a,g.b,Bi))
+      &&!heads.some((H,j)=>j!==own&&H&&rectHit(B,H))&&!env.frames.some(R=>rectHit(B,R)))};
+  if(!base||!base.steep){const p=edgeLabelPos(poly);if(clear(boxAt(p.x,p.y)))return done(p.x,p.y)}
   const lanes=[];
   runs.forEach((r,rank)=>{
     const ux=(r.b.x-r.a.x)/r.len,uy=(r.b.y-r.a.y)/r.len,w=ext.l+ext.r,h=ext.a+ext.d,eu=Math.abs(ux)*w/2+Math.abs(uy)*h/2;
@@ -1552,10 +1475,15 @@ function placeLabel(poly,ext,own,env){
     let lo=L.lo,hi=L.hi;if(lo>hi)lo=hi=L.mid;
     const forb=[];
     blockers.forEach(R=>{const iv=sOpen(L.x0,L.y0,L.ux,L.uy,R.x0-ext.r,R.x1+ext.l,R.y0-ext.d,R.y1+ext.a);if(iv)forb.push(iv)});
-    forb.sort((p,q)=>p[0]-q[0]);
-    const free=[];let cur=lo;
-    for(const [f0,f1] of forb){if(cur>hi)break;if(f1<=cur)continue;if(f0>=cur)free.push([cur,Math.min(f0,hi)]);cur=Math.max(cur,f1)}
-    if(cur<=hi)free.push([cur,hi]);
+    const freeOf=fb=>{fb.sort((p,q)=>p[0]-q[0]);const free=[];let cur=lo;
+      for(const [f0,f1] of fb){if(cur>hi)break;if(f1<=cur)continue;if(f0>=cur)free.push([cur,Math.min(f0,hi)]);cur=Math.max(cur,f1)}
+      if(cur<=hi)free.push([cur,hi]);return free};
+    const free=freeOf(forb);
+    // env.slide (direction "tb"): also the stretches of the lane that keep clear of the other lines, arrowheads and group
+    // frames, so that a label beside a vertical line can move along it away from the lines next to it.
+    if(env.slide){const fb=[...forb],add=R=>{const iv=sOpen(L.x0,L.y0,L.ux,L.uy,R.x0-ext.r+1,R.x1+ext.l-1,R.y0-ext.d+1,R.y1+ext.a-1);if(iv)fb.push(iv)};
+      segs.forEach(g=>{if(g.i!==own||g.k!==L.r.k)add(g)});heads.forEach((H,j)=>{if(j!==own&&H)add(H)});env.frames.forEach(add);
+      free.push(...freeOf(fb))}
     free.forEach(([f0,f1])=>{
       const air=Math.min(4,(f1-f0)/2), s=Math.max(f0+(f0>lo+1e-6?air:0),Math.min(f1-(f1<hi-1e-6?air:0),L.mid));
       const x=L.x0+L.ux*s,y=L.y0+L.uy*s,B=boxAt(x,y),Bi={x0:B.x0+1,y0:B.y0+1,x1:B.x1-1,y1:B.y1-1};
@@ -1564,6 +1492,7 @@ function placeLabel(poly,ext,own,env){
       segs.forEach(g=>{if((g.i!==own||g.k!==L.r.k)&&segInBox(g.a,g.b,Bi))c+=g.i===own?250:120});
       heads.forEach((H,j)=>{if(j!==own&&H&&rectHit(B,H))c+=250});
       soft.forEach(R=>{if(rectHit(B,R))c+=30});
+      if(env.slide)env.frames.forEach(R=>{if(rectHit(B,R))c+=30});
       if(!best||c<best.c)best={c,x,y};
     });
   });
@@ -1581,7 +1510,9 @@ function placeLabel(poly,ext,own,env){
 // Spots ({x, y, box}, or null without a label) for the labels of items [{poly, lbl}]. Each label keeps off the boxes,
 // the group titles and the labels placed before it, and prefers to stay inside the drawing (the boxes, groups and lines
 // with the 30px margin of an image without a frame); labels of shorter lines (less room to move) are placed first.
-function edgeLabelPositions(items,nodes,groups){
+// slide (direction "tb", where labels mostly stand beside vertical lines close to other lines): a label may also move
+// along its line to a stretch clear of the other lines, arrowheads and group frames.
+function edgeLabelPositions(items,nodes,groups,slide){
   const hard=nodes.map(n=>({x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h,n:1})), soft=[], segs=[], heads=[];
   const area={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity}, grow=(x0,y0,x1,y1)=>{area.x0=Math.min(area.x0,x0-30);area.y0=Math.min(area.y0,y0-30);area.x1=Math.max(area.x1,x1+30);area.y1=Math.max(area.y1,y1+30)};
   nodes.forEach(n=>grow(n.x,n.y,n.x+n.w,n.y+n.h));
@@ -1594,7 +1525,9 @@ function edgeLabelPositions(items,nodes,groups){
   polys.forEach((poly,i)=>{for(let k=0;k<poly.length-1;k++){const a=poly[k],b=poly[k+1];
     segs.push({i,k,a,b,x0:Math.min(a.x,b.x),y0:Math.min(a.y,b.y),x1:Math.max(a.x,b.x),y1:Math.max(a.y,b.y)})}
     poly.forEach(p=>grow(p.x,p.y,p.x,p.y));heads.push(arrowBox(poly))});
-  const env={hard,soft,segs,heads,area:isFinite(area.x0)?area:null}, out=items.map(()=>null), lens=polys.map(polyLen);
+  const frames=slide?(groups||[]).flatMap(g=>[{x0:g.x,y0:g.y,x1:g.x+g.w,y1:g.y},{x0:g.x,y0:g.y+g.h,x1:g.x+g.w,y1:g.y+g.h},
+    {x0:g.x,y0:g.y,x1:g.x,y1:g.y+g.h},{x0:g.x+g.w,y0:g.y,x1:g.x+g.w,y1:g.y+g.h}]):[];
+  const env={hard,soft,segs,heads,frames,slide:!!slide,area:isFinite(area.x0)?area:null}, out=items.map(()=>null), lens=polys.map(polyLen);
   items.map((it,i)=>i).filter(i=>items[i].lbl).sort((p,q)=>lens[p]-lens[q]||p-q).forEach(i=>{
     const spot=placeLabel(polys[i],textExtent(items[i].lbl,LBL_FONT),i,env);
     hard.push({...spot.box,n:0});
@@ -1643,7 +1576,7 @@ function labelsOnBoxes(st,r){
   st.edges.forEach(e=>{const a=nodeMap.get(e.from),b=nodeMap.get(e.to);if(!a||!b)return;
     items.push({poly:r.polys.get(e)||edgePoly(e,a,b,null),lbl:(e.label||'')+(e.note?' 💬':'')});owners.push(e)});
   let count=0;
-  edgeLabelPositions(items,st.nodes,st.groups||[]).forEach((p,i)=>{
+  edgeLabelPositions(items,st.nodes,st.groups||[],st.direction==='tb').forEach((p,i)=>{
     if(!p)return;
     const B={x0:p.box.x0+1,y0:p.box.y0+1,x1:p.box.x1-1,y1:p.box.y1-1};
     st.nodes.forEach(n=>{if(rectHit(B,{x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h})){count++;edges.add(owners[i])}});
@@ -1712,7 +1645,18 @@ function routeEdges(st,sides){
     arr.forEach((it,r)=>{it.pairRank=r});
   });
 
+  // The sides a line leaves a and enters b by. The rules below suit lines that mainly go left to right (direction "lr");
+  // with direction "tb" they run on the diagram turned on its diagonal (x and y swapped), so that lines leave by the
+  // bottom and enter by the top where "lr" would use the sides.
+  const vert=st.direction==='tb', FLIP={L:'T',T:'L',R:'B',B:'R'};
+  const tp=vert?new Map(nodes.map(n=>[n,{id:n.id,x:n.y,y:n.x,w:n.h,h:n.w}])):null;
+  const tpNodes=vert?nodes.map(n=>tp.get(n)):null, tpValid=vert?valid.map(it=>({a:tp.get(it.a),b:tp.get(it.b)})):null;
   function chooseSides(a,b){
+    if(!vert)return sidesLR(a,b,nodes,valid);
+    const r=sidesLR(tp.get(a),tp.get(b),tpNodes,tpValid);
+    return [FLIP[r[0]],FLIP[r[1]]];
+  }
+  function sidesLR(a,b,nodes,valid){
     const dxR=b.x-(a.x+a.w), dxL=a.x-(b.x+b.w), dyB=b.y-(a.y+a.h), dyT=a.y-(b.y+b.h);
     if(dxR<=0&&dxL<=0&&(dyB>0||dyT>0)){
       const loY=Math.min(a.y+a.h,b.y+b.h), hiY=Math.max(a.y,b.y);
@@ -2179,8 +2123,8 @@ function shiftBends(list,dx,dy){list.forEach(b=>{b.e.pts=b.orig.map(p=>({x:p.x+d
 // pts). Every other view (all layers, two or more, the common items only) draws the shared positions. With "Hide", the
 // groups without their own rect in the layer wrap the nodes they show (fitGroups).
 // The editor puts the positions of the view on screen into the items themselves (materializePos), so that drawing,
-// dragging, routing and Layout L→R work as they do with the shared positions, and takes them back out (foldPos) before
-// anything leaves the editor: saving, the undo history, Export JSON, Export Diff (canonical()).
+// dragging, routing and the Layout buttons work as they do with the shared positions, and takes them back out (foldPos)
+// before anything leaves the editor: saving, the undo history, Export JSON, Export Diff (canonical()).
 function posLayerOf(st,lv){
   const v=normalizeVisOpt(st,lv);if(!v||v.active.size!==1)return null;
   const id=[...v.active][0];return (st.layers||[]).some(l=>l.id===id)?id:null;
@@ -2273,14 +2217,23 @@ function posApart(k,o){
 }
 function dropLayerPos(o,id){if(o.layerPos){delete o.layerPos[id];if(!Object.keys(o.layerPos).length)delete o.layerPos}}
 // The part of st that view lv draws as itself (normal and endpoint nodes, normal edges, shown groups), sharing the item
-// objects with st. Auto-routing and Layout L→R in a single-layer view arrange only that part, into the layer's positions;
-// in other views they work on the whole diagram, as the shared positions serve every view.
+// objects with st. Auto-routing and the Layout buttons in a single-layer view arrange only that part, into the layer's
+// positions; in other views they work on the whole diagram, as the shared positions serve every view.
 function shownPart(st,lv){
   const vis=computeVisibility(st,normalizeVisOpt(st,lv)),ok=v=>v==='normal'||v==='context';
-  return {nodes:st.nodes.filter(n=>ok(vis.nodes.get(n.id))),groups:st.groups.filter(g=>vis.groups.get(g.id)==='normal'),edges:st.edges.filter(e=>vis.edges.get(e.id)==='normal')};
+  const part={nodes:st.nodes.filter(n=>ok(vis.nodes.get(n.id))),groups:st.groups.filter(g=>vis.groups.get(g.id)==='normal'),edges:st.edges.filter(e=>vis.edges.get(e.id)==='normal')};
+  if(st.direction)part.direction=st.direction;
+  return part;
 }
 function routeView(st,lv){if(posLayerOf(st,lv))autoRouteEdges(shownPart(st,lv));else autoRouteEdges(st);return st}
-function layoutView(st,lv){if(posLayerOf(st,lv))layoutLR(shownPart(st,lv));else layoutLR(st);return st}
+// how: 'lr' (default), 'tb' or 'tree' (with the diagram's "roots"). The diagram takes the direction of the layout ("tb" for
+// tb and tree), which Auto-route goes by.
+function layoutView(st,lv,how){
+  how=how||'lr';
+  if(how==='lr')delete st.direction;else st.direction='tb';
+  autoLayout(how,posLayerOf(st,lv)?shownPart(st,lv):st,{roots:META.roots});
+  return st;
+}
 
 function render(){
   syncPos();
@@ -2316,7 +2269,7 @@ function render(){
     eItems.push({e,poly,lbl,ev});
   });
   const visNodes=S.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
-  const eLblPos=edgeLabelPositions(eItems,visNodes,S.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'));
+  const eLblPos=edgeLabelPositions(eItems,visNodes,S.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'),S.direction==='tb');
   eItems.forEach(({e,poly,lbl,ev},idx)=>{
     const isSel=sel&&sel.t==='e'&&sel.id===e.id;
     const isRel=ev!=='dim'&&(SN.has(e.from)||SN.has(e.to));
@@ -2448,13 +2401,15 @@ function updateTitle(){
   h.textContent=META.title?`${base} — ${META.title}`:base;
   h.title=h.textContent;
 }
+// The dropdown shows the sample on screen (by its diagram id, among the samples whose JSON the page has) and is off while a
+// sample comes from GitHub.
 function updateSampleSelect(){
   const s=document.getElementById('sSample');
-  const curSample=SAMPLES.find(x=>x.data.id===META.id)?.id||'';
-  const names=I18N[LANG].samples;
-  s.innerHTML=`<option value="">${esc(T('samplePlaceholder'))}</option>`
-    +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===curSample?' selected':''}>${esc(names[x.id]||x.data.title)}</option>`).join('');
-  s.title=T('sampleTip');
+  const cur=META.id?SAMPLES.find(x=>{const d=sampleDataOf(x);return d&&String(d.id??'')===META.id})?.id||'':'';
+  s.innerHTML=`<option value="">${esc(T(sampleBusy?'sampleBusy':'samplePlaceholder'))}</option>`
+    +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===cur&&!sampleBusy?' selected':''}>${esc(sampleName(x))}</option>`).join('');
+  s.disabled=sampleBusy;
+  s.title=T(BUNDLED?'sampleTipBundled':'sampleTip');
 }
 function applyChromeLang(){
   document.documentElement.lang=LANG;
@@ -2462,7 +2417,7 @@ function applyChromeLang(){
   const btns=[
     ['bAdd','bAdd','bAddTip'],['bGroup','bGroup','bGroupTip'],['bConnect','bConnect','bConnectTip'],
     ['bDup','bDup','bDupTip'],['bDel','bDel','bDelTip'],['bUndo','bUndo','bUndoTip'],
-    ['bFit','bFit','bFitTip'],['bLR','bLR','bLRTip'],['bRoute','bRoute','bRouteTip'],
+    ['bFit','bFit','bFitTip'],['bLR','bLR','bLRTip'],['bTB','bTB','bTBTip'],['bTree','bTree','bTreeTip'],['bRoute','bRoute','bRouteTip'],
     ['bAutoRoute','bAutoRoute','bAutoRouteTip'],['bDiff','bDiff','bDiffTip'],['bImg','bImg','bImgTip'],
     ['bJson','bJson','bJsonTip'],['bLoad','bLoad','bLoadTip'],['bReset','bReset','bResetTip']
   ];
@@ -2787,7 +2742,10 @@ function exportData(){const C=canonical(),o={id:META.id||undefined,title:META.ti
   if(META.frame)o.frame=META.frame;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
   if(C.layers&&C.layers.length)o.layers=C.layers;
-  const r={...o,layout:'keep',groups:C.groups,nodes:C.nodes,edges:C.edges};
+  const r={...o,layout:'keep'},ids=new Set(C.nodes.map(n=>n.id)),roots=(META.roots||[]).filter(id=>ids.has(id));
+  if(C.direction==='tb')r.direction='tb';
+  if(roots.length)r.roots=roots;
+  Object.assign(r,{groups:C.groups,nodes:C.nodes,edges:C.edges});
   if(stepsOf(C).length)r.steps=C.steps;
   return r}
 
@@ -2811,7 +2769,7 @@ function loadDocument(rawData,opt={}){
   DATA=rawData;
   KINDS=newKinds;
   INITIAL=newInitial;
-  META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,
+  META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,roots:rootsOf(DATA),
     frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
   kindsStyleEl.textContent=kindsCss(KINDS);
   KEY=storageKeyFor(META);
@@ -2839,11 +2797,20 @@ function loadDocument(rawData,opt={}){
   fit();
 }
 function withLayers(st){if(!Array.isArray(st.layers))st.layers=[];return st}
+// Opens sample id as a new diagram. The sample the page carries, and every sample of a built HTML, opens at once; another
+// comes from GitHub (sampleUrl; once per page, later choices use the copy). Resolves true once it is open (false for an
+// unknown id), or rejects with the error list and leaves the diagram on screen as it is.
+function sampleDataOf(item){return item.data||(BUNDLED&&BUNDLED[item.id])||sampleCache.get(item.id)||null}
+function sampleName(item){return (item&&I18N[LANG].samples[item.id])||(item&&item.id)||''}
 function loadSample(sampleId){
   const item=SAMPLES.find(x=>x.id===sampleId);
-  if(!item)return false;
-  loadDocument(clone(item.data),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false});
-  return true;
+  if(!item)return Promise.resolve(false);
+  const open=d=>{if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
+    loadDocument(clone(d),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false});return true};
+  const have=sampleDataOf(item);
+  if(have){try{return Promise.resolve(open(have))}catch(e){return Promise.reject(e)}}
+  if(BUNDLED)return Promise.reject([T('sampleNotBundled',sampleName(item))]);
+  return fetchGitHubJson(sampleUrl(item.id)).then(d=>{const r=open(d);sampleCache.set(item.id,d);return r});
 }
 
 // ---- Export Image (SVG / PNG) ----
@@ -2858,7 +2825,7 @@ function drawnOf(st,lv){
 // The boxes of the edge labels of st as an exported image under the layer view lv draws them.
 function edgeLabelBoxes(st,lv){
   const d=drawnOf(st,lv), items=d.edges.map(e=>({poly:edgePoly(e,d.nb.get(e.from),d.nb.get(e.to),null),lbl:e.label||''}));
-  return edgeLabelPositions(items,d.nodes,d.groups).filter(Boolean).map(p=>p.box);
+  return edgeLabelPositions(items,d.nodes,d.groups,st.direction==='tb').filter(Boolean).map(p=>p.box);
 }
 // Grows box b ({x0,y0,x1,y1}) so that every edge label of st that view lv draws keeps `air` px inside it.
 function withLabels(b,st,air,lv){
@@ -2909,7 +2876,7 @@ function imageSvg(st,fr,opt,sv){
     const a=nb(e.from),b=nb(e.to);if(!a||!b)return;
     imgEdges.push({e,poly:edgePoly(e,a,b,null),lbl:e.label||'',ev})});
   const imgVisNodes=st.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
-  const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes,st.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'));
+  const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes,st.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'),st.direction==='tb');
   imgEdges.forEach(({e,poly,lbl,ev},idx)=>{const s=e.status,lCol=layerColorOf(st,e,vis.lv);
     const stroke=stColor(s)||lCol||C.edge;
     const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;
@@ -2956,15 +2923,20 @@ function withFrame(d,fr){const o={};let put=false;
 // The diagram JSON as written (raw, untouched) with the bends of the routed diagram C (shared positions and layerPos, the
 // items in the order of raw): every edge's pts when C was routed in a view of the shared positions (P null), its
 // layerPos[P].pts in the positions of layer P. An edge written as an array becomes an object where it gets bends. A diagram
-// laid out "lr" also gets the positions it was routed with (and layout "keep" where it says "lr"), since "lr" drops every
-// bend when it is read. Returns {data, what: the parts that changed}, or null when nothing did.
+// laid out by the editor ("lr", "tb", "tree") also gets the positions it was routed with (and layout "keep" where it names
+// one), since those layouts drop every bend when the JSON is read. Returns {data, what: the parts that changed}, or null
+// when nothing did.
 function patchRoutes(raw,C,P){
   const d=clone(raw),what=[],pts=a=>Array.isArray(a)&&a.length?a.map(p=>({x:p&&p.x,y:p&&p.y})):null;
   const obj=e=>{if(!Array.isArray(e))return e;const o={from:e[0],to:e[1]};if(e[2]!=null)o.label=e[2];if(e[3]!=null)o.dashed=e[3];return o};
-  if((d.layout??([...d.nodes,...(d.groups||[])].every(o=>isNum(o.x)&&isNum(o.y))?'keep':'lr'))==='lr'){
+  if((d.layout??([...d.nodes,...(d.groups||[])].every(o=>isNum(o.x)&&isNum(o.y))?'keep':'lr'))!=='keep'){
     d.nodes.forEach((n,i)=>{n.x=C.nodes[i].x;n.y=C.nodes[i].y});
     (d.groups||[]).forEach((g,i)=>{Object.assign(g,rectVal(C.groups[i]))});
-    if(d.layout!=null)d.layout='keep';
+    if(d.layout!=null){
+      // "tb" and "tree" route top to bottom: with layout "keep" the JSON says so in "direction" (right after "layout").
+      const dir=d.direction==null&&C.direction==='tb';
+      Object.keys(d).forEach(k=>{const v=d[k];delete d[k];d[k]=k==='layout'?'keep':v;if(k==='layout'&&dir)d.direction='tb'});
+    }
     what.push('positions (layout keep)');
   }
   let moved=false;
@@ -3135,14 +3107,22 @@ document.getElementById('bDel').onclick=delSel;
 document.getElementById('bDup').onclick=duplicate;
 document.getElementById('bUndo').onclick=undo;
 document.getElementById('bFit').onclick=fit;
-document.getElementById('bLR').onclick=()=>{push();layoutView(S,curLv());renderAll();fit()};
+['lr','tb','tree'].forEach(how=>{document.getElementById({lr:'bLR',tb:'bTB',tree:'bTree'}[how]).onclick=()=>{push();layoutView(S,curLv(),how);renderAll();fit()}});
 document.getElementById('bRoute').onclick=()=>{push();routeView(S,curLv());renderAll()};
 document.getElementById('bAutoRoute').onclick=()=>{autoRoute=!autoRoute;render()};
 document.getElementById('bDiff').onclick=()=>openModal(T('modalDiffTitle'),diffText(),'diff');
 document.getElementById('bJson').onclick=()=>openModal(T('modalJsonTitle'),JSON.stringify(exportData(),null,1),'json');
 document.getElementById('bLoad').onclick=()=>openModal(T('modalLoadTitle'),'','load');
 document.getElementById('bReset').onclick=()=>{if(!confirm(T('resetConfirm')))return;push();S=clone(INITIAL);if(!Array.isArray(S.layers))S.layers=[];syncLayerView();sel=null;renderAll();fit()};
-document.getElementById('sSample').addEventListener('change',e=>{if(e.target.value)loadSample(e.target.value)});
+document.getElementById('sSample').addEventListener('change',e=>{
+  const id=e.target.value,item=SAMPLES.find(x=>x.id===id);if(!item||sampleBusy)return;
+  sampleLoad=(async()=>{
+    if(!sampleDataOf(item)&&!BUNDLED){sampleBusy=true;updateSampleSelect()}
+    try{return await loadSample(id)}
+    catch(err){showError(T('sampleFail',sampleName(item))+errList(err)+(BUNDLED?'':T('sampleHint')));return false}
+    finally{sampleBusy=false;updateSampleSelect()}
+  })();
+});
 
 const notice=document.getElementById('notice');
 // 'stale': the base JSON changed under saved edits; 'incoming': a diagram passed in the URL meets saved edits of the same id.
@@ -3264,6 +3244,11 @@ async function fetchGitHubJson(url){
 }
 // Opens the file like #load= (as a new diagram; saved edits of the same id get the notice). Throws the error list.
 async function openFromGitHub(input){loadIncoming(await fetchGitHubJson(githubRawUrl(input)))}
+// Where the page reads the samples it does not carry from: <owner>/<repo>/<ref> of this repository on GitHub. The workflow
+// that deploys GitHub Pages writes the repository and the commit it deploys into the string below, so that the page reads
+// the examples of its own version; anywhere else (a clone opened as a file) the string stays and the main branch is read.
+const SAMPLE_SRC=(s=>/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/[0-9a-f]{40}$/.test(s)?s:'pollenjp/arch-diagram-editor/main')('__ARCH_SAMPLES_SRC__');
+function sampleUrl(id){return githubRawUrl(SAMPLE_SRC+'/examples/'+id+'.json')}
 const mGhUrl=document.getElementById('mGhUrl'),mGhBtn=document.getElementById('mGhBtn');
 let ghBusy=false,ghLoad=Promise.resolve();
 function setGhBusy(b){ghBusy=b;mGhBtn.disabled=b;mGhBtn.textContent=T(b?'mGhBusy':'mGhBtn')}

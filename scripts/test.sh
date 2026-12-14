@@ -3,12 +3,13 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, compare,
-#   comparePhone)
+#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples,
+#   samplesStamped, samplesBuilt, layouts, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
-# - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json)
-# - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling)
+# - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json,
+#   also of a tree laid out top to bottom)
+# - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling, the samples a built HTML carries)
 # - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
 #
 #   scripts/test.sh
@@ -128,9 +129,18 @@ cp "${repo_dir}/index.html" "${work}/labels.html"
 inject "${work}/labels.html" labels "${label_cases}"
 run_page labels "${work}/labels.html" "?lang=ja"
 
-# 7. Standalone mode (unembedded index.html): default sample, i18n (LANG menu), samples, Load JSON, Download JSON, toolbar, LOCAL ONLY badge
+# window.__examples: examples/*.json, for the suites that compare with them or serve them as GitHub would.
+examples_js='window.__examples={'
+for f in "${repo_dir}"/examples/*.json; do
+  ex=$(<"${f}")
+  examples_js+="\"$(basename -- "${f}" .json)\":${ex//</\\u003c},"
+done
+examples_js+='};'
+
+# 7. Standalone mode (unembedded index.html): default sample, i18n (LANG menu), samples (from a fake GitHub that serves
+#    window.__examples), Load JSON, Download JSON, toolbar, LOCAL ONLY badge
 cp "${repo_dir}/index.html" "${work}/standalone.html"
-inject "${work}/standalone.html" standalone
+inject "${work}/standalone.html" standalone "${examples_js}"
 run_page standalone "${work}/standalone.html" "?lang=en"
 
 # 8. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
@@ -170,12 +180,12 @@ run_page hashBuilt "${work}/hash-built.html" "?lang=ja#load=$(payload gzip)"
 #     with scripts/fixtures/steps.json served at a raw.githubusercontent.com URL and &step=2.
 gh_start='https://raw.githubusercontent.com/example/diagrams/main/docs/system%20map.json'
 gh_steps=$(<"${fixtures}/steps.json")
-gh_fetch="window.__fetches=[];window.__ghFiles={'${gh_start}':JSON.stringify(${gh_steps//</\\u003c})};"
-gh_fetch+="window.fetch=(url,opt)=>{url=String(url);window.__fetches.push({url,opt:opt||{}});const f=window.__ghFiles[url];"
-gh_fetch+="if(f==='network')return Promise.reject(new TypeError('Failed to fetch'));"
-gh_fetch+="if(f==null)return Promise.resolve(new Response('404: Not Found',{status:404}));"
-gh_fetch+="if(typeof f==='object')return Promise.resolve(new Response(f.body||'',{status:f.status}));"
-gh_fetch+="return Promise.resolve(new Response(f,{status:200}));};"
+fake_fetch="window.fetch=(url,opt)=>{url=String(url);window.__fetches.push({url,opt:opt||{}});const f=window.__ghFiles[url];"
+fake_fetch+="if(f==='network')return Promise.reject(new TypeError('Failed to fetch'));"
+fake_fetch+="if(f==null)return Promise.resolve(new Response('404: Not Found',{status:404}));"
+fake_fetch+="if(typeof f==='object')return Promise.resolve(new Response(f.body||'',{status:f.status}));"
+fake_fetch+="return Promise.resolve(new Response(f,{status:200}));};"
+gh_fetch="window.__fetches=[];window.__ghFiles={'${gh_start}':JSON.stringify(${gh_steps//</\\u003c})};${fake_fetch}"
 cp "${repo_dir}/index.html" "${work}/hash-gh.html"
 inject "${work}/hash-gh.html" hashGh "${capture_alerts}${gh_fetch}"
 run_page hashGh "${work}/hash-gh.html" "?lang=ja#gh=example/diagrams/main/docs/system%20map.json&step=2"
@@ -189,12 +199,6 @@ run_page hashGh "${work}/hash-gh.html" "?lang=ja#gh=example/diagrams/main/docs/s
 #     process here: --virtual-time-budget does not drive an out-of-process frame, whose scripts would stall (the clicks
 #     in 9c run with the default process model, in real time). window.__examples holds examples/*.json, to compare
 #     with the built-in samples.
-examples_js='window.__examples={'
-for f in "${repo_dir}"/examples/*.json; do
-  ex=$(<"${f}")
-  examples_js+="\"$(basename -- "${f}" .json)\":${ex//</\\u003c},"
-done
-examples_js+='};'
 netlog=${work}/detail.netlog.json
 "${build}" "${fixtures}/detail.json" "${work}/detail.html" >/dev/null
 inject "${work}/detail.html" detail "${capture_alerts}${examples_js}"
@@ -263,6 +267,35 @@ run_page stepsPhone "${work}/steps-phone.html" "?lang=ja" 500,812
 "${build}" "${repo_dir}/examples/webapp-layer-pos.json" "${work}/layer-pos.html" >/dev/null
 inject "${work}/layer-pos.html" layerPos
 run_page layerPos "${work}/layer-pos.html" "?lang=ja"
+
+# 9f. Samples (the Samples dropdown): the page carries the default one and reads the others from examples/ of this repository
+#     on GitHub, through the fake fetch of 9a serving examples/*.json at their raw.githubusercontent.com URLs (main, or the
+#     repository and commit that the GitHub Pages workflow writes in: samplesStamped); an HTML built by build.sh carries
+#     them all and never goes to the network (samplesBuilt).
+samples_files() {
+  local base=$1 files_js="window.__fetches=[];window.__ghFiles={" f ex
+  for f in "${repo_dir}"/examples/*.json; do
+    ex=$(<"${f}")
+    files_js+="'${base}$(basename -- "${f}")':JSON.stringify(${ex//</\\u003c}),"
+  done
+  printf '%s};' "${files_js}"
+}
+stamp=example/fork/0123456789abcdef0123456789abcdef01234567
+cp "${repo_dir}/index.html" "${work}/samples.html"
+inject "${work}/samples.html" samples "${capture_alerts}${examples_js}$(samples_files https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/)${fake_fetch}"
+run_page samples "${work}/samples.html" "?lang=ja"
+sed "s|__ARCH_SAMPLES_SRC__|${stamp}|" "${repo_dir}/index.html" >"${work}/samples-stamped.html"
+inject "${work}/samples-stamped.html" samplesStamped "$(samples_files "https://raw.githubusercontent.com/${stamp}/examples/")${fake_fetch}"
+run_page samplesStamped "${work}/samples-stamped.html" "?lang=ja"
+"${build}" "${repo_dir}/examples/webapp-layers.json" "${work}/samples-built.html" >/dev/null
+inject "${work}/samples-built.html" samplesBuilt "${capture_alerts}${examples_js}"
+run_page samplesBuilt "${work}/samples-built.html" "?lang=ja"
+
+# 9g. Layouts tb and tree (examples/network-site.json and small diagrams): reading them, the Layout buttons (also in a layer
+#     shown alone), direction tb and Auto-route, labels clear of other lines and group frames, Export JSON, --write-json.
+"${build}" "${repo_dir}/examples/network-site.json" "${work}/layouts.html" >/dev/null
+inject "${work}/layouts.html" layouts
+run_page layouts "${work}/layouts.html" "?lang=ja"
 
 # 10. Headless export CLI tests
 echo "## export"
@@ -432,6 +465,32 @@ check "Routing the jobs view leaves the shared pts and all positions as they are
 check "A second --layers jobs --route --write-json writes nothing (idempotent)" write_layer_again_keeps
 check "--write-json without --route stops" write_needs_route
 
+# A tree (layout tree, roots) laid out top to bottom: --write-json writes its positions with layout keep and direction tb
+# (right after "layout"), so that routing it again gives the same bends; a second run writes nothing.
+cp "${repo_dir}/examples/network-site.json" "${exp}/route/network-site.json"
+write_tree_once() {
+  "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/tree1" "${exp}/route/network-site.json" >"${route_log}" \
+    && grep -qF 'network-site.json (updated positions (layout keep), pts)' "${route_log}"
+}
+tree_kept() {
+  python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+keys = list(d)
+assert d["layout"] == "keep" and d["direction"] == "tb" and keys.index("direction") == keys.index("layout") + 1, keys
+assert d["roots"] == ["inet", "remote"], d["roots"]
+assert all("x" in o and "y" in o for o in d["nodes"] + d["groups"]), "positions"
+assert all(isinstance(e, dict) for e in d["edges"]) and any(e.get("pts") for e in d["edges"]), "pts"' "${exp}/route/network-site.json"
+}
+write_tree_again_keeps() {
+  cp "${exp}/route/network-site.json" "${exp}/route/network-site.first.json"
+  "${repo_dir}/scripts/export.sh" --route --write-json --out "${exp}/route/tree2" "${exp}/route/network-site.json" >"${route_log}" \
+    && ! grep -qF 'updated' "${route_log}" && cmp -s "${exp}/route/network-site.json" "${exp}/route/network-site.first.json" \
+    && cmp -s "${exp}/route/tree1/network-site.svg" "${exp}/route/tree2/network-site.svg"
+}
+check "export.sh --route --write-json writes a tree's positions and bends (layout keep, direction tb)" write_tree_once
+check "The written tree keeps direction tb right after layout, its roots, positions and bends" tree_kept
+check "A second --route --write-json of the tree writes nothing and draws the same SVG (idempotent)" write_tree_again_keeps
+
 if have pwsh; then
   check "export.ps1 -Align -Compare runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
     -Out "${exp}/ps1/out" -Align -Compare -Browser "${browser}" "${exp}/ps1/webapp-before.json" "${exp}/ps1/webapp-after.json"
@@ -519,6 +578,23 @@ if cmp -s "${work}/crlf.html" "${work}/bom.html"; then
   echo "ok - trailing CRLF and leading UTF-8 BOM are stripped identically"
 else
   echo "not ok - trailing CRLF and leading BOM produced different output"
+  failed=$((failed + 1))
+fi
+
+carries_samples() {
+  python3 -c 'import json, pathlib, re, sys
+html = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+m = re.search(r"<script type=\"application/json\" id=\"sample-data\">(.*?)</script>", html, re.S)
+bundle = json.loads(m.group(1))
+files = sorted(pathlib.Path(sys.argv[2]).glob("*.json"), key=lambda p: p.name.encode())
+assert list(bundle) == [p.stem for p in files], list(bundle)
+for p in files:
+    assert bundle[p.stem] == json.loads(p.read_text(encoding="utf-8")), p.name' "$1" "${repo_dir}/examples"
+}
+if carries_samples "${work}/crlf.html"; then
+  echo "ok - A built HTML carries every examples/*.json as its samples (in byte order of the names)"
+else
+  echo "not ok - A built HTML does not carry examples/*.json as its samples"
   failed=$((failed + 1))
 fi
 
