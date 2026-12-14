@@ -179,6 +179,10 @@ svg#cv.panning{cursor:grabbing}
 #mLoadBar .ml-modes{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #mLoadBar .ml-modes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink)}
 #mFileName{color:var(--muted)}
+#mLoadBar .ml-gh label{color:var(--ink)}
+#mGhUrl{flex:1 1 260px;min-width:0;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+#mGhBtn:disabled{opacity:.6;cursor:progress}
+#mGhNote{color:var(--muted);font-size:11px;margin-top:-4px}
 #mPrivacy{color:var(--muted);font-size:11px}
 #errDialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,calc(100% - 32px));max-height:85vh;box-sizing:border-box}
 #errDialog[open]{display:flex;flex-direction:column;gap:8px}
@@ -349,6 +353,12 @@ svg#cv.panning{cursor:grabbing}
       <input type="file" id="mFile" accept=".json,application/json" hidden>
       <span id="mFileName"></span>
     </div>
+    <div class="ml-row ml-gh">
+      <label for="mGhUrl" id="mGhLabel"></label>
+      <input type="url" id="mGhUrl" spellcheck="false" autocomplete="off">
+      <button type="button" id="mGhBtn"></button>
+    </div>
+    <div id="mGhNote"></div>
     <div class="ml-modes">
       <label><input type="radio" name="loadMode" value="new" checked><span id="mModeNew"></span></label>
       <label><input type="radio" name="loadMode" value="replace"><span id="mModeReplace"></span></label>
@@ -415,13 +425,13 @@ const I18N={
     bDiff:'変更点を出す', bDiffTip:'元の図からの変更を文章にして出す。会話に貼る用',
     bImg:'画像を出す', bImgTip:'図の全体を SVG・PNG で保存する (白背景。選択の枠などは入れない)',
     bJson:'JSON を出す', bJsonTip:'今の図を JSON としてコピー・保存する',
-    bLoad:'JSON を読む', bLoadTip:'手元の JSON ファイルまたは貼り付けから図を読み込む (ドラッグ＆ドロップ可)',
+    bLoad:'JSON を読む', bLoadTip:'手元の JSON ファイル・貼り付け・public な GitHub の repo のファイルから図を読み込む (ドラッグ＆ドロップ可)',
     bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
     langTip:'UI の言語を切り替える', langMenu:'UI の言語',
-    safeTitle:'ブラウザの中だけで動きます',
-    safeBody:'このページはお使いのブラウザの中だけで動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。安心してお使いください。',
+    safeTitle:'図のデータはブラウザの外へ出ません',
+    safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) だけです。そのときも、指した 1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
     samplePlaceholder:'見本を選ぶ…', sampleTip:'同梱の見本図に切り替える',
     samples:{
       'ecommerce-layers':'EC プラットフォーム (4 レイヤー)',
@@ -466,7 +476,8 @@ const I18N={
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
       +'・手順 (steps) のある図は、上の手順のバー (◀ ▶・つまみ・← → キー) で 1 つずつ辿れる。手順の本文は図の右に出る<br>'
-      +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (すべてブラウザ内で完結し、外部送信は一切ありません)<br>'
+      +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (ブラウザ内で完結し、図のデータを外へ送ることはありません)<br>'
+      +'・「JSON を読む」の「GitHub から開く」では、public な GitHub の repo の .json を URL で開ける (そのときだけ、ページが GitHub からそのファイルを取ってくる)<br>'
       +'・Delete で消す、Ctrl+Z で戻す<br>・手を入れたら「変更点を出す」でコピーして会話に貼ってください<br>・状態はこのブラウザに自動で残ります',
     multiTitle:n=>`${n} 個のノードを選択中`,
     bulkStatus:'印をまとめて付ける', bulkKind:'種類をまとめて変える',
@@ -507,13 +518,21 @@ const I18N={
     legendStep:'今の手順の箱・線',
     legendCtx:'端点 (線の接続先として自動表示)',
     modalCopy:'コピー', modalCopied:'コピーしました', modalLoad:'読み込む', modalClose:'閉じる', modalDownload:'.json を保存',
-    modalDiffTitle:'変更点 (会話に貼ってください)', modalJsonTitle:'今の図の JSON', modalLoadTitle:'JSON を読み込む (.json ファイル選択 / 貼付け)',
+    modalDiffTitle:'変更点 (会話に貼ってください)', modalJsonTitle:'今の図の JSON', modalLoadTitle:'JSON を読み込む (.json ファイル選択 / 貼付け / GitHub)',
     mFileBtn:'ファイルを選択 (.json)', mFileNone:'未選択 (下の欄に貼り付けもできます)',
     mModeNew:'新しい図として開く (既定: メタ情報・差分基準も切替)', mModeReplace:'現在の図を上書き (元の図を維持・Ctrl+Z 可)',
-    mPrivacy:'※ すべてブラウザ内で処理されます。JSON がサーバーへ送信されることはありません。',
+    mPrivacy:'※ ファイル選択と貼り付けはブラウザ内だけで処理し、JSON をサーバーへ送ることはありません。「GitHub から開く」を押したときだけ、このページが GitHub からそのファイルを取ってきます (図のデータは送りません)。',
+    mGhLabel:'GitHub の URL:', mGhPh:'https://github.com/<owner>/<repo>/blob/<branch>/<path>.json', mGhBtn:'GitHub から開く', mGhBusy:'読み込み中…',
+    mGhNote:'public な repo のファイルだけ開けます (github.com の blob の URL か raw.githubusercontent.com の URL)。開いた図は「新しい図として開く」で開きます。',
     resetConfirm:'最初の図に戻します (Ctrl+Z で戻せます)',
     loadFail:'JSON を読めませんでした:\n',
     loadFailUrl:'URL で受け取った図を読めませんでした:\n',
+    loadFailGh:'GitHub から図を読めませんでした:\n',
+    ghEmpty:'GitHub の URL がありません',
+    ghBadUrl:'GitHub のファイルの URL として読めません。受けるのは https://github.com/<owner>/<repo>/blob/<branch>/<path> と https://raw.githubusercontent.com/<owner>/<repo>/<branch>/<path> の形 (#gh= では <owner>/<repo>/<branch>/<path> も) だけです',
+    ghNotFound:u=>'GitHub にこのファイルが見つかりません (404): '+u+'\n読めるのは public な repo のファイルだけです。private な repo のファイルは読めません。repo・branch・パスの綴りも確かめてください',
+    ghHttp:(st,u)=>'GitHub が '+st+' を返しました: '+u,
+    ghNetwork:u=>'GitHub に届きませんでした: '+u+'\nネットワークにつながっているか、ブラウザの拡張や設定が GitHub への接続を止めていないかを確かめてください',
     edlgTitle:'エラー', edlgCopy:'コピー', edlgCopied:'コピーしました', edlgClose:'閉じる',
     edlgCopyFail:'クリップボードに書けませんでした。文を選んであるので、Ctrl+C (Mac は ⌘C) で写してください。',
     dropTitle:'.json ファイルをドロップして開く', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
@@ -593,13 +612,13 @@ const I18N={
     bDiff:'Export Diff', bDiffTip:'Generate Markdown summary of changes from initial diagram',
     bImg:'Export Image', bImgTip:'Save diagram as SVG or PNG (white background, clean output)',
     bJson:'Export JSON', bJsonTip:'Copy or download current diagram as JSON',
-    bLoad:'Load JSON', bLoadTip:'Load a local .json file or paste JSON (drag & drop also supported)',
+    bLoad:'Load JSON', bLoadTip:'Load a local .json file, paste JSON, or open a file of a public GitHub repository (drag & drop also supported)',
     bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
     langTip:'Change the UI language', langMenu:'UI language',
-    safeTitle:'Runs only in your browser',
-    safeBody:'This page works entirely inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage), so you can use it with peace of mind.',
+    safeTitle:'Your diagrams never leave your browser',
+    safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
     samplePlaceholder:'Samples…', sampleTip:'Switch to a built-in sample diagram',
     samples:{
       'ecommerce-layers':'E-Commerce Platform (4 Layers)',
@@ -646,7 +665,8 @@ const I18N={
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
       +'• In a diagram with steps, walk through it one step at a time with the step bar above (◀ ▶, the slider, or ← →); the step text opens right of the diagram.<br>'
       +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
-      +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (100% local in your browser — nothing is uploaded).<br>'
+      +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (processed in your browser — nothing is uploaded).<br>'
+      +'• "Open from GitHub" in "Load JSON" opens a .json file of a public GitHub repository by its URL (only then does the page download that file from GitHub).<br>'
       +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
     multiTitle:n=>`${n} nodes selected`,
     bulkStatus:'Set status for all', bulkKind:'Set kind for all',
@@ -687,13 +707,21 @@ const I18N={
     legendStep:'Current step',
     legendCtx:'Endpoint (auto-shown for active edges)',
     modalCopy:'Copy', modalCopied:'Copied', modalLoad:'Load', modalClose:'Close', modalDownload:'Download .json',
-    modalDiffTitle:'Changes (Markdown)', modalJsonTitle:'Current Diagram JSON', modalLoadTitle:'Load JSON (Choose .json file or paste)',
+    modalDiffTitle:'Changes (Markdown)', modalJsonTitle:'Current Diagram JSON', modalLoadTitle:'Load JSON (Choose .json file, paste, or GitHub)',
     mFileBtn:'Choose .json file', mFileNone:'No file chosen (or paste JSON below)',
     mModeNew:'Open as new diagram (default: update metadata & diff base)', mModeReplace:'Replace current state (keep diff base, undoable)',
-    mPrivacy:'Processed 100% locally in your browser. Your JSON is never uploaded to any server.',
+    mPrivacy:'A chosen file or pasted JSON is processed only in your browser and never uploaded to any server. Only "Open from GitHub" makes the page download that file from GitHub (it sends none of your diagram data).',
+    mGhLabel:'GitHub URL:', mGhPh:'https://github.com/<owner>/<repo>/blob/<branch>/<path>.json', mGhBtn:'Open from GitHub', mGhBusy:'Loading…',
+    mGhNote:'Only files of public repositories (a github.com blob URL or a raw.githubusercontent.com URL). The diagram opens as a new diagram.',
     resetConfirm:'Reset to initial diagram? (You can undo with Ctrl+Z)',
     loadFail:'Failed to load JSON:\n',
     loadFailUrl:'Failed to load the diagram from the URL:\n',
+    loadFailGh:'Failed to load the diagram from GitHub:\n',
+    ghEmpty:'No GitHub URL was given',
+    ghBadUrl:'Not a URL of a file on GitHub. Accepted forms: https://github.com/<owner>/<repo>/blob/<branch>/<path> and https://raw.githubusercontent.com/<owner>/<repo>/<branch>/<path> (and <owner>/<repo>/<branch>/<path> in #gh=)',
+    ghNotFound:u=>'GitHub has no such file (404): '+u+'\nOnly files of public repositories can be opened; files of private repositories cannot. Check the spelling of the repository, branch and path too',
+    ghHttp:(st,u)=>'GitHub answered '+st+': '+u,
+    ghNetwork:u=>'Could not reach GitHub: '+u+'\nCheck the network connection, and that no browser extension or setting blocks GitHub',
     edlgTitle:'Error', edlgCopy:'Copy', edlgCopied:'Copied', edlgClose:'Close',
     edlgCopyFail:'Could not write to the clipboard. The text is selected: press Ctrl+C (⌘C on a Mac) to copy it.',
     dropTitle:'Drop .json file to open', dropSub:'Loaded locally in your browser — never uploaded',
@@ -2240,6 +2268,10 @@ function applyChromeLang(){
   document.getElementById('mModeNew').textContent=T('mModeNew');
   document.getElementById('mModeReplace').textContent=T('mModeReplace');
   document.getElementById('mPrivacy').textContent=T('mPrivacy');
+  document.getElementById('mGhLabel').textContent=T('mGhLabel');
+  document.getElementById('mGhUrl').placeholder=T('mGhPh');
+  document.getElementById('mGhNote').textContent=T('mGhNote');
+  const ghBtn=document.getElementById('mGhBtn');ghBtn.textContent=T(ghBtn.disabled?'mGhBusy':'mGhBtn');
   document.getElementById('mDownload').textContent=T('modalDownload');
   document.getElementById('mClose').textContent=T('modalClose');
   document.getElementById('imgTitle').textContent=T('imgTitle');
@@ -2858,18 +2890,19 @@ document.getElementById('nKeep').onclick=()=>{closeNotice();takeUrlStep(false)};
 // ---- Open a diagram passed in the URL fragment (never sent to a server) ----
 //   …/index.html?lang=ja#load=<base64url(gzip(UTF-8 JSON))>   (base64url of plain UTF-8 JSON also works)
 //   …/index.html?lang=ja#file=<encodeURIComponent(absolute local path)>
-//   …/index.html#step=<N>   (also after the others: #load=…&step=N, #file=…&step=N)
+//   …/index.html?lang=ja#gh=<owner>/<repo>/<ref>/<path>   (or a github.com blob / raw.githubusercontent.com URL; see openFromGitHub)
+//   …/index.html#step=<N>   (also after the others: #load=…&step=N, #file=…&step=N, #gh=…&step=N)
 // Either way the diagram opens like "Open as new diagram". The fragment is removed with history.replaceState
 // once read (even on failure) so that a reload does not load it again; ?lang= stays. step=N opens step N of that
 // diagram (0 is the whole diagram), after a #file= one once the file is chosen.
 function clearHash(){try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}
-// The fragment's parts load=…, file=… and step=…, joined with &. A part that does not start with one of these keys belongs
+// The fragment's parts load=…, file=…, gh=… and step=…, joined with &. A part that does not start with one of these keys belongs
 // to the value before it, so an unencoded path with & in it still reads as one path (base64url never has &).
 function hashParts(h){
-  if(!/^#(?:load|file|step)=/.test(h))return null;
+  if(!/^#(?:load|file|gh|step)=/.test(h))return null;
   const out={};let last='';
   for(const part of h.slice(1).split('&')){
-    const m=/^(load|file|step)=/.exec(part);
+    const m=/^(load|file|gh|step)=/.exec(part);
     if(m&&!(m[1] in out)){last=m[1];out[last]=part.slice(m[0].length)}
     else out[last]+='&'+part;
   }
@@ -2919,6 +2952,58 @@ function loadIncoming(parsed){
   loadDocument(parsed,{mode:'new',restoreSaved:true,incoming:true});
   closeModal();
 }
+// ---- Open a diagram from a public GitHub repository (#gh= and "Open from GitHub" in Load JSON) ----
+// The page's only network access, and only when the viewer opens such a URL or presses the button: it downloads that one
+// file from raw.githubusercontent.com (no credentials, no referrer) and sends nothing of the diagrams. The address is
+// rebuilt from the owner, repository and path, so no other host is ever fetched. No token, OAuth or PAT: a file of a
+// private repository answers 404 like a missing one, and the error says that only public repositories can be read.
+const GH_RAW='https://raw.githubusercontent.com/';
+const GH_OWNER=/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/,GH_REPO=/^[A-Za-z0-9._-]{1,100}$/;
+// Accepts https://github.com/<owner>/<repo>/blob|raw/<ref>/<path>, https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>
+// and (for #gh=) <owner>/<repo>/<ref>/<path>, all with <ref> and <path> in the order GitHub uses. A ref with '/' in it
+// (feature/x, refs/heads/main) and HEAD (the default branch) are passed on as they are: raw.githubusercontent.com resolves
+// them. ?query and #anchor (?plain=1, #L10) are dropped. Returns the raw URL, or throws the error list.
+function githubRawUrl(input){
+  const s=String(input==null?'':input).trim();
+  if(!s)throw [T('ghEmpty')];
+  let segs;
+  if(/^[a-z][a-z0-9+.-]*:/i.test(s)){
+    let u;try{u=new URL(s)}catch(e){throw [T('ghBadUrl')]}
+    if(u.protocol!=='https:'||u.username||u.password||u.port)throw [T('ghBadUrl')];
+    const host=u.hostname.toLowerCase();
+    segs=u.pathname.split('/').slice(1);
+    if(host==='github.com'||host==='www.github.com'){
+      if(segs[2]!=='blob'&&segs[2]!=='raw')throw [T('ghBadUrl')];
+      segs.splice(2,1);
+    }else if(host!=='raw.githubusercontent.com')throw [T('ghBadUrl')];
+  }else segs=s.replace(/[?#].*$/,'').replace(/^\/+/,'').split('/');
+  try{segs=segs.map(x=>decodeURIComponent(x))}catch(e){throw [T('ghBadUrl')]}
+  if(segs.length<4||segs.some(x=>x===''||x==='.'||x==='..')||!GH_OWNER.test(segs[0])||!GH_REPO.test(segs[1])||/^\.+$/.test(segs[1]))
+    throw [T('ghBadUrl')];
+  return GH_RAW+segs.map(encodeURIComponent).join('/');
+}
+async function fetchGitHubJson(url){
+  let res;
+  try{res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})}catch(e){throw [T('ghNetwork',url)]}
+  if(res.status===404)throw [T('ghNotFound',url)];
+  if(!res.ok)throw [T('ghHttp',res.status,url)];
+  let text;try{text=await res.text()}catch(e){throw [T('ghNetwork',url)]}
+  try{return JSON.parse(text.replace(/^\uFEFF/,''))}catch(e){throw [T('errParse',e.message)]}
+}
+// Opens the file like #load= (as a new diagram; saved edits of the same id get the notice). Throws the error list.
+async function openFromGitHub(input){loadIncoming(await fetchGitHubJson(githubRawUrl(input)))}
+const mGhUrl=document.getElementById('mGhUrl'),mGhBtn=document.getElementById('mGhBtn');
+let ghBusy=false,ghLoad=Promise.resolve();
+function setGhBusy(b){ghBusy=b;mGhBtn.disabled=b;mGhBtn.textContent=T(b?'mGhBusy':'mGhBtn')}
+mGhBtn.onclick=()=>{
+  if(ghBusy)return;
+  ghLoad=(async()=>{
+    setGhBusy(true);
+    try{await openFromGitHub(mGhUrl.value)}catch(e){showError(T('loadFailGh')+errList(e))}
+    finally{setGhBusy(false)}
+  })();
+};
+mGhUrl.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();mGhBtn.click()}});
 const fileBar=document.getElementById('fileBar'),fbFile=document.getElementById('fbFile'),fbHelp=document.getElementById('fbHelp');
 let fbPath='',fbState='help',fbArg=null,fbStep=null; // fbStep: N of #file=…&step=N, for the file chosen through the bar
 // Each OS's file picker needs a different key to reach a box that takes a pasted path.
@@ -2976,6 +3061,14 @@ async function openFromHash(){
   if(p.load!=null){
     try{loadIncoming(await decodeLoadPayload(decodePart(p.load)))}
     catch(e){showError(T('loadFailUrl')+errList(e));return}
+    if(step!=null)applyUrlStep(step);
+    return;
+  }
+  if(p.gh!=null){
+    // A whole URL may come encoded with encodeURIComponent (https%3A%2F%2F…); the short form keeps its %XX for each part.
+    const v=/^https?%3A/i.test(p.gh)?decodePart(p.gh):p.gh;
+    try{await openFromGitHub(v)}
+    catch(e){showError(T('loadFailGh')+errList(e));return}
     if(step!=null)applyUrlStep(step);
     return;
   }
@@ -3833,7 +3926,7 @@ loadLayerView();
 applyChromeLang();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{render();renderDetail()});
 renderAll();requestAnimationFrame(fit);
-// Resolves once a #load= / #file= fragment present at startup has been handled (tests await it).
+// Resolves once a #load= / #file= / #gh= fragment present at startup has been handled (tests await it).
 let hashLoad=openFromHash();
 </script>
 <script>

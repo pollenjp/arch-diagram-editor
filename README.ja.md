@@ -6,14 +6,14 @@ English: [README.md](README.md)
 
 回路基板風の直交自動配線とマルチレイヤー管理を備えた、外部依存ゼロ・1 ファイル構成のインタラクティブ構成図エディタです。Web アプリを開いて手元の `.json` を読み込むだけで（ファイル選択・ドラッグ＆ドロップ・貼り付け対応）、ブラウザ上でノード配置やレイヤーを対話的に編集し、変更点 Markdown・JSON・SVG・PNG を出力できます。
 
-> **すべてブラウザ内で完結します。** 読み込んだ JSON や編集内容が外部サーバーへ送信されることは一切ありません。エディタ右上の緑の **🔒 LOCAL ONLY** にカーソルを合わせる（フォーカスする・タップする）と、この説明が出ます。
+> **すべてブラウザ内で完結します。** 読み込んだ JSON や編集内容が外部サーバーへ送信されることは一切ありません。ページが外へつなぎに行くのは public な GitHub の repo の図を開くときだけで、そのときもそのファイルを取ってくるだけです。エディタ右上の緑の **🔒 LOCAL ONLY** にカーソルを合わせる（フォーカスする・タップする）と、この説明が出ます。
 
 ![ブラウザ内で完結する構成図エディタ arch-diagram-editor の動作イメージ。手元の JSON から 4 レイヤー構成の EC プラットフォーム図を読み込み、回路基板風の直交自動配線で整えたあと、Order Flow レイヤーを単独表示して対象外ノードを薄くし、接続先の共通ノードに「端点」タグを自動強調して全体表示へ戻る流れ。](docs/images/readme-hero.ja.svg)
 
 ## 主な機能
 
 - **1 ファイル完結・外部依存ゼロ** — エディタ本体は [`index.html`](index.html) 1 ファイルのみ（純 Vanilla HTML/CSS/JS）。GitHub Pages・ローカルの `file://`・JSON 埋め込み HTML のいずれでもそのまま動作します。
-- **手元の JSON の読み込み・保存** — **「JSON を読む」**（ファイル選択・貼り付け）またはキャンバスへの **ドラッグ＆ドロップ** で `.json` を読み込めます。「新しい図として開く」（メタ情報・カスタム `kinds`・差分基準も切替）と「現在の図を上書き」（元の図を維持・`Ctrl+Z` 可）を切り替え可能。**「JSON を出す」** からコピーまたは `.json` 保存できます。
+- **手元の JSON の読み込み・保存** — **「JSON を読む」**（ファイル選択・貼り付け・public な GitHub の repo のファイルの URL）またはキャンバスへの **ドラッグ＆ドロップ** で `.json` を読み込めます。「新しい図として開く」（メタ情報・カスタム `kinds`・差分基準も切替）と「現在の図を上書き」（元の図を維持・`Ctrl+Z` 可）を切り替え可能。**「JSON を出す」** からコピーまたは `.json` 保存できます。
 - **回路基板 (PCB) 風の直交自動配線** — **「配線を整える」**（および **「自動配線」** トグル）で、ノード辺へのピン分散・障害物回避の直交グリッド A* 探索・平行バス分離を自動実行し、箱を貫通しない読みやすい配線に整えます。
 - **箱に重ならない線のラベル** — ラベルは描く字体で幅を測り、線の横に置きます。横の区間なら上か下、縦の区間なら右か左（線と矢じりを隠さない）に、箱・ほかのラベル・グループの題を避けて置きます。自動配線の後もラベルが箱に重なる線は、箱の上・下・横を回る経路を探し直し、ラベルの入るまっすぐな区間を作ります。
 - **マルチレイヤー管理** — 権限・データの流れ・API 呼び出し・監視など複数の観点でノードやエッジを色分け管理できます。単独表示・重ね表示・共通要素の切替・「薄く表示 / 完全に隠す」に対応し、表示中エッジの接続先ノードは **「端点」** として自動強調されます。
@@ -23,7 +23,7 @@ English: [README.md](README.md)
 - **変更点 Markdown & SVG / PNG 書き出し** — 元の図との差分を会話に貼れる Markdown で出力する **「変更点を出す」**、白背景のクリーンな SVG/PNG を保存する **「画像を出す」**（同一 `frame` での before/after 画素一致対応）を備えています。
 - **日英切替対応 (EN / JA)** — `?lang=ja|en`・保存済み設定・ブラウザ言語から自動判定し、画面右上の **LANG** メニュー（`LANG: JA ▾`）からいつでも切り替えられます。`export.sh --compare` が書き出す見比べ用の `compare.html` にも同じメニューがあります。
 - **1 行に収まるツールバー** — ツールバーは折り返しません。入りきらないボタンは右端の **▾** の先にあり、押すと下の行に全部並びます（広げたかどうかはこのブラウザに残ります）。
-- **URL で図を渡して開く** — 図の JSON を持つ script や道具（図の JSON を書いたコーディングエージェントなど）は、URL の fragment（`#load=…`）に図を入れて、読み込んだ状態のエディタを開けます。手元のファイルを指す口（`#file=…`）もあります。fragment はブラウザの外へ出ません。詳しくは「[URL で図を渡して開く](#url-で図を渡して開く)」。
+- **URL で図を渡して開く** — 図の JSON を持つ script や道具（図の JSON を書いたコーディングエージェントなど）は、URL の fragment（`#load=…`）に図を入れて、読み込んだ状態のエディタを開けます。手元のファイルを指す口（`#file=…`）と、public な GitHub の repo のファイルを指す口（`#gh=…`）もあります。fragment はブラウザの外へ出ません。詳しくは「[URL で図を渡して開く](#url-で図を渡して開く)」と「[public な GitHub の repo の図を開く](#public-な-github-の-repo-の図を開く)」。
 - **見本ギャラリー内蔵** — ヘッダーの **「見本を選ぶ…」** から 6 種類の見本図（既定は 13 ノード・4 グループ・21 エッジ・4 レイヤーの EC プラットフォーム）をワンクリックで切り替えられます。**「Web アプリ (手順つき)」** は、写真を 1 枚上げる流れを 6 つの手順で辿る見本です。
 
 ## 使い方
@@ -52,11 +52,13 @@ English: [README.md](README.md)
 | --- | --- |
 | `#load=<payload>` | `<payload>` の図を開きます。`<payload>` は UTF-8 の JSON を gzip し、base64url（RFC 4648 §5。`+` と `/` の代わりに `-` と `_`、`=` の詰め物なし）にしたものです。gzip しない JSON をそのまま base64url にしたものも読めます（手で試すとき用）。 |
 | `#file=<path>` | URL に入りきらない大きな図のための保険です。`<path>` は手元の `.json` ファイルの絶対パスを `encodeURIComponent` したものです。Web ページはパスから手元のファイルを読めないので、エディタは帯 **「このファイルを読む: `<path>`」** を出します。**「パスを写してファイルを選ぶ」** を押すと、パスがクリップボードに写り、ファイル選択が開きます。ファイル選択にパスを貼り、`Enter` を押してください。帯には OS ごとのキーが出ます。Windows では `Alt+N` で **「ファイル名」** の欄に移り、`Ctrl+V` と `Enter` を押します（ファイル選択は、`Ctrl+V` の効かないフォルダの一覧に focus がある状態で開くことがあります）。macOS では `⌘⇧G` で場所の欄を開き、`⌘V` と `Return` を押します。Linux（GTK のファイル選択）では `Ctrl+L` で場所の欄を開き、`Ctrl+V` と `Enter` を押します。Windows のキーは Edge で確かめました。macOS と Linux のキーはそれぞれのファイル選択の一般の手で、まだ確かめていません。そのため帯には、うまくいかなければフォルダを辿るようにも書いています。選んだファイルの名前が URL のパスの名前と違えば帯で知らせますが、読み込みは止めません。 |
-| `#step=<N>` | [手順](docs/json-format.ja.md#手順-steps)のある図を、手順 `N` を開いた状態で開きます。`1` が最初の手順、`0` が全体で、手順のバーと同じ番号です。単独なら今開いている図に効き、`#load=` か `#file=` の後ろに `&` でつなぐと、そこで渡した図に効きます（`#file=` ならファイルを選んだ後）。その図の手順に無い番号なら、位置は変えずにエラーを出します。 |
+| `#gh=<owner>/<repo>/<ref>/<path>` | **public** な GitHub の repo の `.json` を開きます（github.com か raw.githubusercontent.com の URL も可）。ほかと違い、ページが GitHub からそのファイルを取ってきます。詳しくは「[public な GitHub の repo の図を開く](#public-な-github-の-repo-の図を開く)」。 |
+| `#step=<N>` | [手順](docs/json-format.ja.md#手順-steps)のある図を、手順 `N` を開いた状態で開きます。`1` が最初の手順、`0` が全体で、手順のバーと同じ番号です。単独なら今開いている図に効き、`#load=`・`#file=`・`#gh=` の後ろに `&` でつなぐと、そこで渡した図に効きます（`#file=` ならファイルを選んだ後）。その図の手順に無い番号なら、位置は変えずにエラーを出します。 |
 
 ```text
 https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>
 https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=<encodeURIComponent した絶対パス>
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=<owner>/<repo>/<ref>/<path>
 https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>&step=2
 ```
 
@@ -108,6 +110,32 @@ Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=$pat
 ブラウザは長い URL を受けます（Chrome と Edge は 2 MB まで）が、URL をブラウザへ渡すコマンドや OS の API がずっと短く切ることがあります。`#load=` の URL で図が開かなければ `#file=` を使ってください。
 
 > **`#load=` の URL は図そのものです。** URL を人に渡すと図の中身も全部渡り、URL を記録した所（ブラウザの履歴・shell の履歴・チャットのログ）にも残りえます。`#file=` の URL に入るのはパスだけですが、ユーザー名やフォルダ名が分かることはあります。
+
+### public な GitHub の repo の図を開く
+
+**public** な GitHub の repo に置いた図の JSON は、手元に落とさずに URL で開けます。
+
+- エディタから: **「JSON を読む」** → **「GitHub の URL」** に URL を貼る → **「GitHub から開く」**（か `Enter`）。
+- リンクから: `#gh=<owner>/<repo>/<ref>/<path>`（上の表）。図を置いた repo の README などに貼れます。
+
+受ける URL:
+
+| 形 | 例 |
+| --- | --- |
+| `https://github.com/<owner>/<repo>/blob/<ref>/<path>`（GitHub のファイルのページ。`/raw/` も可） | `https://github.com/example/diagrams/blob/main/docs/system.json` |
+| `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` | `https://raw.githubusercontent.com/example/diagrams/main/docs/system.json` |
+| `<owner>/<repo>/<ref>/<path>`（`#gh=` だけ） | `example/diagrams/main/docs/system.json` |
+
+```text
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=example/diagrams/main/docs/system.json
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=example/diagrams/main/docs/system.json&step=2
+https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/example/diagrams/blob/main/docs/system.json
+```
+
+- `<ref>` は branch・tag・commit の SHA で、GitHub の URL と同じ位置に置きます。`HEAD` は既定の branch です。`/` を含む branch 名（`feature/new-flow`）もそのまま使えます。写した URL の末尾の `?plain=1`・`#L10` は無視します。`#gh=` には URL 全体を `encodeURIComponent` したものも置けます。短い形では、空白などの文字は `%20` のように書きます。
+- 読めるのは **public** な repo だけです。エディタは token を送らず、GitHub へのログインも持ちません（OAuth も personal access token も扱いません）。GitHub は private な repo のファイルにも、無いファイルと同じく 404 を返すので、誤りの文は「読めるのは public な repo のファイルだけ」と書き、repo・branch・パスの綴りも確かめるよう促します。
+- 開いた図は `#load=` と同じに扱います。新しい図として開き、同じ `id` の編集が残っていれば帯で選ばせ、`&step=N` も効き、誤りも同じ知らせに出ます。
+- **ページが外へつなぎに行くのはこのときだけです。** `#gh=` か **「GitHub から開く」** のときだけ、ページが `raw.githubusercontent.com` からその 1 つのファイルを取ってきます（cookie も referrer も送りません）。図のデータは送りません。取りに行く先は owner・repo・ref・パスから組み立てるので、ほかの URL は取りに行く前に断ります。その URL を開くかボタンを押すまでは何も取りに行きません。push して数分のうちは、GitHub が前の版を返すことがあります（GitHub 側のキャッシュ）。
 
 ## 図の JSON 形式
 
