@@ -8,10 +8,10 @@ Guidelines for contributors and coding agents working in this repository.
 
 Key paths:
 - `index.html` — Shared editor application (works standalone on GitHub Pages / `file://` and as the build template with `__ARCH_DIAGRAM_JSON__`).
-- `examples/` — Built-in sample diagrams (`ecommerce-layers.json`, `webapp-layers.json`, `webapp.json`, `webapp-before.json`, `webapp-after.json`, `webapp-steps.json`).
+- `examples/` — Built-in sample diagrams (`ecommerce-layers.json`, `webapp-layers.json`, `webapp.json`, `webapp-before.json`, `webapp-after.json`, `webapp-steps.json`, `webapp-layer-pos.json`).
 - `assets/compare.html` — Before/after image comparison viewer template (`__ARCH_COMPARE_IMAGES__`).
 - `scripts/build.sh`, `scripts/build.ps1` — Embed a diagram JSON into `index.html` (must stay byte-identical across Bash and PowerShell).
-- `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter (must stay byte-identical across Bash and PowerShell).
+- `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter, with `--route` / `--write-json` to route edges before exporting and write the bends back (must stay byte-identical across Bash and PowerShell).
 - `scripts/editor-test.js`, `scripts/test.sh` — Headless Chromium end-to-end test suite.
 - `scripts/detail_clicks.py` — Real clicks (DevTools protocol over a pipe, standard library only) on the links and the Run scripts button of HTML descriptions; run by `scripts/test.sh`.
 - `scripts/test_build_ps1.py` — Verifies UTF-8 BOM on `scripts/*.ps1` and validates `examples/*.json`.

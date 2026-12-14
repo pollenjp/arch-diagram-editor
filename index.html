@@ -102,6 +102,8 @@ aside .dfmt select{width:auto;flex:1 1 auto;min-width:0}
 aside textarea.detail-src{min-height:120px}
 aside textarea.mono{font:12px/1.5 ui-monospace,Consolas,monospace}
 aside .detail-hint{color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
+/* An item placed apart from the shared positions in the layer shown alone. */
+aside .lp-own{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:12px;line-height:1.5}
 /* Node description panel: opens right of the canvas only when a node with a description is clicked. */
 #detailPanel{grid-row:4;grid-column:2;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
 #detailPanel[hidden]{display:none}
@@ -243,6 +245,7 @@ svg#cv.panning{cursor:grabbing}
 .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15)}
 #layerBar button.on .ldot{box-shadow:0 0 0 1.5px rgba(255,255,255,.9);border-color:transparent}
 .lcnt{font-size:11px;opacity:.75}
+#layerBar .lb-pos{color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:help}
 .lchk-list{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .lchk{display:flex!important;align-items:center;gap:6px;margin:0!important;color:var(--ink)!important;cursor:pointer;font-size:12px}
 .lchk input{margin:0}
@@ -439,7 +442,8 @@ const I18N={
       'webapp':'Web アプリ (基本)',
       'webapp-before':'Web アプリ (変更前)',
       'webapp-after':'Web アプリ (変更後)',
-      'webapp-steps':'Web アプリ (手順つき)'
+      'webapp-steps':'Web アプリ (手順つき)',
+      'webapp-layer-pos':'Web アプリ (レイヤーごとの配置)'
     },
     hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
     hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
@@ -475,6 +479,7 @@ const I18N={
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
+      +'・レイヤーを 1 つだけ選ぶと、そのレイヤーの配置で描く。そこで動かした箱・グループ・線の関節は、そのレイヤーだけに残る<br>'
       +'・手順 (steps) のある図は、上の手順のバー (◀ ▶・つまみ・← → キー) で 1 つずつ辿れる。手順の本文は図の右に出る<br>'
       +'・「JSON を読む」または .json ファイルのドラッグ＆ドロップで手元の図を読み込める (ブラウザ内で完結し、図のデータを外へ送ることはありません)<br>'
       +'・「JSON を読む」の「GitHub から開く」では、public な GitHub の repo の .json を URL で開ける (そのときだけ、ページが GitHub からそのファイルを取ってくる)<br>'
@@ -490,6 +495,7 @@ const I18N={
     actGroupDup:'中の箱ごと複製', actGroupDel:'グループだけ消す (中の箱は残る)',
     edgeHint:'両端の丸を別の箱へドラッグすると付け替わる。線の上でダブルクリックで関節 (四角) を足し、四角はドラッグで動き、ダブルクリックで外れる',
     groupHint:'右下の角をドラッグで大きさを変える',
+    posItemOwn:l=>`「${l}」のレイヤーでは、全体の配置と違う所に置いています。`, actPosItemReset:'全体の配置に戻す',
     fDetail:'説明 (箱を押すと図の右に開く)', fDetailFmt:'説明の形式', detailFmt:{text:'テキスト',html:'HTML'},
     actShowDetail:'説明の欄で見る',
     detailPhText:'例: 役割・持ち主・手順。改行はそのまま出し、http(s):// の URL は新しいタブで開くリンクにする',
@@ -545,6 +551,9 @@ const I18N={
     lbBaseTip:'レイヤー未指定 (共通) の要素を表示/非表示',
     lbChipTip:'クリック: 切替 (複数重ね可) / ダブルクリック・Alt+クリック: 単独表示',
     lbHiddenTip:'非表示対象の見せ方', lbDim:'薄く表示', lbHide:'完全に隠す', lbMgr:'＋ レイヤー / 管理',
+    lbPos:'このレイヤーの配置',
+    lbPosTip:'レイヤーを 1 つだけ選んでいる間は、そのレイヤーの配置で描きます。ここで動かした箱・グループ・線の関節 (配線を整える・左→右に並べ直すも) は、このレイヤーだけに残り、ほかの見え方は全体の配置のままです。数は、全体の配置と違う所に置いた箱・グループ・線の数です。「完全に隠す」では、このレイヤーで枠を決めていないグループを、見えている箱に合わせて縮めて描きます。',
+    lbPosReset:'全体の配置に戻す', lbPosResetTip:'このレイヤーの配置を消して、全体の配置で描く (Ctrl+Z で戻せる)',
     lChkLabel:'レイヤー (未選択は共通)', lBulkLabel:'レイヤーをまとめて変更',
     lmTitle:'レイヤーの管理', lmEmpty:'レイヤーはまだありません。下から追加してください。',
     lmColorTip:'レイヤーの色', lmNewLabelPh:'新しいレイヤー名 (例: 権限 / データの流れ)', lmNewIdPh:'ID (省略で自動)',
@@ -552,6 +561,7 @@ const I18N={
     lmDupId:id=>`レイヤー ID「${id}」は既にあります`,
     layerSumAll:'表示レイヤー: すべて。',
     layerSumPart:(p,base,hide)=>`表示レイヤー: ${p} (共通: ${base?'ON':'OFF'} / 非表示: ${hide?'完全に隠す':'薄く表示'})。`,
+    layerSumPos:l=>`配置: ${l} のレイヤーの配置。`,
     layerNone:'(なし)',
     diffHeader:'## 構成図の変更案', diffBase:'元の図: ', diffNoTitle:'(題なし)', diffNone:'元の図から変更はありません。',
     diffOutGroup:'(グループの外)', diffNote:' — メモ: ', diffBaseLayer:'共通',
@@ -569,6 +579,7 @@ const I18N={
     diffSecSteps:'手順', diffStepTitle:(a,b)=>`題「${a}」→「${b}」`, diffStepText:'本文を変えた',
     diffStepNodesDel:s=>`箱を外した: ${s}`, diffStepNodesAdd:s=>`箱を足した: ${s}`,
     diffStepEdgesDel:s=>`線を外した: ${s}`, diffStepEdgesAdd:s=>`線を足した: ${s}`, diffStepOrder:'手順の順を変えた',
+    diffPlaceIn:(l,a,b)=>`${l} の配置で置き場所 ${a}→${b}`, diffSecAfterIn:l=>`### 変更後のグループの中身 (${l} の配置)`,
     errTitle:'図の JSON に誤りがあります', errGuide:'図の JSON を直して、HTML を組み直すか再度読み込んでください。',
     errParse:m=>'図の JSON を読めません: '+m,
     errObj:'図の JSON は { … } のオブジェクトにしてください',
@@ -593,9 +604,12 @@ const I18N={
     errStepArr:(id,k)=>`手順「${id}」の ${k} は配列にしてください`,
     errStepNode:(id,r)=>`手順「${id}」の nodes の「${r}」は nodes にありません`,
     errStepEdge:(id,r)=>`手順「${id}」の edges の「${r}」は edges にありません (id の無い線は e0, e1, … です)`,
+    errLayerPosObj:(w,id)=>`${w}「${id}」の layerPos は {"<レイヤーの id>": …} のオブジェクトにしてください`,
+    errLayerPosLayer:(w,id,l)=>`${w}「${id}」の layerPos の「${l}」は layers にありません`,
+    errLayerPosVal:(w,id,l,k)=>`${w}「${id}」の layerPos の「${l}」は ${k==='e'?'{"pts": [{"x", "y"}, …]} の形にしてください':k==='g'?'{"x", "y", "w", "h"} の数にしてください (w・h は省けて、0 より大きく)':'{"x", "y"} の数にしてください'}`,
     whatSteps:'steps (手順) ',
     whatLayers:'layers (レイヤー) ', whatGroups:'groups (グループ) ', whatNodes:'nodes (箱) ', whatEdges:'edges (線) ',
-    whatNode:'箱', whatEdge:'線'
+    whatNode:'箱', whatEdge:'線', whatGroup:'グループ'
   },
   en:{
     appTitle:'Architecture Diagram Editor',
@@ -626,7 +640,8 @@ const I18N={
       'webapp':'Web App (Basic)',
       'webapp-before':'Web App (Before)',
       'webapp-after':'Web App (After)',
-      'webapp-steps':'Web App (With Steps)'
+      'webapp-steps':'Web App (With Steps)',
+      'webapp-layer-pos':'Web App (Per-Layer Positions)'
     },
     hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
     hintConnectSrc:'Click source node (Esc to cancel)',
@@ -663,6 +678,7 @@ const I18N={
       +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
       +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
+      +'• With only one layer selected, the diagram uses that layer\'s own positions: nodes, groups and bends you move there change only in that layer.<br>'
       +'• In a diagram with steps, walk through it one step at a time with the step bar above (◀ ▶, the slider, or ← →); the step text opens right of the diagram.<br>'
       +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
       +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (processed in your browser — nothing is uploaded).<br>'
@@ -679,6 +695,7 @@ const I18N={
     actGroupDup:'Duplicate with nodes', actGroupDel:'Delete group only (keep nodes)',
     edgeHint:'Drag endpoint circles to reconnect. Double-click edge to add a bend point; double-click a bend to remove it.',
     groupHint:'Drag the bottom-right corner to resize.',
+    posItemOwn:l=>`In the layer "${l}", this is placed apart from the shared positions.`, actPosItemReset:'Use shared position',
     fDetail:'Description (opens right of the diagram when the node is clicked)', fDetailFmt:'Description format', detailFmt:{text:'Text',html:'HTML'},
     actShowDetail:'Show description',
     detailPhText:'e.g. role, owner, runbook. Line breaks are kept; http(s):// URLs become links that open in a new tab',
@@ -734,6 +751,9 @@ const I18N={
     lbBaseTip:'Toggle elements without a layer (base)',
     lbChipTip:'Click: toggle (combine multiple) / Double-click or Alt+click: solo',
     lbHiddenTip:'Display mode for inactive items', lbDim:'Dim', lbHide:'Hide', lbMgr:'+ Layers / Manage',
+    lbPos:'This layer\'s positions',
+    lbPosTip:'While only one layer is selected, the diagram is drawn with that layer\'s own positions. Nodes, groups and bends you move here (also with Auto-route and Layout L→R) change only in this layer; other views keep the shared positions. The number counts the nodes, groups and edges placed apart from the shared positions. With "Hide", groups without their own frame in this layer shrink to the nodes they show.',
+    lbPosReset:'Use shared positions', lbPosResetTip:'Drop this layer\'s own positions and draw it with the shared ones (Ctrl+Z to undo)',
     lChkLabel:'Layers (unchecked = base)', lBulkLabel:'Set layers for all',
     lmTitle:'Manage Layers', lmEmpty:'No layers yet. Add one below.',
     lmColorTip:'Layer color', lmNewLabelPh:'New layer name (e.g. Auth / Data Flow)', lmNewIdPh:'ID (auto if empty)',
@@ -741,6 +761,7 @@ const I18N={
     lmDupId:id=>`Layer ID "${id}" already exists`,
     layerSumAll:'Visible layers: All.',
     layerSumPart:(p,base,hide)=>`Visible layers: ${p} (Base: ${base?'ON':'OFF'} / Hidden: ${hide?'Hide':'Dim'}).`,
+    layerSumPos:l=>`Positions: those of the layer "${l}".`,
     layerNone:'(none)',
     diffHeader:'## Architecture Diagram Changes', diffBase:'Base diagram: ', diffNoTitle:'(untitled)', diffNone:'No changes from the base diagram.',
     diffOutGroup:'(outside groups)', diffNote:' — Note: ', diffBaseLayer:'Base',
@@ -758,6 +779,7 @@ const I18N={
     diffSecSteps:'Steps', diffStepTitle:(a,b)=>`Title "${a}" → "${b}"`, diffStepText:'text changed',
     diffStepNodesDel:s=>`nodes removed: ${s}`, diffStepNodesAdd:s=>`nodes added: ${s}`,
     diffStepEdgesDel:s=>`edges removed: ${s}`, diffStepEdgesAdd:s=>`edges added: ${s}`, diffStepOrder:'step order changed',
+    diffPlaceIn:(l,a,b)=>`Group in the positions of ${l}: ${a} → ${b}`, diffSecAfterIn:l=>`### Groups After Changes (positions of ${l})`,
     errTitle:'Invalid Diagram JSON', errGuide:'Fix the diagram JSON and rebuild or reload it.',
     errParse:m=>'Failed to parse diagram JSON: '+m,
     errObj:'Diagram JSON must be an object { … }',
@@ -782,9 +804,12 @@ const I18N={
     errStepArr:(id,k)=>`Step "${id}": "${k}" must be an array`,
     errStepNode:(id,r)=>`Step "${id}": node "${r}" is not defined in "nodes"`,
     errStepEdge:(id,r)=>`Step "${id}": edge "${r}" is not defined in "edges" (edges without an id are e0, e1, …)`,
+    errLayerPosObj:(w,id)=>`${w} "${id}": "layerPos" must be an object {"<layer id>": …}`,
+    errLayerPosLayer:(w,id,l)=>`${w} "${id}": layerPos layer "${l}" is not defined in "layers"`,
+    errLayerPosVal:(w,id,l,k)=>`${w} "${id}": layerPos "${l}" must be ${k==='e'?'{"pts": [{"x", "y"}, …]}':k==='g'?'numbers {"x", "y", "w", "h"} (w and h optional, greater than 0)':'numbers {"x", "y"}'}`,
     whatSteps:'steps',
     whatLayers:'layers', whatGroups:'groups', whatNodes:'nodes', whatEdges:'edges',
-    whatNode:'Node', whatEdge:'Edge'
+    whatNode:'Node', whatEdge:'Edge', whatGroup:'Group'
   }
 };
 function detectLang(){
@@ -1073,6 +1098,50 @@ const SAMPLES=[
         {id:'data',title:'Where the data lives',text:'cache: sessions only; losing it signs people out, nothing more.\ndatabase: one row per photo.\nobject storage: the image files (originals and thumbnails).',nodes:['cache','db','store']}
       ]
     }
+  },
+  {
+    id:'webapp-layer-pos',
+    data:{
+      id:'example-webapp-layer-pos',
+      title:'架空の Web アプリ (レイヤーごとの配置)',
+      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+      layout:'keep',
+      layers:[
+        {id:'req',label:'リクエストの流れ',color:'#2563eb'},
+        {id:'jobs',label:'非同期の処理',color:'#16a34a'}
+      ],
+      groups:[
+        {id:'g-edge',label:'入口',x:280,y:20,w:230,h:295},
+        {id:'g-app',label:'アプリ',x:580,y:20,w:230,h:295,layerPos:{jobs:{x:580,y:140,w:230,h:125}}},
+        {id:'g-async',label:'非同期',x:880,y:20,w:230,h:295,layerPos:{jobs:{x:880,y:140,w:460,h:125}}},
+        {id:'g-data',label:'データ',x:1180,y:20,w:230,h:295,layerPos:{jobs:{x:1410,y:140,w:230,h:210}}},
+        {id:'g-ext',label:'外部',x:1480,y:20,w:230,h:295,layerPos:{jobs:{x:1110,y:300,w:230,h:125}}}
+      ],
+      nodes:[
+        {id:'user',label:'ブラウザ',kind:'actor',x:40,y:145,h:44,layers:['req']},
+        {id:'cdn',label:'CDN',sub:'静的ファイル',kind:'entry',x:310,y:60,layers:['req']},
+        {id:'web',label:'web',sub:'画面 (SSR)',kind:'service',x:610,y:60,layers:['req']},
+        {id:'api',label:'api',sub:'REST API',kind:'service',x:610,y:145,layers:['req','jobs'],layerPos:{jobs:{x:610,y:180}}},
+        {id:'worker',label:'worker',sub:'非同期ワーカー',kind:'job',x:610,y:230,layers:['jobs'],layerPos:{jobs:{x:1140,y:180}}},
+        {id:'queue',label:'queue',sub:'ジョブキュー',kind:'job',x:910,y:60,layers:['jobs'],layerPos:{jobs:{x:910,y:180}}},
+        {id:'cache',label:'cache',sub:'セッション',kind:'db',x:1210,y:60,layers:['req']},
+        {id:'db',label:'database',sub:'RDB',kind:'db',x:1210,y:145,layers:['req','jobs'],layerPos:{jobs:{x:1440,y:180}}},
+        {id:'storage',label:'object storage',sub:'ファイル',kind:'db',x:1210,y:230,layers:['jobs'],layerPos:{jobs:{x:1440,y:265}}},
+        {id:'mail',label:'メール送信 API',sub:'外部 SaaS',kind:'ai',x:1510,y:60,layers:['jobs'],layerPos:{jobs:{x:1140,y:340}}}
+      ],
+      edges:[
+        {id:'e-https',from:'user',to:'cdn',label:'HTTPS',layers:['req'],pts:[{x:273,y:167},{x:273,y:90}]},
+        {id:'e-page',from:'cdn',to:'web',label:'画面',layers:['req']},
+        {id:'e-call',from:'web',to:'api',label:'API 呼び出し',layers:['req']},
+        {id:'e-session',from:'api',to:'cache',label:'セッション',layers:['req'],pts:[{x:1156,y:175},{x:1156,y:90}]},
+        {id:'e-rw',from:'api',to:'db',label:'読み書き',layers:['req'],pts:[{x:1168,y:193},{x:1168,y:166}]},
+        {id:'e-enqueue',from:'api',to:'queue',label:'ジョブを積む',layers:['jobs'],pts:[{x:863,y:157},{x:863,y:81}],layerPos:{jobs:{pts:[]}}},
+        {id:'e-dequeue',from:'queue',to:'worker',label:'取り出す',layers:['jobs'],pts:[{x:898,y:99},{x:898,y:166},{x:827,y:166},{x:827,y:242}],layerPos:{jobs:{pts:[]}}},
+        {id:'e-result',from:'worker',to:'db',label:'結果を書く',layers:['jobs'],pts:[{x:1156,y:266},{x:1156,y:201},{x:1198,y:201},{x:1198,y:184}],layerPos:{jobs:{pts:[{x:1375,y:201}]}}},
+        {id:'e-file',from:'worker',to:'storage',label:'ファイルを置く',layers:['jobs'],pts:[{x:995,y:278}],layerPos:{jobs:{pts:[{x:1393,y:219},{x:1393,y:295}]}}},
+        {id:'e-notify',from:'worker',to:'mail',label:'通知を送る',layers:['jobs'],pts:[{x:1168,y:254},{x:1168,y:215},{x:1463,y:215},{x:1463,y:90}],layerPos:{jobs:{pts:[]}}}
+      ]
+    }
   }
 ];
 
@@ -1144,6 +1213,26 @@ function normDetail(n,r,id,errs){
   const f=n.detailFormat;
   if(f!=null&&f!==''&&f!=='text'){if(f==='html')r.detailFormat='html';else errs.push(T('errDetailFormat',id,JSON.stringify(f)))}
 }
+// Per-layer positions (optional on nodes, groups and edges): layerPos maps a layer id to where the item sits while that
+// layer is shown alone — { x, y } for a node, { x, y, w, h } for a group (w / h left out: the group's own size) and
+// { pts } for an edge (its bends; [] for none). Only valid entries stay and an item without any keeps no layerPos key, so
+// a diagram without it normalizes exactly as before (same saved-edits base). k: 'n' node, 'g' group, 'e' edge.
+function normLayerPos(raw,what,id,lIds,errs,k){
+  if(raw==null)return null;
+  if(typeof raw!=='object'||Array.isArray(raw)){errs.push(T('errLayerPosObj',what,id));return null}
+  const out={},pt=p=>!!p&&isNum(p.x)&&isNum(p.y);
+  Object.keys(raw).forEach(lid=>{
+    const v=raw[lid],bad=()=>errs.push(T('errLayerPosVal',what,id,lid,k));
+    if(!lIds.has(lid)){errs.push(T('errLayerPosLayer',what,id,lid));return}
+    if(!v||typeof v!=='object'||Array.isArray(v)){bad();return}
+    if(k==='e'){if(!Array.isArray(v.pts)||!v.pts.every(pt)){bad();return}out[lid]={pts:v.pts.map(p=>({x:p.x,y:p.y}))};return}
+    if(!pt(v)){bad();return}
+    const r={x:v.x,y:v.y};
+    if(k==='g')for(const s of ['w','h']){if(v[s]==null)continue;if(!isNum(v[s])||v[s]<=0){bad();return}r[s]=v[s]}
+    out[lid]=r;
+  });
+  return Object.keys(out).length?out:null;
+}
 // Steps (optional, top level): a walk through the diagram, one step at a time. Each step keeps all five keys (id, title,
 // text, nodes, edges) so its shape is fixed; repeated references count once. An empty list or none at all gives null,
 // so a diagram without steps normalizes exactly as before (same saved-edits base). nIds / eIds: the node and edge ids
@@ -1186,15 +1275,18 @@ function normalize(d,kinds){
   const dup=(arr,what)=>{const seen=new Set();arr.forEach((o,i)=>{if(!o.id)errs.push(T('errNoId',what,i+1));else if(seen.has(o.id))errs.push(T('errDupId',what,o.id));seen.add(o.id)})};
   dup(layers,T('whatLayers'));
   const lIds=new Set(layers.map(l=>l.id));
-  const groups=(d.groups||[]).map(g=>({id:String(g.id??''),label:String(g.label??''),x:g.x,y:g.y,w:isNum(g.w)?g.w:400,h:isNum(g.h)?g.h:160,note:String(g.note??'')}));
+  const groups=(d.groups||[]).map(g=>{const r={id:String(g.id??''),label:String(g.label??''),x:g.x,y:g.y,w:isNum(g.w)?g.w:400,h:isNum(g.h)?g.h:160,note:String(g.note??'')};
+    const lp=normLayerPos(g.layerPos,T('whatGroup'),r.id,lIds,errs,'g');if(lp)r.layerPos=lp;return r});
   const nodes=d.nodes.map(n=>{const id=String(n.id??'');const r={id,label:String(n.label??n.id??''),sub:String(n.sub??''),kind:String(n.kind??Object.keys(kinds)[0]),
     x:n.x,y:n.y,w:isNum(n.w)?n.w:W,h:isNum(n.h)?n.h:H,group:n.group==null?null:String(n.group),
     status:isStatus(n.status)?n.status:'keep',note:String(n.note??'')};
-    const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;normDetail(n,r,id,errs);return r});
+    const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;
+    const lp=normLayerPos(n.layerPos,T('whatNode'),id,lIds,errs,'n');if(lp)r.layerPos=lp;normDetail(n,r,id,errs);return r});
   const edges=(d.edges||[]).map((e,i)=>{const o=Array.isArray(e)?{from:e[0],to:e[1],label:e[2],dashed:e[3]}:(e||{});
     const r={id:String(o.id??'e'+i),from:String(o.from??''),to:String(o.to??''),label:String(o.label??''),dashed:!!o.dashed,status:isStatus(o.status)?o.status:'keep',note:String(o.note??'')};
     if(Array.isArray(o.pts)&&o.pts.every(p=>p&&isNum(p.x)&&isNum(p.y)))r.pts=o.pts.map(p=>({x:p.x,y:p.y}));
-    const ls=normItemLayers(o.layers,T('whatEdge'),r.id,lIds,errs);if(ls)r.layers=ls;return r});
+    const ls=normItemLayers(o.layers,T('whatEdge'),r.id,lIds,errs);if(ls)r.layers=ls;
+    const lp=normLayerPos(o.layerPos,T('whatEdge'),r.id,lIds,errs,'e');if(lp)r.layerPos=lp;return r});
   dup(groups,T('whatGroups'));dup(nodes,T('whatNodes'));dup(edges,T('whatEdges'));
   const gIds=new Set(groups.map(g=>g.id)),nIds=new Set(nodes.map(n=>n.id));
   nodes.forEach(n=>{if(!kinds[n.kind])errs.push(T('errKindUnknown',n.id,n.kind,Object.keys(kinds).join(', ')));
@@ -1214,6 +1306,8 @@ function normalize(d,kinds){
     layoutLR(st,{order:'array',member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
   }
   nodes.forEach(n=>delete n.group);
+  // A group's rect in a layer takes the group's own size where it leaves w / h out (known only after the layout).
+  groups.forEach(g=>{if(g.layerPos)Object.values(g.layerPos).forEach(p=>{if(p.w==null)p.w=g.w;if(p.h==null)p.h=g.h})});
   return st;
 }
 function containing(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;return st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0]||null}
@@ -1247,7 +1341,9 @@ function diagramName(meta){return meta.id||meta.title||'default'}
 function storageKeyFor(meta){return 'arch-diagram-editor:'+diagramName(meta)}
 function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
 
-let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='';
+// S: the diagram being edited, its items at the positions of the view on screen (see "Per-layer positions"); MAT: what
+// takes them back out to the shared positions and layerPos (null while the view draws the shared positions).
+let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
 const kindsStyleEl=document.createElement('style');
 kindsStyleEl.id='kinds-style';
 document.head.appendChild(kindsStyleEl);
@@ -1281,9 +1377,9 @@ let view={x:0,y:0,k:1}, sel=null, connectMode=false, connectSrc=null, autoRoute=
 const cv=document.getElementById('cv'), panel=document.getElementById('panel'), hint=document.getElementById('hint');
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:S}))}catch(e){}pruneScriptPermissions()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:canonical()}))}catch(e){}pruneScriptPermissions()}
 function newId(p){const used=new Set([...S.nodes,...S.edges,...S.groups].map(o=>o.id));let id;do{id=p+(seq++)}while(used.has(id));return id}
-function push(){hist.push(JSON.stringify(S)); if(hist.length>200)hist.shift()}
+function push(){hist.push(JSON.stringify(canonical())); if(hist.length>200)hist.shift()}
 function undo(){if(!hist.length)return; S=JSON.parse(hist.pop()); if(!Array.isArray(S.layers))S.layers=[];
   syncLayerView();
   if(sel&&sel.t==='m')setNodes(new Set([...multi].filter(nodeById))); else if(sel&&!find(sel))sel=null; renderAll()}
@@ -1298,10 +1394,12 @@ function cssv(v){return getComputedStyle(document.documentElement).getPropertyVa
 
 function toWorld(ev){const r=cv.getBoundingClientRect();return {x:(ev.clientX-r.left)/view.k+view.x,y:(ev.clientY-r.top)/view.k+view.y}}
 function applyView(){const r=cv.getBoundingClientRect();cv.setAttribute('viewBox',`${view.x} ${view.y} ${r.width/view.k} ${r.height/view.k}`)}
+// Fits what the view draws (what the layer filter hides does not count).
 function fit(){
-  const xs=[],ys=[];[...S.nodes,...S.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
+  syncPos();
+  const lv=curLv(),d=drawnOf(S,lv),xs=[],ys=[];[...d.nodes,...d.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
   if(!xs.length){view={x:0,y:0,k:1};applyView();return}
-  const pad=40,b=withLabels({x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad},S,8);
+  const pad=40,b=withLabels({x0:Math.min(...xs)-pad,y0:Math.min(...ys)-pad,x1:Math.max(...xs)+pad,y1:Math.max(...ys)+pad},S,8,lv);
   const r=cv.getBoundingClientRect(),minx=b.x0,miny=b.y0,w=b.x1-minx,h=b.y1-miny;
   view.k=Math.min(r.width/w,r.height/h,1.4); view.x=minx-(r.width/view.k-w)/2; view.y=miny-(r.height/view.k-h)/2; applyView();
 }
@@ -2034,6 +2132,10 @@ function routeEdges(st,sides){
         let start=c0-span/2;
         if(start<minFree)start=minFree;
         if(start+span>maxFree)start=maxFree-span;
+        // A box that reaches over the middle of the bus counts for neither bound above, so spreading could push a segment
+        // into it: then the bus stays as it is (no segment moves into a box it did not already run through).
+        const inBox=(s,c)=>nodes.some(n=>isV?c>n.x&&c<n.x+n.w&&s.hi>n.y&&s.lo<n.y+n.h:c>n.y&&c<n.y+n.h&&s.hi>n.x&&s.lo<n.x+n.w);
+        if(grp.some((s,k)=>{const nc=Math.round(start+gap*k);return nc!==s.coord&&inBox(s,nc)&&!inBox(s,s.coord)}))continue;
         grp.forEach((s,k)=>{
           const nc=Math.round(start+gap*k);
           if(nc!==s.coord)movedAny=true;
@@ -2071,7 +2173,117 @@ function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((p.x-
 function bendsOf(ids){return S.edges.filter(e=>e.pts&&e.pts.length&&ids.has(e.from)&&ids.has(e.to)).map(e=>({e,orig:clone(e.pts)}))}
 function shiftBends(list,dx,dy){list.forEach(b=>{b.e.pts=b.orig.map(p=>({x:p.x+dx,y:p.y+dy}))})}
 
+// ---- Per-layer positions (layerPos) ----
+// A view that shows exactly one layer (its chip alone, with or without the common items; export.sh --layers <id>) draws
+// that layer's positions: an item with layerPos[<id>] sits there, every other item at its shared position (x, y, w, h,
+// pts). Every other view (all layers, two or more, the common items only) draws the shared positions. With "Hide", the
+// groups without their own rect in the layer wrap the nodes they show (fitGroups).
+// The editor puts the positions of the view on screen into the items themselves (materializePos), so that drawing,
+// dragging, routing and Layout L→R work as they do with the shared positions, and takes them back out (foldPos) before
+// anything leaves the editor: saving, the undo history, Export JSON, Export Diff (canonical()).
+function posLayerOf(st,lv){
+  const v=normalizeVisOpt(st,lv);if(!v||v.active.size!==1)return null;
+  const id=[...v.active][0];return (st.layers||[]).some(l=>l.id===id)?id:null;
+}
+function posKey(st,lv){const P=posLayerOf(st,lv);if(!P)return null;const v=normalizeVisOpt(st,lv);return P+'\n'+(v.showBase?1:0)+'\n'+v.hiddenMode}
+const rectVal=o=>({x:o.x,y:o.y,w:o.w,h:o.h});
+const ptsOf=e=>e.pts&&e.pts.length?clone(e.pts):null;
+const sameVal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Puts the positions of view lv into st (in place). Returns what foldPos() needs to take them out again, or null when lv
+// draws the shared positions (st stays as it is).
+function materializePos(st,lv){
+  const P=posLayerOf(st,lv);if(!P)return null;
+  const v=normalizeVisOpt(st,lv);
+  const m={st,P,key:posKey(st,lv),lv:v,fit:v.hiddenMode==='hide',fitted:new Set(),
+    base:{n:new Map(),g:new Map(),e:new Map()},eff:{n:new Map(),g:new Map(),e:new Map()}};
+  st.nodes.forEach(n=>{m.base.n.set(n.id,{x:n.x,y:n.y});const o=n.layerPos&&n.layerPos[P];if(o){n.x=o.x;n.y=o.y}});
+  st.groups.forEach(g=>{m.base.g.set(g.id,rectVal(g));const o=g.layerPos&&g.layerPos[P];if(o)Object.assign(g,rectVal(o));else if(m.fit)m.fitted.add(g.id)});
+  st.edges.forEach(e=>{m.base.e.set(e.id,e.pts?clone(e.pts):undefined);const o=e.layerPos&&e.layerPos[P];if(o){if(o.pts.length)e.pts=clone(o.pts);else delete e.pts}});
+  if(m.fit)fitGroups(st,m);
+  st.nodes.forEach(n=>m.eff.n.set(n.id,{x:n.x,y:n.y}));
+  st.groups.forEach(g=>m.eff.g.set(g.id,rectVal(g)));
+  st.edges.forEach(e=>m.eff.e.set(e.id,ptsOf(e)));
+  return m;
+}
+// The groups of m.fitted (no rect of their own in the layer, in a view that hides the rest): each wraps the nodes it shows,
+// and the shown groups inside it, with the margins of "Wrap in group" (30px at the sides, 40px above for the title, 25px
+// below), never past its shared rect. A group that shows nothing keeps its shared rect (the layer filter then hides it or,
+// with no node at all, shows it with the common items as before). Inner groups go first.
+function fitGroups(st,m){
+  const vis=computeVisibility(st,m.lv),shown=n=>{const v=vis.nodes.get(n.id);return v==='normal'||v==='context'};
+  const inR=(n,r)=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;return cx>r.x&&cx<r.x+r.w&&cy>r.y&&cy<r.y+r.h};
+  const within=(c,r)=>c.x>=r.x&&c.y>=r.y&&c.x+c.w<=r.x+r.w&&c.y+c.h<=r.y+r.h;
+  st.groups.filter(g=>m.fitted.has(g.id)).map(g=>({g,b:m.base.g.get(g.id)})).sort((p,q)=>p.b.w*p.b.h-q.b.w*q.b.h).forEach(({g,b})=>{
+    const xs=[],ys=[];
+    st.nodes.forEach(n=>{if(shown(n)&&inR(n,b)){xs.push(n.x,n.x+n.w);ys.push(n.y,n.y+n.h)}});
+    if(xs.length)st.groups.forEach(c=>{if(c!==g&&within(c,b)&&st.nodes.some(n=>shown(n)&&inR(n,c))){xs.push(c.x,c.x+c.w);ys.push(c.y,c.y+c.h)}});
+    if(!xs.length){Object.assign(g,b);return}
+    const x0=Math.max(b.x,Math.min(...xs)-30),y0=Math.max(b.y,Math.min(...ys)-40),x1=Math.min(b.x+b.w,Math.max(...xs)+30),y1=Math.min(b.y+b.h,Math.max(...ys)+25);
+    g.x=x0;g.y=y0;g.w=Math.max(1,x1-x0);g.h=Math.max(1,y1-y0);
+  });
+}
+// While a view stays on screen, a group still at its fitted rect follows the nodes it shows (moved, made, deleted, put
+// into another layer). A group moved or resized in the view stays where it was put (foldPos gives it to the layer).
+function refitGroups(st,m){
+  const ids=new Set(st.groups.map(g=>g.id));
+  st.groups.forEach(g=>{if(m.fitted.has(g.id)&&!sameVal(rectVal(g),m.eff.g.get(g.id)))m.fitted.delete(g.id)});
+  [...m.fitted].forEach(id=>{if(!ids.has(id))m.fitted.delete(id)});
+  fitGroups(st,m);
+  st.groups.forEach(g=>{if(m.fitted.has(g.id))m.eff.g.set(g.id,rectVal(g))});
+}
+// Takes the positions of view m out of st (in place) and returns st. What changed in the view since materializePos (or a
+// group's last refit) becomes the item's layerPos[P], or stops being one where it is back at the shared position; the
+// items get their shared positions back. An item made in the view keeps where it is as its shared position.
+function foldPos(st,m){
+  const P=m.P;
+  const put=(o,val,base)=>{
+    if(sameVal(val,base)){if(o.layerPos){delete o.layerPos[P];if(!Object.keys(o.layerPos).length)delete o.layerPos}}
+    else{o.layerPos=o.layerPos||{};o.layerPos[P]=val}};
+  st.nodes.forEach(n=>{const b=m.base.n.get(n.id);if(!b)return;const cur={x:n.x,y:n.y};
+    if(!sameVal(cur,m.eff.n.get(n.id)))put(n,cur,b);
+    n.x=b.x;n.y=b.y});
+  st.groups.forEach(g=>{const b=m.base.g.get(g.id);if(!b)return;const cur=rectVal(g);
+    if(!sameVal(cur,m.eff.g.get(g.id)))put(g,cur,b);
+    Object.assign(g,b)});
+  st.edges.forEach(e=>{if(!m.base.e.has(e.id))return;const b=m.base.e.get(e.id),cur=ptsOf(e);
+    if(!sameVal(cur,m.eff.e.get(e.id)))put(e,{pts:cur||[]},{pts:b&&b.length?b:[]});
+    if(b)e.pts=clone(b);else delete e.pts});
+  return st;
+}
+function curLv(){return S.layers.length?layerView:null}
+// Makes S hold the positions of the view on screen. render() calls it first; so does whatever reads positions before.
+function syncPos(){
+  if(MAT&&MAT.st!==S)MAT=null; // S was replaced (Ctrl+Z, loading, reset): it holds the shared positions
+  const lv=curLv(),key=posKey(S,lv);
+  if(MAT&&MAT.key===key){if(MAT.fit)refitGroups(S,MAT);return}
+  if(MAT)foldPos(S,MAT);
+  MAT=key?materializePos(S,lv):null;
+}
+// Gives S its shared positions back (before a change to which layers or items own positions); the next render puts the
+// positions of the view back.
+function flushPos(){if(MAT&&MAT.st===S)foldPos(S,MAT);MAT=null}
+// S with the shared positions and layerPos (a copy while a layer's positions are on screen).
+function canonical(){return MAT&&MAT.st===S?foldPos(clone(S),MAT):S}
+// Whether item o (k: 'n', 'g', 'e') of S sits apart from its shared position in the layer of the view on screen.
+function posApart(k,o){
+  if(!MAT||MAT.st!==S||!MAT.base[k].has(o.id))return false;
+  const cur=k==='n'?{x:o.x,y:o.y}:k==='g'?rectVal(o):ptsOf(o),b=MAT.base[k].get(o.id),base=k==='e'?(b&&b.length?b:null):b;
+  if(!sameVal(cur,MAT.eff[k].get(o.id)))return !sameVal(cur,base);
+  return !!(o.layerPos&&o.layerPos[MAT.P]);
+}
+function dropLayerPos(o,id){if(o.layerPos){delete o.layerPos[id];if(!Object.keys(o.layerPos).length)delete o.layerPos}}
+// The part of st that view lv draws as itself (normal and endpoint nodes, normal edges, shown groups), sharing the item
+// objects with st. Auto-routing and Layout L→R in a single-layer view arrange only that part, into the layer's positions;
+// in other views they work on the whole diagram, as the shared positions serve every view.
+function shownPart(st,lv){
+  const vis=computeVisibility(st,normalizeVisOpt(st,lv)),ok=v=>v==='normal'||v==='context';
+  return {nodes:st.nodes.filter(n=>ok(vis.nodes.get(n.id))),groups:st.groups.filter(g=>vis.groups.get(g.id)==='normal'),edges:st.edges.filter(e=>vis.edges.get(e.id)==='normal')};
+}
+function routeView(st,lv){if(posLayerOf(st,lv))autoRouteEdges(shownPart(st,lv));else autoRouteEdges(st);return st}
+function layoutView(st,lv){if(posLayerOf(st,lv))layoutLR(shownPart(st,lv));else layoutLR(st);return st}
+
 function render(){
+  syncPos();
   cv.innerHTML='';
   const vis=computeVisibility(S,S.layers.length?layerView:null);
   const defs=el('defs',{},cv);
@@ -2179,6 +2391,9 @@ function syncDetailEditor(o){
 }
 // Only non-default values stay on the node (same shape as normDetail), so a cleared description leaves no trace.
 function tidyDetail(o){if(!o.detail)delete o.detail;if(o.detailFormat!=='html')delete o.detailFormat}
+const layerLabelOf=id=>(S.layers||[]).find(l=>l.id===id)?.label||id;
+// In a single-layer view: says that the item sits apart from its shared position there, with a button to put it back.
+function posItemHtml(k,o){return posApart(k,o)?`<div class="lp-own"><span>${esc(T('posItemOwn',layerLabelOf(MAT.P)))}</span><button data-act="posReset">${esc(T('actPosItemReset'))}</button></div>`:''}
 function renderPanel(){
   if(sel&&sel.t==='m'){
     panel.innerHTML=`<h2>${esc(T('multiTitle',multi.size))}</h2>
@@ -2196,7 +2411,7 @@ function renderPanel(){
     <label>${esc(T('fSub'))}</label><textarea data-f="sub">${esc(o.sub)}</textarea>
     <label>${esc(T('fKind'))}</label><select data-f="kind">${optKinds(o.kind)}</select>
     <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
-    ${layerCheckHtml(o.layers)}
+    ${layerCheckHtml(o.layers)}${posItemHtml('n',o)}
     <label>${esc(T('fNoteNode'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
     ${detailEditorHtml(o)}
     <div class="row"><button data-act="connectFrom">${esc(T('actConnectFrom'))}</button><button data-act="dup">${esc(T('actDup'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
@@ -2206,7 +2421,7 @@ function renderPanel(){
     <label>${esc(T('fEdgeLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
     <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
     <label><input type="checkbox" data-f="dashed"${o.dashed?' checked':''}> ${esc(T('fDashed'))}</label>
-    ${layerCheckHtml(o.layers)}
+    ${layerCheckHtml(o.layers)}${posItemHtml('e',o)}
     <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
     <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('edgeHint'))}</div>
     ${(o.pts&&o.pts.length)?`<div class="row"><button data-act="straight">${esc(T('actStraight'))}</button></div>`:''}
@@ -2214,7 +2429,7 @@ function renderPanel(){
   }else{
     panel.innerHTML=`<h2>${esc(T('groupTitle'))}</h2>
     <label>${esc(T('fLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
-    <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>${posItemHtml('g',o)}
     <div class="row"><button data-act="dup">${esc(T('actGroupDup'))}</button><button data-act="del">${esc(T('actGroupDel'))}</button></div>
     <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('groupHint'))}</div>${legend()}`;
   }
@@ -2312,7 +2527,7 @@ function setLang(next){
 function renderAll(){clampStep();render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
 
 let fieldSnap=null;
-panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(S):null});
+panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(canonical()):null});
 function pushFieldSnap(){if(fieldSnap){hist.push(fieldSnap);if(hist.length>200)hist.shift();fieldSnap=null}}
 function afterField(f,o){
   if(f==='detail'||f==='detailFormat'){tidyDetail(o);syncDetailEditor(o)}
@@ -2328,11 +2543,12 @@ panel.addEventListener('change',e=>{const b=e.target.dataset.bulk;
 panel.addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const o=find(sel);
   if(a==='showDetail'&&o)openDetail(o.id);
   if(a==='del')delSel();
-  if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)autoRouteEdges(S);renderAll()}
+  if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)routeView(S,curLv());renderAll()}
   if(a==='dup')duplicate();
   if(a==='wrap')wrapGroup();
   if(a==='straight'){push();delete o.pts;renderAll()}
   if(a==='connectFrom'){connectMode=true;connectSrc=o.id;render()}
+  if(a==='posReset'&&o&&MAT){const P=MAT.P;push();flushPos();dropLayerPos(o,P);renderAll()}
 });
 function duplicate(){
   let ids=[...selNodes()], groups=[], dx=30, dy=30;
@@ -2344,23 +2560,24 @@ function duplicate(){
     dx=right+70-g.x; dy=0;}
   if(!ids.length&&!groups.length)return;
   push();
-  const map={};
-  ids.forEach(id=>{const n=nodeById(id),c={...clone(n),id:newId('n'),x:n.x+dx,y:n.y+dy,status:'new'};map[id]=c.id;S.nodes.push(c)});
-  S.edges.filter(e=>map[e.from]&&map[e.to]).forEach(e=>{const c={...clone(e),id:newId('e'),from:map[e.from],to:map[e.to],status:'new'};
+  // A copy sits where it was made in every view: the positions of the layers do not come along.
+  const map={},noPos=c=>{delete c.layerPos;return c};
+  ids.forEach(id=>{const n=nodeById(id),c=noPos({...clone(n),id:newId('n'),x:n.x+dx,y:n.y+dy,status:'new'});map[id]=c.id;S.nodes.push(c)});
+  S.edges.filter(e=>map[e.from]&&map[e.to]).forEach(e=>{const c=noPos({...clone(e),id:newId('e'),from:map[e.from],to:map[e.to],status:'new'});
     if(c.pts)c.pts=c.pts.map(q=>({x:q.x+dx,y:q.y+dy}));S.edges.push(c)});
   let gsel=null;
-  groups.forEach((o,i)=>{const c={...clone(o),id:newId('g'),x:o.x+dx,y:o.y+dy,label:i===0?o.label+T('copySuffix'):o.label};S.groups.push(c);if(i===0)gsel=c.id});
+  groups.forEach((o,i)=>{const c=noPos({...clone(o),id:newId('g'),x:o.x+dx,y:o.y+dy,label:i===0?o.label+T('copySuffix'):o.label});S.groups.push(c);if(i===0)gsel=c.id});
   if(gsel)sel={t:'g',id:gsel};else setNodes(new Set(Object.values(map)));
-  if(autoRoute)autoRouteEdges(S);
+  if(autoRoute)routeView(S,curLv());
   renderAll(); if(gsel)fit();
 }
 function delSel(){
-  if(sel&&sel.t==='m'){push();S.nodes=S.nodes.filter(n=>!multi.has(n.id));S.edges=S.edges.filter(e=>!multi.has(e.from)&&!multi.has(e.to));pruneSteps();if(autoRoute)autoRouteEdges(S);multi=new Set();sel=null;renderAll();return}
+  if(sel&&sel.t==='m'){push();S.nodes=S.nodes.filter(n=>!multi.has(n.id));S.edges=S.edges.filter(e=>!multi.has(e.from)&&!multi.has(e.to));pruneSteps();if(autoRoute)routeView(S,curLv());multi=new Set();sel=null;renderAll();return}
   const o=find(sel);if(!o)return;push();
   if(sel.t==='n'){S.nodes=S.nodes.filter(n=>n.id!==o.id);S.edges=S.edges.filter(e=>e.from!==o.id&&e.to!==o.id)}
   else if(sel.t==='e')S.edges=S.edges.filter(e=>e.id!==o.id);else S.groups=S.groups.filter(g=>g.id!==o.id);
   pruneSteps();
-  if(autoRoute)autoRouteEdges(S);
+  if(autoRoute)routeView(S,curLv());
   sel=null;renderAll()}
 // Deleted nodes and edges leave the steps too (the steps are part of the state, so Ctrl+Z brings them back).
 function pruneSteps(){
@@ -2370,7 +2587,7 @@ function pruneSteps(){
 }
 function addNode(x,y){push();const n={id:newId('n'),label:T('newNode'),sub:'',kind:KINDS.service?'service':Object.keys(KINDS)[0],x:x-W/2,y:y-H/2,w:W,h:H,status:'new',note:''};
   const solo=soloLayerId();if(solo)n.layers=[solo];
-  S.nodes.push(n);if(autoRoute)autoRouteEdges(S);sel={t:'n',id:n.id};renderAll();
+  S.nodes.push(n);if(autoRoute)routeView(S,curLv());sel={t:'n',id:n.id};renderAll();
   const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}}
 function center(){const r=cv.getBoundingClientRect();return{x:view.x+r.width/view.k/2,y:view.y+r.height/view.k/2}}
 
@@ -2388,7 +2605,7 @@ cv.addEventListener('pointerdown',ev=>{
   if(t.dataset.end){const e=S.edges.find(x=>x.id===t.dataset.eid);push();drag={kind:'end',o:e,end:t.dataset.end,px:p.x,py:p.y,hover:null};render();return}
   if(ng){const id=ng.dataset.n;
     const vis=computeVisibility(S,S.layers.length?layerView:null), nv=vis.nodes.get(id);if(nv==='dim'||nv==='hide')return;
-    if(connectMode){ if(!connectSrc){connectSrc=id;render()} else if(connectSrc!==id){push();const e={id:newId('e'),from:connectSrc,to:id,label:'',dashed:false,status:'new',note:''};const solo=soloLayerId();if(solo)e.layers=[solo];S.edges.push(e);if(autoRoute)autoRouteEdges(S);connectSrc=null;connectMode=false;sel={t:'e',id:e.id};renderAll()} return }
+    if(connectMode){ if(!connectSrc){connectSrc=id;render()} else if(connectSrc!==id){push();const e={id:newId('e'),from:connectSrc,to:id,label:'',dashed:false,status:'new',note:''};const solo=soloLayerId();if(solo)e.layers=[solo];S.edges.push(e);if(autoRoute)routeView(S,curLv());connectSrc=null;connectMode=false;sel={t:'e',id:e.id};renderAll()} return }
     const cur=selNodes();
     if(additive){const s=new Set(cur);s.has(id)?s.delete(id):s.add(id);setNodes(s);renderAll();return}
     const wasIn=cur.has(id)&&cur.size>1;
@@ -2433,11 +2650,14 @@ cv.addEventListener('pointerup',()=>{
   if(drag&&drag.kind==='bend'&&!drag.moved)hist.pop();
   if(drag&&(drag.kind==='grp'||drag.kind==='rz')&&!drag.moved)hist.pop();
   if(drag&&drag.kind==='end'){const e=drag.o,other=drag.end==='from'?e.to:e.from,h=drag.hover;
-    if(h&&h!==other&&h!==e[drag.end]){e[drag.end]=h;if(autoRoute)autoRouteEdges(S);drag=null;renderAll();save();return}
+    if(h&&h!==other&&h!==e[drag.end]){e[drag.end]=h;if(autoRoute)routeView(S,curLv());drag=null;renderAll();save();return}
     hist.pop();drag=null;render();save();return}
   const needRoute=autoRoute&&drag&&drag.moved&&(drag.kind==='node'||drag.kind==='grp'||drag.kind==='rz');
+  // In a layer's own positions, the side panel says whether what was moved now sits apart from its shared position.
+  const moved=!!(MAT&&drag&&drag.moved);
   drag=null;
-  if(needRoute){autoRouteEdges(S);render()}
+  if(needRoute){routeView(S,curLv());render()}
+  if(moved){renderPanel();renderLayerBar()}
   syncDetail();
   save()});
 function onDbl(t,p){
@@ -2475,7 +2695,17 @@ document.addEventListener('keydown',ev=>{if(errDialog.open)return;const inField=
 function groupOf(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;const g=st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0];return g?g.label:T('diffOutGroup')}
 function nm(st,id){const n=st.nodes.find(n=>n.id===id);return n?n.label:id}
 function diffText(){
+  // The edited diagram with its shared positions and layerPos (this S hides the one with the positions on screen).
+  const S=canonical();
   const I=INITIAL,out=[],sec=(t,a)=>{if(a.length)out.push(`### ${t}`,...a,'')}, sep=T('diffSep');
+  // Layers with positions of their own (before or after): where a node sits there is compared too. Each side is drawn as
+  // the layer alone with the common items ("Dim", so that no group frame shrinks).
+  const lpIds=[...new Set([...(I.layers||[]),...(S.layers||[])].map(l=>l.id))]
+    .filter(id=>[I,S].some(st=>[...st.nodes,...st.groups,...st.edges].some(o=>o.layerPos&&o.layerPos[id])));
+  const lpView=id=>({all:false,active:new Set([id]),showBase:true,hiddenMode:'dim'});
+  const atLayer=(st,id)=>{if(!(st.layers||[]).some(l=>l.id===id))return null;const c=clone(st);materializePos(c,lpView(id));return c};
+  const lpLabel=id=>((S.layers||[]).find(l=>l.id===id)||(I.layers||[]).find(l=>l.id===id)).label;
+  const views=lpIds.map(id=>({id,label:lpLabel(id),I:atLayer(I,id),C:atLayer(S,id)}));
   const iN=Object.fromEntries(I.nodes.map(n=>[n.id,n])),cN=Object.fromEntries(S.nodes.map(n=>[n.id,n]));
   const note=o=>o.note?T('diffNote')+o.note.replace(/\n/g,' / '):'';
   const sub=n=>n.sub?` (${n.sub.replace(/\n/g,' / ')})`:'';
@@ -2501,6 +2731,9 @@ function diffText(){
     if(o.label!==n.label)d.push(T('diffNameChg',o.label,n.label));if(o.sub!==n.sub)d.push(T('diffSubChg',o.sub,n.sub));
     if(o.kind!==n.kind)d.push(T('diffKindChg',kindName(o.kind,KINDS[o.kind]),kindName(n.kind,KINDS[n.kind])));
     const g0=groupOf(o,I),g1=groupOf(n,S);if(g0!==g1)d.push(T('diffPlaceChg',g0,g1));
+    // In a layer's positions, only where it does not just follow the change above.
+    views.forEach(v=>{if(!v.I||!v.C)return;const a=groupOf(v.I.nodes.find(x=>x.id===n.id),v.I),b=groupOf(v.C.nodes.find(x=>x.id===n.id),v.C);
+      if(a!==b&&(a!==g0||b!==g1))d.push(T('diffPlaceIn',v.label,a,b))});
     if(!sameL(o.layers,n.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,n.layers)));
     const dc=detailChange(o,n);if(dc)d.push(dc);
     if(d.length)ch.push(`- **${n.label}**: ${d.join(sep)}${n.status==='keep'?note(n):''}`);
@@ -2537,20 +2770,25 @@ function diffText(){
       return d.length?[`- ${sName(s)}: ${d.join(sep)}`]:[]})];
   if(cS.filter(s=>iSm.has(s.id)).map(s=>s.id).join('\n')!==iS.filter(s=>cSm.has(s.id)).map(s=>s.id).join('\n'))ss.push(`- ${T('diffStepOrder')}`);
   sec(T('diffSecSteps'),ss);
-  const memb=S.groups.map(g=>`- ${g.label}: ${S.nodes.filter(n=>groupOf(n,S)===g.label).map(n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:'')).join(sep)||T('diffEmptyGroup')}`);
+  const membOf=(st,ns)=>st.groups.map(g=>`- ${g.label}: ${ns.filter(n=>groupOf(n,st)===g.label).map(n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:'')).join(sep)||T('diffEmptyGroup')}`);
+  const memb=membOf(S,S.nodes);
   if(!out.length)return T('diffNone');
+  // The groups in the positions of each layer that has its own after the changes, with the nodes that layer shows.
+  const membIn=views.filter(v=>v.C&&[...S.nodes,...S.groups,...S.edges].some(o=>o.layerPos&&o.layerPos[v.id])).flatMap(v=>{
+    const vis=computeVisibility(v.C,lpView(v.id)),ns=v.C.nodes.filter(n=>{const s=vis.nodes.get(n.id);return s==='normal'||s==='context'});
+    return ['',T('diffSecAfterIn',v.label),...membOf(v.C,ns)]});
   const src=sourceText();
-  return [T('diffHeader'),'',`${T('diffBase')}${META.title||T('diffNoTitle')}${src?` (${src})`:''}`,'',...out,T('diffSecAfter'),...memb].join('\n');
+  return [T('diffHeader'),'',`${T('diffBase')}${META.title||T('diffNoTitle')}${src?` (${src})`:''}`,'',...out,T('diffSecAfter'),...memb,...membIn].join('\n');
 }
 function sourceText(){const s=META.source;if(typeof s==='string')return s;if(!s||typeof s!=='object')return '';
   let t=[s.repo,s.commit&&'@ '+s.commit].filter(Boolean).join(' ');
   const f=Array.isArray(s.files)?s.files.join(', '):s.files;if(f)t+=(t?' — ':'')+f;if(s.note)t+=(t?' — ':'')+s.note;return t}
-function exportData(){const o={id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
+function exportData(){const C=canonical(),o={id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
   if(META.frame)o.frame=META.frame;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
-  if(S.layers&&S.layers.length)o.layers=S.layers;
-  const r={...o,layout:'keep',groups:S.groups,nodes:S.nodes,edges:S.edges};
-  if(stepsOf(S).length)r.steps=S.steps;
+  if(C.layers&&C.layers.length)o.layers=C.layers;
+  const r={...o,layout:'keep',groups:C.groups,nodes:C.nodes,edges:C.edges};
+  if(stepsOf(C).length)r.steps=C.steps;
   return r}
 
 // ---- Load Document (new diagram or replace current state) ----
@@ -2610,24 +2848,30 @@ function loadSample(sampleId){
 
 // ---- Export Image (SVG / PNG) ----
 function okFrame(f){return !!f&&typeof f==='object'&&!Array.isArray(f)&&isNum(f.x)&&isNum(f.y)&&isNum(f.w)&&isNum(f.h)&&f.w>0&&f.h>0}
-// The boxes of the edge labels of st as an exported image draws them (all boxes, groups and lines shown).
-function edgeLabelBoxes(st){
-  const nb=new Map(st.nodes.map(n=>[n.id,n])), items=[];
-  st.edges.forEach(e=>{const a=nb.get(e.from),b=nb.get(e.to);if(a&&b)items.push({poly:edgePoly(e,a,b,null),lbl:e.label||''})});
-  return edgeLabelPositions(items,st.nodes,st.groups||[]).filter(Boolean).map(p=>p.box);
+// What an image of st under the layer view lv (null: everything) draws: all but what the view hides ("Hide"), the same
+// items imageSvg() draws and places the edge labels among. The frame of an image without its own (contentBox) and Fit
+// take only these, so that a hidden node leaves no room behind.
+function drawnOf(st,lv){
+  const vis=computeVisibility(st,normalizeVisOpt(st,lv)),on=m=>o=>(m.get(o.id)||'normal')!=='hide',nb=new Map(st.nodes.map(n=>[n.id,n]));
+  return {nodes:st.nodes.filter(on(vis.nodes)),groups:st.groups.filter(on(vis.groups)),edges:st.edges.filter(on(vis.edges)).filter(e=>nb.has(e.from)&&nb.has(e.to)),nb};
 }
-// Grows box b ({x0,y0,x1,y1}) so that every edge label of st keeps `air` px inside it.
-function withLabels(b,st,air){
-  edgeLabelBoxes(st).forEach(l=>{b.x0=Math.min(b.x0,l.x0-air);b.y0=Math.min(b.y0,l.y0-air);b.x1=Math.max(b.x1,l.x1+air);b.y1=Math.max(b.y1,l.y1+air)});
+// The boxes of the edge labels of st as an exported image under the layer view lv draws them.
+function edgeLabelBoxes(st,lv){
+  const d=drawnOf(st,lv), items=d.edges.map(e=>({poly:edgePoly(e,d.nb.get(e.from),d.nb.get(e.to),null),lbl:e.label||''}));
+  return edgeLabelPositions(items,d.nodes,d.groups).filter(Boolean).map(p=>p.box);
+}
+// Grows box b ({x0,y0,x1,y1}) so that every edge label of st that view lv draws keeps `air` px inside it.
+function withLabels(b,st,air,lv){
+  edgeLabelBoxes(st,lv).forEach(l=>{b.x0=Math.min(b.x0,l.x0-air);b.y0=Math.min(b.y0,l.y0-air);b.x1=Math.max(b.x1,l.x1+air);b.y1=Math.max(b.y1,l.y1+air)});
   return b;
 }
-// Frame of an image without its own frame: boxes, groups and bends with a 30px margin, grown where an edge label
-// would be cut.
-function contentBox(st){
-  const xs=[],ys=[];[...st.nodes,...st.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
-  st.edges.forEach(e=>(e.pts||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
+// Frame of an image without its own frame: the boxes, groups and bends that view lv draws with a 30px margin, grown where
+// an edge label would be cut.
+function contentBox(st,lv){
+  const d=drawnOf(st,lv),xs=[],ys=[];[...d.nodes,...d.groups].forEach(o=>{xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h)});
+  d.edges.forEach(e=>(e.pts||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
   if(!xs.length)return{x:0,y:0,w:400,h:300};
-  const P=30,b=withLabels({x0:Math.min(...xs)-P,y0:Math.min(...ys)-P,x1:Math.max(...xs)+P,y1:Math.max(...ys)+P},st,8);
+  const P=30,b=withLabels({x0:Math.min(...xs)-P,y0:Math.min(...ys)-P,x1:Math.max(...xs)+P,y1:Math.max(...ys)+P},st,8,lv);
   const x=Math.floor(b.x0),y=Math.floor(b.y0);
   return{x,y,w:Math.ceil(b.x1)-x,h:Math.ceil(b.y1)-y};
 }
@@ -2709,11 +2953,39 @@ function svgToCanvas(svg,w,h){return new Promise((res,rej)=>{const img=new Image
 function withFrame(d,fr){const o={};let put=false;
   Object.keys(d).forEach(k=>{if(k==='frame')return;if(!put&&!['id','title','source'].includes(k)){o.frame=fr;put=true}o[k]=d[k]});
   if(!put)o.frame=fr;return o}
+// The diagram JSON as written (raw, untouched) with the bends of the routed diagram C (shared positions and layerPos, the
+// items in the order of raw): every edge's pts when C was routed in a view of the shared positions (P null), its
+// layerPos[P].pts in the positions of layer P. An edge written as an array becomes an object where it gets bends. A diagram
+// laid out "lr" also gets the positions it was routed with (and layout "keep" where it says "lr"), since "lr" drops every
+// bend when it is read. Returns {data, what: the parts that changed}, or null when nothing did.
+function patchRoutes(raw,C,P){
+  const d=clone(raw),what=[],pts=a=>Array.isArray(a)&&a.length?a.map(p=>({x:p&&p.x,y:p&&p.y})):null;
+  const obj=e=>{if(!Array.isArray(e))return e;const o={from:e[0],to:e[1]};if(e[2]!=null)o.label=e[2];if(e[3]!=null)o.dashed=e[3];return o};
+  if((d.layout??([...d.nodes,...(d.groups||[])].every(o=>isNum(o.x)&&isNum(o.y))?'keep':'lr'))==='lr'){
+    d.nodes.forEach((n,i)=>{n.x=C.nodes[i].x;n.y=C.nodes[i].y});
+    (d.groups||[]).forEach((g,i)=>{Object.assign(g,rectVal(C.groups[i]))});
+    if(d.layout!=null)d.layout='keep';
+    what.push('positions (layout keep)');
+  }
+  let moved=false;
+  if(Array.isArray(d.edges))d.edges=d.edges.map((e,i)=>{
+    const c=C.edges[i];
+    if(!P){const want=pts(c.pts);if(sameVal(want,Array.isArray(e)?null:pts(e.pts)))return e;
+      const o=obj(e);if(want)o.pts=want;else delete o.pts;moved=true;return o}
+    const lp=c.layerPos&&c.layerPos[P],want=lp?pts(lp.pts)||[]:null,had=!Array.isArray(e)&&e.layerPos&&typeof e.layerPos==='object'&&e.layerPos[P];
+    if(sameVal(want,had?pts(had.pts)||[]:null))return e;
+    const o=obj(e);moved=true;
+    if(want){o.layerPos=o.layerPos&&typeof o.layerPos==='object'?o.layerPos:{};o.layerPos[P]={pts:want}}
+    else{delete o.layerPos[P];if(!Object.keys(o.layerPos).length)delete o.layerPos}
+    return o});
+  if(moved)what.push(P?`pts of layer ${P}`:'pts');
+  return what.length?{data:d,what}:null;
+}
 function prettyJson(o){return '{\n'+Object.entries(o).map(([k,v])=>'  '+JSON.stringify(k)+': '+
   (Array.isArray(v)&&v.length?'[\n'+v.map(e=>'    '+JSON.stringify(e)).join(',\n')+'\n  ]':JSON.stringify(v))).join(',\n')+'\n}\n'}
 const imgModal=document.getElementById('imgModal');let imgCur=null;
 function fileBase(){return (META.id||META.title||'diagram').replace(/[\\/:*?"<>|\s]+/g,'_')}
-function openImage(){const fr=META.frame||contentBox(S),svg=imageSvg(S,fr,S.layers.length?layerView:null,stepView);imgCur={fr,svg};
+function openImage(){syncPos();const lv=curLv(),fr=META.frame||contentBox(S,lv),svg=imageSvg(S,fr,lv,stepView);imgCur={fr,svg};
   document.getElementById('imgPreview').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const f=`x ${fr.x}, y ${fr.y}, ${fr.w} × ${fr.h}`, lNote=layerSummaryText(), sNote=stepSummaryText();
   document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(lNote?' '+lNote:'')+(sNote?' '+sNote:'');
@@ -2863,8 +3135,8 @@ document.getElementById('bDel').onclick=delSel;
 document.getElementById('bDup').onclick=duplicate;
 document.getElementById('bUndo').onclick=undo;
 document.getElementById('bFit').onclick=fit;
-document.getElementById('bLR').onclick=()=>{push();layoutLR(S);renderAll();fit()};
-document.getElementById('bRoute').onclick=()=>{push();autoRouteEdges(S);renderAll()};
+document.getElementById('bLR').onclick=()=>{push();layoutView(S,curLv());renderAll();fit()};
+document.getElementById('bRoute').onclick=()=>{push();routeView(S,curLv());renderAll()};
 document.getElementById('bAutoRoute').onclick=()=>{autoRoute=!autoRoute;render()};
 document.getElementById('bDiff').onclick=()=>openModal(T('modalDiffTitle'),diffText(),'diff');
 document.getElementById('bJson').onclick=()=>openModal(T('modalJsonTitle'),JSON.stringify(exportData(),null,1),'json');
@@ -3148,6 +3420,7 @@ function layerColorOf(st,e,lv){
 }
 function soloLayerId(){return !layerView.all&&!layerView.showBase&&layerView.active.size===1?[...layerView.active][0]:null}
 function pruneSelection(){
+  syncPos();
   if(!sel||!S.layers.length||layerView.all)return;
   const vis=computeVisibility(S,layerView);
   const okN=id=>{const v=vis.nodes.get(id);return v==='normal'||v==='context'};
@@ -3178,7 +3451,8 @@ function layerSummaryText(){
   if(layerView.all)return T('layerSumAll');
   const names=[...layerView.active].map(id=>S.layers.find(l=>l.id===id)?.label||id);
   const parts=names.length?names.join(LANG==='ja'?'・':', '):T('layerNone');
-  return T('layerSumPart',parts,layerView.showBase,layerView.hiddenMode==='hide');
+  const P=posLayerOf(S,layerView);
+  return T('layerSumPart',parts,layerView.showBase,layerView.hiddenMode==='hide')+(P?' '+T('layerSumPos',layerLabelOf(P)):'');
 }
 function renderLayerBar(){
   const ls=S.layers||[], show=layerView.barOpen!==null?layerView.barOpen:ls.length>0;
@@ -3198,17 +3472,31 @@ function renderLayerBar(){
     const on=!layerView.all&&layerView.active.has(l.id);
     return `<button data-lv-id="${esc(l.id)}" class="${on?'on':''}" title="${esc(T('lbChipTip'))}"><span class="ldot" style="background:${esc(l.color||'var(--muted)')}"></span>${esc(l.label)} <span class="lcnt">${cnt}</span></button>`;
   }).join('');
+  // One layer alone: the diagram is drawn with that layer's positions; say so, with how many items sit apart there.
+  const apart=MAT&&MAT.st===S?S.nodes.filter(n=>posApart('n',n)).length+S.groups.filter(g=>posApart('g',g)).length+S.edges.filter(e=>posApart('e',e)).length:0;
+  const posPart=MAT&&MAT.st===S?'<span class="sep"></span>'
+    +`<span class="lb-pos" id="lbPos" tabindex="0" title="${esc(T('lbPosTip'))}">${esc(T('lbPos'))} <span class="lcnt">${apart}</span></span>`
+    +`<button data-lp="reset" title="${esc(T('lbPosResetTip'))}"${apart?'':' disabled'}>${esc(T('lbPosReset'))}</button>`:'';
   layerBar.innerHTML=`<span class="lb-title">${esc(T('lbTitle'))}</span>`
     +`<button data-lv="all" class="${layerView.all?'on':''}">${esc(T('lbAll'))}</button>`
     +`<button data-lv="base" class="${!layerView.all&&layerView.showBase?'on':''}" title="${esc(T('lbBaseTip'))}">${esc(T('lbBase'))} <span class="lcnt">${baseCnt}</span></button>`
     +chips+'<span class="sep"></span>'
     +`<span class="lb-seg" title="${esc(T('lbHiddenTip'))}"><button data-hm="dim" class="${layerView.hiddenMode==='dim'?'on':''}">${esc(T('lbDim'))}</button><button data-hm="hide" class="${layerView.hiddenMode==='hide'?'on':''}">${esc(T('lbHide'))}</button></span>`
+    +posPart
     +`<span class="sep"></span><button id="bLayerMgr">${esc(T('lbMgr'))}</button>`;
+}
+// Drops the positions of layer `id` (every item goes back to its shared position there). Undoable.
+function resetLayerPos(id){
+  const C=canonical();if(![...C.nodes,...C.groups,...C.edges].some(o=>o.layerPos&&o.layerPos[id]))return false;
+  push();flushPos();
+  [...S.nodes,...S.groups,...S.edges].forEach(o=>dropLayerPos(o,id));
+  renderAll();return true;
 }
 let lastLayerClick={id:'',t:0};
 layerBar.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='bLayerMgr'){openLayerModal();return}
+  if(b.dataset.lp==='reset'){if(MAT)resetLayerPos(MAT.P);return}
   if(b.dataset.lv==='all'){setAllLayers();return}
   if(b.dataset.lv==='base'){toggleBaseLayer();return}
   if(b.dataset.hm){setHiddenMode(b.dataset.hm);return}
@@ -3296,9 +3584,10 @@ function recolorLayer(id,color){
 }
 function deleteLayer(id){
   const i=(S.layers||[]).findIndex(x=>x.id===id);if(i<0)return false;
-  push();
+  push();flushPos();
   S.layers.splice(i,1);
   [...S.nodes,...S.edges].forEach(o=>{if(!o.layers)return;o.layers=o.layers.filter(x=>x!==id);if(!o.layers.length)delete o.layers});
+  [...S.nodes,...S.groups,...S.edges].forEach(o=>dropLayerPos(o,id));
   syncLayerView();pruneSelection();saveLayerView();renderAll();return true;
 }
 function renderLayerModal(){
@@ -3744,8 +4033,8 @@ function renderStepText(wasOpen){
 // Whether every node and group is inside the visible part of the canvas.
 function wholeInView(){
   const r=cv.getBoundingClientRect();if(!r.width||!r.height||!S.nodes.length)return false;
-  const x1=view.x+r.width/view.k,y1=view.y+r.height/view.k;
-  return [...S.nodes,...S.groups].every(o=>o.x>=view.x-1&&o.y>=view.y-1&&o.x+o.w<=x1+1&&o.y+o.h<=y1+1);
+  const x1=view.x+r.width/view.k,y1=view.y+r.height/view.k,d=drawnOf(S,curLv());
+  return [...d.nodes,...d.groups].every(o=>o.x>=view.x-1&&o.y>=view.y-1&&o.x+o.w<=x1+1&&o.y+o.h<=y1+1);
 }
 // Run scripts / Stop scripts: the only thing that writes a permission — a press by the viewer, never the diagram JSON.
 // It does what the button shows (another tab may have changed the stored permissions since). Stop always works; Run
@@ -3931,8 +4220,11 @@ let hashLoad=openFromHash();
 </script>
 <script>
 // Headless export entrypoint for scripts/export.sh and scripts/export.ps1:
-//   file://…/<diagram>.html#pjp-export;scale=2[;frame=x,y,w,h][;layers=a,b][;base=0|1][;hidden=dim|hide][;lang=ja|en][;measure]
-// Also accepts #arch-export with identical parameters.
+//   file://…/<diagram>.html#pjp-export;scale=2[;frame=x,y,w,h][;layers=a,b][;base=0|1][;hidden=dim|hide][;lang=ja|en]
+//     [;route[;write]][;measure]
+// Also accepts #arch-export with identical parameters. The diagram is drawn as the view draws it in the editor (the
+// positions of a layer shown alone, groups fitted with hide); route runs Auto-route in that view first, and write hands
+// back the diagram JSON with the routed bends ("json", with "changed" naming what changed) for the script to save.
 (()=>{
   const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
   const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});
@@ -3941,14 +4233,6 @@ let hashLoad=openFromHash();
   const fail=m=>{lines.push('error '+b64(m));done()};
   if(!INITIAL){fail([...document.querySelectorAll('#load-error li')].map(li=>li.textContent).join('\n')||'Failed to load diagram JSON');return}
   try{
-    const box=contentBox(INITIAL);lines.push(`box ${box.x} ${box.y} ${box.w} ${box.h}`);
-    if(opt.measure){done();return}
-    let fr=META.frame||box;
-    if(opt.frame){const v=String(opt.frame).split(',').map(Number);fr={x:v[0],y:v[1],w:v[2],h:v[3]};
-      if(v.length!==4||!okFrame(fr))throw new Error('Invalid frame: '+opt.frame);
-      const same=META.frame&&['x','y','w','h'].every(k=>META.frame[k]===fr[k]);
-      lines.push('json '+(same?'-':b64(prettyJson(withFrame(DATA,fr)))))}
-    const scale=opt.scale==null?2:Number(opt.scale);if(!(scale>0&&scale<=8))throw new Error('Invalid scale: '+opt.scale);
     const expLang=(opt.lang==='ja'||opt.lang==='en')?opt.lang:(hasJapanese(INITIAL)?'ja':'en');
     let visOpt={all:true,lang:expLang};
     if(opt.hidden!==undefined&&opt.hidden!=='dim'&&opt.hidden!=='hide')throw new Error('hidden must be dim or hide: '+opt.hidden);
@@ -3964,7 +4248,21 @@ let hashLoad=openFromHash();
       const hiddenMode=opt.hidden||'dim';
       visOpt={all:false,active,showBase,hiddenMode,lang:expLang};
     }
-    const svg=imageSvg(INITIAL,fr,visOpt),z=pngSize(fr,scale);
+    if(opt.write&&!opt.route)throw new Error('write needs route (export.sh --write-json needs --route)');
+    // The diagram in the positions of the view (a layer's own when it is shown alone), routed there with route.
+    const st=clone(INITIAL),mat=materializePos(st,visOpt);
+    if(opt.route)routeView(st,visOpt);
+    const box=contentBox(st,visOpt);lines.push(`box ${box.x} ${box.y} ${box.w} ${box.h}`);
+    if(opt.measure){done();return}
+    let fr=META.frame||box,out=DATA;const what=[];
+    if(opt.frame){const v=String(opt.frame).split(',').map(Number);fr={x:v[0],y:v[1],w:v[2],h:v[3]};
+      if(v.length!==4||!okFrame(fr))throw new Error('Invalid frame: '+opt.frame);
+      const same=META.frame&&['x','y','w','h'].every(k=>META.frame[k]===fr[k]);
+      if(!same){out=withFrame(out,fr);what.push('frame')}}
+    if(opt.write){const r=patchRoutes(out,mat?foldPos(clone(st),mat):st,mat?mat.P:null);if(r){out=r.data;what.push(...r.what)}}
+    if(opt.frame||opt.write)lines.push('json '+(what.length?b64(prettyJson(out)):'-'),'changed '+(what.join(', ')||'-'));
+    const scale=opt.scale==null?2:Number(opt.scale);if(!(scale>0&&scale<=8))throw new Error('Invalid scale: '+opt.scale);
+    const svg=imageSvg(st,fr,visOpt),z=pngSize(fr,scale);
     lines.push(`frame ${fr.x} ${fr.y} ${fr.w} ${fr.h}`,`size ${z.w} ${z.h}`,'svg '+b64(svg));
     svgToCanvas(svg,z.w,z.h).then(c=>{lines.push('png '+c.toDataURL('image/png').split(',')[1]);done()},e=>fail(e.message));
   }catch(e){fail(String(e&&e.message||e))}
