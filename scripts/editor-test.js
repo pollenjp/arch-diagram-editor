@@ -76,6 +76,17 @@
     });
     return { nonOrtho, pen };
   };
+  // The run to the arrowhead of edge e as drawn: the last straight piece from a bend into the box. null for a line that
+  // has no bend before its end (a straight line, or the slanted line of an edge without bends).
+  const headRun = (st, e) => {
+    const a = st.nodes.find(n => n.id === e.from), b = st.nodes.find(n => n.id === e.to);
+    if (!a || !b) return null;
+    const p = edgePoly(e, a, b, null), q = p[p.length - 1], r = p[p.length - 2], o = p[p.length - 3];
+    if (!o || Math.abs((r.x - o.x) * (q.y - r.y) - (r.y - o.y) * (q.x - r.x)) < 0.5) return null;
+    return { id: e.id, run: Math.hypot(q.x - r.x, q.y - r.y), poly: p };
+  };
+  const shortHeadRuns = (st, min) => st.edges.map(e => headRun(st, e)).filter(r => r && r.run < min - 0.5)
+    .map(r => `${r.id} ${Math.round(r.run)}px ${JSON.stringify(r.poly)}`);
   // ---- Edge label helpers: a label's box is its glyph ink, measured here with its own font, plus the 2px halo of
   //      the paint-order stroke (stroke-width 4) ----
   const inkCtx = document.createElement('canvas').getContext('2d');
@@ -613,7 +624,27 @@
       eq(`${name}: 自動配線の後、画像のラベルも箱に重ならない`, labelsOnNodes(svg, S.nodes), []);
       eq(`${name}: ラベルどうしも重ならない`, labelsOnLabels(dom), []);
       eq(`${name}: 自動配線は直交で箱を貫通しないまま`, checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+      eq(`${name}: 矢印の付く端は、最後の曲がりから箱まで ARROW_MIN (${ARROW_MIN}px) 以上の直線`, shortHeadRuns(S, ARROW_MIN), []);
     });
+
+    // The run to an arrowhead (its last bend to the box) is longer than the arrowhead (ARROW_RUN: the longest arrowhead
+    // and 8px of line beyond it), also after the bus spreading; where a box in front leaves less room, it takes the room.
+    const hb = (id, x, y, w = 170, h = 60) => ({ id, label: id.toUpperCase(), sub: '', kind: 'service', x, y, w, h, status: 'keep', note: '' });
+    const he = (id, from, to) => ({ id, from, to, label: '', dashed: false, status: 'keep', note: '' });
+    const headCase = (nodes, edges) => { const st = { groups: [], nodes, edges }; autoRouteEdges(st); return st; };
+    const runsOf = st => st.edges.map(e => { const r = headRun(st, e); return r && r.run; });
+    const bendsOfSt = st => st.edges.map(e => edgePoly(e, st.nodes.find(n => n.id === e.from), st.nodes.find(n => n.id === e.to), null).length - 2);
+    ok('矢印の付く端の直線: 線の太さで一番大きい三角 (LBL_HEAD) より長い', ARROW_RUN > LBL_HEAD && ARROW_MIN > LBL_HEAD, `${ARROW_RUN} / ${ARROW_MIN} / ${LBL_HEAD}`);
+    const diag = headCase([hb('a', 0, 0), hb('b', 320, 160)], [he('d1', 'a', 'b')]);
+    eq('斜めの位置の箱へ: 箱の手前 ARROW_RUN で曲がる (前は 12px)', [runsOf(diag), bendsOfSt(diag), checkOrthoAndNoPen(diag)], [[ARROW_RUN], [2], { nonOrtho: 0, pen: 0 }]);
+    const bus = headCase([hb('s1', 0, 0), hb('s2', 0, 80), hb('t1', 300, 200), hb('t2', 300, 240)], [he('b1', 's1', 't1'), he('b2', 's2', 't2')]);
+    ok('並んだ縦の線を広げても (separateBus)、矢印の手前の直線は ARROW_RUN を割らない', runsOf(bus).every(r => r >= ARROW_RUN) && checkOrthoAndNoPen(bus).pen === 0, JSON.stringify(runsOf(bus)));
+    const tight = headCase([hb('p', 0, 0, 170, 40), hb('q', 204, 60, 170, 120)], [he('t1', 'p', 'q')]);
+    ok('隣の箱の角が近い: 段差を作らず、ARROW_RUN より手前 (ARROW_MIN 以上) で曲がる', runsOf(tight)[0] >= ARROW_MIN && runsOf(tight)[0] < ARROW_RUN && bendsOfSt(tight)[0] === 2, JSON.stringify([runsOf(tight), bendsOfSt(tight)]));
+    const wall = headCase([hb('s', 0, -200), hb('r', 0, 40, 170, 160), hb('q', 196, 60, 170, 120)], [he('w1', 's', 'q')]);
+    eq('前に箱があって長さを取れない: 空いている分だけ伸ばし (前は 11px)、段差も回り道も作らない', [runsOf(wall), bendsOfSt(wall), checkOrthoAndNoPen(wall)], [[14], [2], { nonOrtho: 0, pen: 0 }]);
+    const loop = headCase([hb('x', 100, 100)], [he('l1', 'x', 'x')]);
+    eq('自分への線 (ループ) も、矢印の手前に ARROW_RUN の直線', runsOf(loop), [ARROW_RUN]);
 
     // The column: labels of straight vertical lines sit beside the line (clear of the line and its arrowhead wings),
     // at the vertical middle of the gap between the two boxes.
