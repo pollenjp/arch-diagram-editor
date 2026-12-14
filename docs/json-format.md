@@ -9,6 +9,9 @@ Examples live in [`examples/`](../examples/):
 - `webapp-before.json` / `webapp-after.json` — Before/after pair with fixed coordinates (`layout: "keep"`)
 - `webapp-steps.json` — One photo upload walked through in 6 steps (`steps`)
 - `webapp-layer-pos.json` — A diagram with positions of its own for when the layer "非同期の処理" (background jobs) is shown alone (`layerPos`)
+- `network-site.json` — The network of a site laid out as a tree (`layout: "tree"`, `roots`), with VLANs as groups and the physical wiring and what a VPN reaches as layers
+
+The **Samples** dropdown of the editor lists them all: the page carries `webapp.json` and reads the others from GitHub when chosen (see the [README](../README.md#samples)).
 
 ```json
 {
@@ -48,11 +51,69 @@ Examples live in [`examples/`](../examples/):
 | `kinds` | Optional | Replaces the 8 built-in node kinds (see [Kinds](#kinds)). |
 | `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
 | `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points that are drawn (not what "Hide" hides) with 30px padding, widened where an edge label would be cut. |
-| `layout` | Optional | `"lr"` (auto left-to-right column layout) or `"keep"` (use explicit coordinates). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
+| `layout` | Optional | `"lr"` (groups as columns, left to right), `"tb"` (groups as rows, top to bottom), `"tree"` (the edges followed from the roots downward) or `"keep"` (use explicit coordinates); see [Layouts](#layouts). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
+| `roots` | Optional | Node `id`s that `"tree"` starts from, in the order the trees stand (see [Layouts](#layouts)). |
+| `direction` | Optional | `"lr"` or `"tb"`: the way the edges mainly go, which Auto-route goes by. Defaults to `"tb"` with `"tb"` and `"tree"`, otherwise `"lr"` (see [Layouts](#layouts)). |
 | `groups` | Optional | Group containers (see [Groups](#groups)). |
 | `nodes` | **Required** | Architecture boxes (see [Nodes](#nodes)). |
 | `edges` | Optional | Directed connections (see [Edges](#edges)). |
 | `steps` | Optional | A walk through the diagram, one step at a time (see [Steps](#steps)). |
+
+## Layouts
+
+`layout` decides where the nodes and groups go when the JSON has no coordinates, so a script or an agent that writes a diagram picks the layout that suits it instead of writing `x` and `y`.
+
+| `layout` | Places | Suits |
+| --- | --- | --- |
+| `"lr"` | Groups as columns from left to right (in the order of `groups`), each node in the column of its group (in the order of `nodes`), and the nodes in no group left of them | A flow from the user to the deep end, one tier per column |
+| `"tb"` | Groups as rows from top to bottom, each node side by side in the row of its group, and the nodes in no group in a row above them | Layers stacked from the screen side at the top to the deep side at the bottom |
+| `"tree"` | Each node below the node it hangs from, following the edges from the roots downward | Networks, org charts, call trees |
+| `"keep"` | The `x` and `y` (and `w` and `h`) written in the JSON | Diagrams laid out by hand, and the output of Export JSON |
+
+```json
+{
+  "layout": "tree",
+  "roots": ["inet"],
+  "groups": [{ "id": "vlan10", "label": "VLAN 10" }],
+  "nodes": [
+    { "id": "inet", "label": "Internet", "kind": "ext" },
+    { "id": "gw1", "label": "gw1", "sub": "Gateway", "kind": "entry", "group": "vlan10" },
+    { "id": "sw1", "label": "sw1", "sub": "Switch", "kind": "service", "group": "vlan10" },
+    { "id": "pc1", "label": "pc1", "kind": "actor" }
+  ],
+  "edges": [["inet", "gw1", "wan"], ["gw1", "sw1", "port 1"], ["sw1", "pc1", "port 2"]]
+}
+```
+
+- **How `"tree"` builds the tree**
+  - Write each edge from the parent (`from`, above) to the child (`to`, below).
+  - The roots are `roots`, or else every node that no edge points to.
+  - A node hangs from the deepest node that an edge reaches it from, so an edge that skips levels (such as one from the top to a database at the bottom) does not pull the node up.
+  - Where the edges go round in a cycle, the walk is cut where it comes back to a node.
+  - A node that the edges from the roots do not reach hangs from a placed node that one of its own edges points to (a child written as "child → parent").
+  - What is still left starts a tree of its own at its first node that no edge points to (or at its first node).
+  - Edges in no layer are followed first, then the edges of each layer in the order of `layers` (an edge in several layers goes with its first), so that a layer of overlay edges (such as what a VPN reaches) does not reshape the tree of the wiring.
+  - Children, and trees side by side, keep the order of `nodes`.
+- **Groups with `"tree"`**
+  - A group is laid out as one block: its nodes make a small tree of their own inside it.
+  - The groups and nodes that hang from the nodes of a block go below it, in the order of the nodes they hang from (left to right).
+  - So groups never overlap, and an edge between two blocks may go up.
+- **Group titles with `"tb"` and `"tree"`**
+  - The top row inside a group starts right of the group's title, so that the edges coming down into it do not cross the title.
+- **`direction`**
+  - `"tb"` and `"tree"` give the diagram `"direction": "tb"`.
+  - With it, Auto-route lets an edge leave a node by its bottom and enter the node below by its top (where `"lr"` uses the sides).
+  - With it, an edge label may also move along its edge to a place clear of the other edges, arrowheads and group frames.
+  - Export JSON (which writes `"layout": "keep"`) and `--route --write-json` write `"direction": "tb"` right after `layout`, so that the diagram keeps it.
+  - A diagram without `direction` and with `"lr"` or `"keep"` lays out and routes as before.
+- **In the editor**
+  - **Layout L→R**, **Layout T→B** and **Layout Tree** lay out the diagram on screen the same way, so a node can be moved and the diagram laid out again.
+  - They take the nodes and groups in reading order (top to bottom, left to right), each node in the smallest group it sits in, and Layout Tree takes the diagram's `roots`.
+  - Layout T→B and Layout Tree set the diagram's direction to `"tb"`, and Layout L→R sets it back to `"lr"` (`Ctrl+Z` undoes both).
+  - While one layer is shown alone, they arrange only what the view shows, into that layer's positions (see [Per-layer positions](#per-layer-positions-layerpos)), and Layout Tree follows the edges that the view shows.
+- **Bends**
+  - Every automatic layout drops the bends (`pts`) of the edges it lays out.
+  - Run **Auto-route** after it, or export with `--route` (see the [README](../README.md#headless-svg--png--compare--gif-export)).
 
 ## Groups
 
@@ -72,7 +133,7 @@ Examples live in [`examples/`](../examples/):
 | `label` | Display title (defaults to `id`). |
 | `sub` | Subtitle text (supports `\n` line breaks). |
 | `kind` | Key in `kinds` (defaults to first kind). Unknown kinds fail validation. |
-| `group` | Group `id` used during `"lr"` auto-layout. After layout, membership is determined geometrically by node center. |
+| `group` | Group `id` used by the automatic layouts (`"lr"`, `"tb"`, `"tree"`). After layout, membership is determined geometrically by node center. |
 | `x`, `y` | Coordinates (required when `layout: "keep"`). |
 | `w`, `h` | Dimensions (defaults to `170` × `60`). |
 | `status` | Change marker: `"keep"` (default), `"new"`, `"change"`, or `"remove"`. |
@@ -216,7 +277,7 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
   - `scripts/export.sh` and `scripts/export.ps1` do the same: with exactly one layer in `--layers` (`-Layers`), they draw that layer's positions.
 - **Moving things in the editor**
   - Nodes, groups (their size too) and bends moved while one layer is shown alone go to that layer's `layerPos`; the shared positions stay as they are.
-  - In such a view, **Auto-route**, **Auto** and **Layout L→R** arrange only what the view shows (not what it dims or hides), into the layer's positions.
+  - In such a view, **Auto-route**, **Auto** and the Layout buttons (**Layout L→R**, **Layout T→B**, **Layout Tree**) arrange only what the view shows (not what it dims or hides), into the layer's positions.
   - Moving things in any other view changes the shared positions, and what has no `layerPos` for a layer moves in that layer's view too.
   - Something moved back to its shared position drops out of `layerPos`.
   - The number after **This layer's positions** in the layer bar counts the nodes, groups and edges placed apart from the shared positions, and **Use shared positions** drops all of that layer's `layerPos`.
@@ -327,5 +388,6 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Node `detail` is a string and `detailFormat` is `"text"` or `"html"`
 - `steps` is an array of objects with non-empty, unique `id`s, string `title` and `text`, and `nodes` / `edges` arrays that refer to existing node and edge `id`s
 - `layerPos` is an object whose keys are defined layer `id`s, with numbers `x` / `y` on nodes, numbers `x` / `y` (and `w` / `h` greater than 0) on groups, and a `pts` array of `{ "x", "y" }` on edges
-- Valid `layout` (`"lr"` or `"keep"`) and coordinates when `layout: "keep"`
+- Valid `layout` (`"lr"`, `"tb"`, `"tree"` or `"keep"`) and coordinates when `layout: "keep"`
+- `roots` is an array of existing node `id`s, and `direction` is `"lr"` or `"tb"`
 - Valid `frame` (`x`, `y`, `w > 0`, `h > 0`)
