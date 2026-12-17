@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #canvasWrap{grid-row:4;grid-column:1}
 #panel{grid-row:4;grid-column:-2/-1}
 #app.detail-open{grid-template-columns:minmax(0,1fr) var(--detail-w) 300px}
-/* Header: title | one-line toolbar | expand button | LOCAL ONLY + LANG + GitHub; tools that do not fit wait in the overflow row below. */
+/* Header: title | one-line toolbar | expand button | LOCAL ONLY + THEME + LANG + GitHub; tools that do not fit wait in the overflow row below. */
 header{grid-row:1;grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
   grid-template-areas:"title tools more end" "over over over over";align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{grid-area:title;min-width:0;max-width:clamp(8em,22vw,22em);margin:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -57,8 +57,8 @@ header.tb-open #toolbarOverflow{height:auto;overflow:visible;visibility:visible;
 #bExpand svg{width:16px;height:16px;transition:transform .15s ease}
 #bExpand[aria-expanded="true"] svg{transform:rotate(180deg)}
 .hdr-end{grid-area:end;position:relative;display:flex;align-items:center;gap:8px;padding-left:10px;border-left:1px solid var(--line)}
-.safe-wrap,.lang-wrap{display:inline-flex}
-.lang-wrap{position:relative}
+.safe-wrap,.theme-wrap,.lang-wrap{display:inline-flex}
+.theme-wrap,.lang-wrap{position:relative}
 #bSafe{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 8px;border:1px solid var(--safe-line);border-radius:999px;background:var(--safe-bg);color:var(--safe);
   font-size:11px;font-weight:700;letter-spacing:.04em;line-height:16px;white-space:nowrap;cursor:help}
 #bSafe:hover{border-color:var(--safe)}
@@ -69,21 +69,27 @@ header.tb-open #toolbarOverflow{height:auto;overflow:visible;visibility:visible;
 #safeTip strong{display:block;margin-bottom:2px;color:var(--safe);font-size:12.5px}
 #safeTip::before{content:"";position:absolute;top:-6px;right:var(--tip-arrow,40px);width:10px;height:10px;background:var(--panel);
   border-left:1px solid var(--safe-line);border-top:1px solid var(--safe-line);transform:rotate(45deg)}
-#safeTip::after{content:"";position:absolute;top:-16px;height:16px;right:calc(var(--tip-arrow,40px) - 50px);width:110px}
+#safeTip::after{content:"";position:absolute;top:-16px;height:16px;right:calc(var(--tip-arrow,40px) - 39px);width:90px}
+#bThemeMenu{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;flex:none}
+#bThemeMenu[aria-expanded="true"]{border-color:var(--accent)}
+#bThemeMenu svg{width:16px;height:16px;flex:none}
+#bThemeMenu svg[hidden]{display:none}
 #bLangMenu{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 8px 0 10px;font-size:12px;white-space:nowrap}
 #bLangMenu[aria-expanded="true"]{border-color:var(--accent)}
 #bLangMenu .lang-k{color:var(--muted);font-weight:700;letter-spacing:.04em}
 #bLangMenu .lang-v{font-weight:700}
 #bLangMenu svg{width:12px;height:12px;margin-left:2px}
-#langMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:4px;
+#themeMenu,#langMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:4px;
   background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop-shadow)}
-#langMenu[hidden]{display:none}
-#langMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 12px 6px 8px;border:0;border-radius:6px;background:transparent;text-align:left}
-#langMenu button:hover{background:var(--bg)}
-#langMenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-#langMenu button[aria-checked="true"]{font-weight:700}
-#langMenu .mi-check{width:14px;height:14px;flex:none;color:var(--accent);visibility:hidden}
-#langMenu button[aria-checked="true"] .mi-check{visibility:visible}
+#themeMenu[hidden],#langMenu[hidden]{display:none}
+#themeMenu button,#langMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 12px 6px 8px;border:0;border-radius:6px;background:transparent;text-align:left;white-space:nowrap}
+#themeMenu button:hover,#langMenu button:hover{background:var(--bg)}
+#themeMenu button:focus-visible,#langMenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#themeMenu button[aria-checked="true"],#langMenu button[aria-checked="true"]{font-weight:700}
+#themeMenu .mi-check,#langMenu .mi-check{width:14px;height:14px;flex:none;color:var(--accent);visibility:hidden}
+#themeMenu button[aria-checked="true"] .mi-check,#langMenu button[aria-checked="true"] .mi-check{visibility:visible}
+#themeMenu .mi-icon{width:14px;height:14px;flex:none;color:var(--muted)}
+#themeMenu button[aria-checked="true"] .mi-icon{color:var(--ink)}
 #bGitHub{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex:none}
 #bGitHub:hover{border-color:var(--accent)}
 #bGitHub svg{width:16px;height:16px;flex:none}
@@ -220,7 +226,9 @@ svg#cv.panning{cursor:grabbing}
 #dropOverlay .drop-box{background:var(--panel);border:2px dashed var(--accent);border-radius:14px;padding:28px 40px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px}
 #dropOverlay strong{font-size:16px;color:var(--accent)}
 #dropOverlay span{font-size:12px;color:var(--muted)}
-@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 10px}
+  #toolbar{margin:0 4px} #bExpand{margin-right:6px} .hdr-end{gap:5px;padding-left:6px}
+  #bSafe{padding:3px 7px 3px 6px;gap:4px} #bLangMenu{padding:0 6px 0 8px;gap:3px}
   #bGitHub{width:30px;padding:0} #bGitHub .gh-label{display:none}
   #hint.idle{display:none}
   /* No room for a third column: a node description covers the canvas row, the side panel stays below. The text of a step
@@ -280,6 +288,7 @@ svg#cv.panning{cursor:grabbing}
 .lm-add input[type=text]{flex:1 1 140px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 .lm-add input[type=color]{width:32px;height:30px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
 </style>
+<script>(()=>{let t='';try{const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='light'||q==='dark'||q==='system')t=q}catch(e){}if(!t)try{const s=(localStorage.getItem('arch-diagram-editor:theme')||'').toLowerCase();if(s==='light'||s==='dark'||s==='system')t=s}catch(e){}if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}else document.documentElement.style.colorScheme='light dark'})()</script>
 </head>
 <body>
 <div id="app">
@@ -315,6 +324,14 @@ svg#cv.panning{cursor:grabbing}
       <span class="safe-wrap">
         <button type="button" id="bSafe" aria-describedby="safeTip"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg><span lang="en">LOCAL ONLY</span></button>
         <span id="safeTip" role="tooltip" hidden><strong id="safeTipTitle"></strong><span id="safeTipBody"></span></span>
+      </span>
+      <span class="theme-wrap">
+        <button type="button" id="bThemeMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"><svg data-theme-icon="system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg><svg data-theme-icon="light" viewBox="0 0 16 16" aria-hidden="true" hidden><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg data-theme-icon="dark" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M13.2 10.1A5.8 5.8 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+        <div id="themeMenu" role="menu" hidden>
+          <button type="button" role="menuitemradio" data-theme="system" aria-checked="true" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="mi-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg><span class="mi-label">System</span></button>
+          <button type="button" role="menuitemradio" data-theme="light" aria-checked="false" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="mi-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="mi-label">Light</span></button>
+          <button type="button" role="menuitemradio" data-theme="dark" aria-checked="false" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="mi-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 10.1A5.8 5.8 0 0 1 5.9 2.8a5.8 5.8 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="mi-label">Dark</span></button>
+        </div>
       </span>
       <span class="lang-wrap">
         <button type="button" id="bLangMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"><span class="lang-k" lang="en">LANG:</span> <span class="lang-v" id="langCode" lang="en">EN</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -417,6 +434,31 @@ svg#cv.panning{cursor:grabbing}
 <script type="application/json" id="diagram-data">__ARCH_DIAGRAM_JSON__</script>
 <script type="application/json" id="sample-data">__ARCH_SAMPLES_JSON__</script>
 <script>
+// ---- Theme ----
+const THEME_KEY='arch-diagram-editor:theme';
+function detectTheme(){
+  try{
+    const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();
+    if(q==='light'||q==='dark'||q==='system')return q;
+  }catch(e){}
+  try{
+    const saved=(localStorage.getItem(THEME_KEY)||'').toLowerCase();
+    if(saved==='light'||saved==='dark'||saved==='system')return saved;
+  }catch(e){}
+  return 'system';
+}
+let THEME=detectTheme();
+function applyTheme(){
+  if(THEME==='light'||THEME==='dark'){
+    document.documentElement.dataset.theme=THEME;
+    document.documentElement.style.colorScheme=THEME;
+  }else{
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.colorScheme='light dark';
+  }
+}
+applyTheme();
+
 // ---- i18n ----
 const LANG_KEY='arch-diagram-editor:lang';
 // The description mark (a page, 📄) as inline SVG, so it looks the same on every OS (also drawn on nodes and in the panel).
@@ -444,6 +486,7 @@ const I18N={
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
     langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/arch-diagram-editor)',
+    themeTip:t=>`カラーテーマを切り替える (現在: ${t})`, themeMenu:'カラーテーマ', themeSystem:'システム', themeLight:'ライト', themeDark:'ダーク',
     safeTitle:'図のデータはブラウザの外へ出ません',
     safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき (この repo の examples/ のファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
     samplePlaceholder:'見本を選ぶ…', sampleBusy:'見本を読み込み中…',
@@ -654,6 +697,7 @@ const I18N={
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
     langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/arch-diagram-editor)',
+    themeTip:t=>`Change color theme (current: ${t})`, themeMenu:'Color theme', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
     safeTitle:'Your diagrams never leave your browser',
     safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
     samplePlaceholder:'Samples…', sampleBusy:'Loading sample…',
@@ -2523,6 +2567,7 @@ function applyChromeLang(){
   bLangMenu.title=T('langTip');
   langMenu.setAttribute('aria-label',T('langMenu'));
   langItems.forEach(b=>b.setAttribute('aria-checked',String(b.dataset.lang===LANG)));
+  syncThemeUi();
   bGitHub.href=EDITOR.url;
   bGitHub.title=T('ghTip');
   bGitHub.setAttribute('aria-label',T('ghTip'));
@@ -4134,7 +4179,13 @@ detailRun.addEventListener('click',ev=>{
   renderDetail();
 });
 // Another tab changed the permissions: show the open description the way they now say.
-window.addEventListener('storage',e=>{if(e.key===SCRIPT_OK_KEY||e.key===null)renderDetail()});
+window.addEventListener('storage',e=>{
+  if(e.key===SCRIPT_OK_KEY||e.key===null)renderDetail();
+  if(e.key===THEME_KEY||e.key===null){
+    const next=detectTheme();
+    if(next!==THEME){THEME=next;applyTheme();syncThemeUi();render();renderDetail()}
+  }
+});
 // Pans so that the node is fully in view (the canvas just got narrower, or the description was opened from the panel).
 function revealNode(n){
   const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -4220,10 +4271,68 @@ bExpand.addEventListener('click',()=>{
   layoutToolbar();
 });
 
-// LANG menu (menu button pattern): Enter / Space / ArrowDown / ArrowUp open it; arrows, Home / End move; Esc or a press outside closes it.
+// Theme and LANG menus (menu button pattern): Enter / Space / ArrowDown / ArrowUp open them; arrows, Home / End move; Esc or a press outside closes them.
+const bThemeMenu=document.getElementById('bThemeMenu'), themeMenu=document.getElementById('themeMenu'), themeItems=[...themeMenu.querySelectorAll('[data-theme]')];
 const bLangMenu=document.getElementById('bLangMenu'), langMenu=document.getElementById('langMenu'), langItems=[...langMenu.querySelectorAll('[data-lang]')], bGitHub=document.getElementById('bGitHub');
+function syncThemeUi(){
+  const labels={system:T('themeSystem'),light:T('themeLight'),dark:T('themeDark')};
+  const tip=T('themeTip',labels[THEME]||labels.system);
+  bThemeMenu.title=tip;
+  bThemeMenu.setAttribute('aria-label',tip);
+  themeMenu.setAttribute('aria-label',T('themeMenu'));
+  themeItems.forEach(b=>{
+    const m=b.dataset.theme;
+    b.setAttribute('aria-checked',String(m===THEME));
+    b.querySelector('.mi-label').textContent=labels[m];
+  });
+  bThemeMenu.querySelectorAll('[data-theme-icon]').forEach(ic=>{ic.toggleAttribute('hidden',ic.dataset.themeIcon!==THEME)});
+}
+function setTheme(next){
+  if(next!=='system'&&next!=='light'&&next!=='dark')return;
+  THEME=next;
+  try{localStorage.setItem(THEME_KEY,THEME)}catch(e){}
+  applyTheme();
+  syncThemeUi();
+  render();
+  renderDetail();
+}
+function focusThemeItem(i){const k=(i+themeItems.length)%themeItems.length;themeItems.forEach((b,j)=>{b.tabIndex=j===k?0:-1});themeItems[k].focus()}
+function openThemeMenu(last){
+  closeLangMenu(false);
+  themeMenu.hidden=false;bThemeMenu.setAttribute('aria-expanded','true');
+  focusThemeItem(last?themeItems.length-1:Math.max(0,themeItems.findIndex(b=>b.dataset.theme===THEME)));
+}
+function closeThemeMenu(refocus){
+  if(themeMenu.hidden)return;
+  themeMenu.hidden=true;bThemeMenu.setAttribute('aria-expanded','false');
+  if(refocus)bThemeMenu.focus();
+}
+function chooseTheme(mode){closeThemeMenu(true);setTheme(mode)}
+bThemeMenu.addEventListener('click',()=>{if(themeMenu.hidden)openThemeMenu(false);else closeThemeMenu(true)});
+bThemeMenu.addEventListener('keydown',ev=>{
+  if(!['ArrowDown','ArrowUp','Enter',' '].includes(ev.key))return;
+  ev.preventDefault();ev.stopPropagation();
+  openThemeMenu(ev.key==='ArrowUp');
+});
+themeMenu.addEventListener('keydown',ev=>{
+  const i=themeItems.indexOf(document.activeElement);
+  if(ev.key==='ArrowDown')focusThemeItem(i+1);
+  else if(ev.key==='ArrowUp')focusThemeItem(i-1);
+  else if(ev.key==='Home')focusThemeItem(0);
+  else if(ev.key==='End')focusThemeItem(themeItems.length-1);
+  else if(ev.key==='Enter'||ev.key===' '){if(i>=0)chooseTheme(themeItems[i].dataset.theme)}
+  else{
+    if(ev.key==='Tab')closeThemeMenu(true);
+    ev.stopPropagation();return;
+  }
+  ev.preventDefault();ev.stopPropagation();
+});
+themeItems.forEach(b=>b.addEventListener('click',()=>chooseTheme(b.dataset.theme)));
+themeMenu.addEventListener('focusout',ev=>{if(!themeMenu.parentElement.contains(ev.relatedTarget))closeThemeMenu(false)});
+
 function focusLangItem(i){const k=(i+langItems.length)%langItems.length;langItems.forEach((b,j)=>{b.tabIndex=j===k?0:-1});langItems[k].focus()}
 function openLangMenu(last){
+  closeThemeMenu(false);
   langMenu.hidden=false;bLangMenu.setAttribute('aria-expanded','true');
   focusLangItem(last?langItems.length-1:Math.max(0,langItems.findIndex(b=>b.dataset.lang===LANG)));
 }
@@ -4284,6 +4393,7 @@ document.addEventListener('keydown',ev=>{
   // Esc closes the error message first, and only it (the dialog or panel behind stays open).
   if(errDialog.open){closeError();ev.preventDefault();ev.stopPropagation();return}
   let used=false;
+  if(!themeMenu.hidden){closeThemeMenu(true);used=true}
   if(!langMenu.hidden){closeLangMenu(true);used=true}
   if(!safeTip.hidden){safeTipState.dismissed=true;safeTipState.pinned=false;syncSafeTip();used=true}
   // A node description closes before anything else and keeps the selection (the next Esc clears it as before). The text
@@ -4293,6 +4403,7 @@ document.addEventListener('keydown',ev=>{
   if(used){ev.preventDefault();ev.stopPropagation()}
 },true);
 document.addEventListener('pointerdown',ev=>{
+  if(!themeMenu.hidden&&!themeMenu.parentElement.contains(ev.target))closeThemeMenu(false);
   if(!langMenu.hidden&&!langMenu.parentElement.contains(ev.target))closeLangMenu(false);
   if(safeTipState.pinned&&!safeWrap.contains(ev.target)){safeTipState.pinned=false;syncSafeTip()}
 },true);

@@ -803,14 +803,31 @@
     eq('A sample that the page does not carry comes from examples/ of this repository on GitHub (main)',
       [META.id, S.nodes.length, S.layers.length, fetched.map(f => f.url), fetched[0] && fetched[0].opt.credentials], ['example-ecommerce-layers', 13, 4, [RAWS + 'ecommerce-layers.json'], 'omit']);
 
-    // 2. Bilingual UI via the LANG menu and GitHub repo link in the top-right corner (EN <-> JA)
+    // 2. Bilingual UI via the LANG menu, theme switcher menu, and GitHub repo link in the top-right corner
+    const themeBtn = document.getElementById('bThemeMenu'), themeMenu = document.getElementById('themeMenu');
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
     const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
+    const themeItem = m => themeMenu.querySelector(`[data-theme="${m}"]`);
     const langItem = code => langMenu.querySelector(`[data-lang="${code}"]`);
+    const shownThemeIcons = () => [...themeBtn.querySelectorAll('[data-theme-icon]')].filter(x => !x.hasAttribute('hidden') && getComputedStyle(x).display !== 'none').map(x => x.dataset.themeIcon);
     setLang('en');
     eq('English mode sets html lang="en" and the LANG button shows LANG: EN',
       [document.documentElement.lang, textOf(langBtn), document.getElementById('bLoad').textContent],
       ['en', 'LANG: EN', 'Load JSON']);
+    ok('Theme menu button starts on system (30x30 icon button, no data-theme, light dark color-scheme)',
+      !!themeBtn && !!themeMenu && THEME === 'system'
+      && !document.documentElement.hasAttribute('data-theme')
+      && document.documentElement.style.colorScheme === 'light dark'
+      && Math.round(rectOf(themeBtn).width) === 30 && Math.round(rectOf(themeBtn).height) === 30
+      && themeBtn.getAttribute('aria-haspopup') === 'menu'
+      && themeBtn.getAttribute('aria-expanded') === 'false'
+      && themeBtn.getAttribute('aria-controls') === 'themeMenu'
+      && themeMenu.getAttribute('role') === 'menu' && themeMenu.hidden
+      && themeBtn.title === I18N.en.themeTip(I18N.en.themeSystem)
+      && themeBtn.getAttribute('aria-label') === I18N.en.themeTip(I18N.en.themeSystem)
+      && themeMenu.getAttribute('aria-label') === I18N.en.themeMenu,
+      JSON.stringify({ theme: THEME, dt: document.documentElement.dataset.theme, cs: document.documentElement.style.colorScheme, rect: rectOf(themeBtn), title: themeBtn.title }));
+    eq('Theme button displays only the system icon initially', shownThemeIcons(), ['system']);
     ok('GitHub link button has EDITOR.url, safe external attributes, label and English tooltip',
       !!ghBtn && ghBtn.tagName === 'A' && ghBtn.getAttribute('href') === EDITOR.url && ghBtn.href === EDITOR.url
       && ghBtn.target === '_blank' && /\bnoopener\b/.test(ghBtn.rel) && /\bnoreferrer\b/.test(ghBtn.rel)
@@ -818,11 +835,13 @@
       && ghBtn.title === I18N.en.ghTip && ghBtn.getAttribute('aria-label') === I18N.en.ghTip
       && Math.round(rectOf(ghBtn).height) === Math.round(rectOf(langBtn).height),
       ghBtn ? JSON.stringify({ href: ghBtn.getAttribute('href'), target: ghBtn.target, rel: ghBtn.rel, title: ghBtn.title, aria: ghBtn.getAttribute('aria-label'), h: rectOf(ghBtn).height }) : 'missing');
-    ok('LANG and GitHub buttons sit together in the top-right corner of the header',
+    ok('THEME, LANG and GitHub buttons sit together in the top-right corner of the header',
       rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).bottom <= rectOf(hdrEl()).top + 50
       && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+      && rectOf(themeBtn).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(themeBtn).right < 20
+      && rectOf(themeBtn).bottom <= rectOf(hdrEl()).top + 50
       && rectOf(langBtn).bottom <= rectOf(hdrEl()).top + 50,
-      JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
+      JSON.stringify({ theme: rectOf(themeBtn), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
     soloLayer('flow');
     eq('English context endpoint tag is END',
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, 'END');
@@ -844,6 +863,9 @@
     eq('Enter on 日本語 switches to Japanese, persists it, closes the menu and refocuses LANG',
       [LANG, document.documentElement.lang, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), document.getElementById('bLoad').textContent],
       ['ja', 'ja', 'ja', true, 'false', true, 'LANG: JA', 'JSON を読む']);
+    eq('Theme menu labels and tooltip switch to Japanese',
+      [themeBtn.title, themeBtn.getAttribute('aria-label'), themeMenu.getAttribute('aria-label'), ...[...themeMenu.querySelectorAll('[data-theme]')].map(textOf)],
+      [I18N.ja.themeTip(I18N.ja.themeSystem), I18N.ja.themeTip(I18N.ja.themeSystem), I18N.ja.themeMenu, 'システム', 'ライト', 'ダーク']);
     eq('GitHub link switches title and aria-label to Japanese while keeping the GitHub label',
       [textOf(ghBtn), ghBtn.title, ghBtn.getAttribute('aria-label')],
       ['GitHub', I18N.ja.ghTip, I18N.ja.ghTip]);
@@ -864,6 +886,98 @@
     langBtn.click();
     langItem('en').click();
     eq('Clicking English in the menu switches back to English', [LANG, langMenu.hidden, textOf(langBtn)], ['en', true, 'LANG: EN']);
+
+    // 2b. Theme switcher menu: keyboard, mutual exclusion with LANG, dark/light/system, detailFrame & export image white background
+    const lightExportSvg = imageSvg(S, META.frame || contentBox(S, curLv()), curLv(), stepView);
+    langBtn.click();
+    eq('Opening theme menu while LANG menu is open closes LANG menu', [langMenu.hidden, themeMenu.hidden], [false, true]);
+    themeBtn.click();
+    eq('Theme menu opens with system checked & focused and closes LANG menu',
+      [langMenu.hidden, langBtn.getAttribute('aria-expanded'), themeMenu.hidden, themeBtn.getAttribute('aria-expanded'),
+       themeItem('system').getAttribute('aria-checked'), themeItem('light').getAttribute('aria-checked'), themeItem('dark').getAttribute('aria-checked'),
+       document.activeElement === themeItem('system')],
+      [true, 'false', false, 'true', 'true', 'false', 'false', true]);
+    ok('Theme menu aligns directly under the theme button',
+      Math.abs(rectOf(themeMenu).right - rectOf(themeBtn).right) < 2 && rectOf(themeMenu).top >= rectOf(themeBtn).bottom && inView(themeMenu),
+      JSON.stringify({ menu: rectOf(themeMenu), btn: rectOf(themeBtn) }));
+    eq('Theme menu lists System, Light, Dark as radio items',
+      [...themeMenu.querySelectorAll('[data-theme]')].map(b => [textOf(b), b.getAttribute('role')]),
+      [['System', 'menuitemradio'], ['Light', 'menuitemradio'], ['Dark', 'menuitemradio']]);
+    langBtn.click();
+    eq('Opening LANG menu while theme menu is open closes theme menu',
+      [themeMenu.hidden, themeBtn.getAttribute('aria-expanded'), langMenu.hidden, langBtn.getAttribute('aria-expanded')],
+      [true, 'false', false, 'true']);
+    keyOn(document.activeElement, 'Escape');
+
+    keyOn(themeBtn, 'ArrowUp');
+    eq('ArrowUp on theme button opens the menu on Dark (last item)', [themeMenu.hidden, document.activeElement === themeItem('dark')], [false, true]);
+    keyOn(document.activeElement, 'Home');
+    eq('Home in theme menu moves focus to System', document.activeElement === themeItem('system'), true);
+    keyOn(document.activeElement, 'End');
+    eq('End in theme menu moves focus to Dark', document.activeElement === themeItem('dark'), true);
+    keyOn(document.activeElement, 'Enter');
+    eq('Enter on Dark switches to dark theme, persists it, updates icon/tooltip, closes menu and refocuses button',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
+       localStorage.getItem(THEME_KEY), themeMenu.hidden, themeBtn.getAttribute('aria-expanded'),
+       document.activeElement === themeBtn, shownThemeIcons(), themeBtn.title,
+       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+       getComputedStyle(document.documentElement).getPropertyValue('--k-service').trim()],
+      ['dark', 'dark', 'dark', 'dark', true, 'false', true, ['dark'], I18N.en.themeTip('Dark'), '#0f141b', '#1e3157']);
+
+    // Export image must keep white background and light palette even in dark theme
+    const darkExportSvg = imageSvg(S, META.frame || contentBox(S, curLv()), curLv(), stepView);
+    eq('Export Image SVG keeps the identical white-background light palette in dark theme',
+      [darkExportSvg === lightExportSvg, darkExportSvg.includes('fill="#ffffff"')], [true, true]);
+
+    // HTML node description iframe follows theme switching immediately
+    const detailProbeNode = S.nodes[0], prevDetail = detailProbeNode.detail, prevFmt = detailProbeNode.detailFormat;
+    detailProbeNode.detail = '<p>Theme probe</p>';
+    detailProbeNode.detailFormat = 'html';
+    openDetail(detailProbeNode.id);
+    const dfDark = document.getElementById('detailFrame');
+    ok('HTML description iframe picks up dark theme',
+      !!dfDark && dfDark.style.colorScheme === 'dark' && dfDark.srcdoc.includes('color-scheme:dark'),
+      dfDark ? `${dfDark.style.colorScheme} / ${dfDark.srcdoc.slice(0, 260)}` : 'missing');
+
+    keyOn(themeBtn, ' ');
+    eq('Space on theme button opens the menu on Dark', [themeMenu.hidden, document.activeElement === themeItem('dark')], [false, true]);
+    keyOn(document.activeElement, 'ArrowUp');
+    eq('ArrowUp moves focus from Dark to Light', document.activeElement === themeItem('light'), true);
+    keyOn(document.activeElement, ' ');
+    eq('Space on Light switches to light theme and persists it',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
+       localStorage.getItem(THEME_KEY), shownThemeIcons(),
+       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+       getComputedStyle(document.documentElement).getPropertyValue('--k-service').trim()],
+      ['light', 'light', 'light', 'light', ['light'], '#f4f6f9', '#e0eaff']);
+    const dfLight = document.getElementById('detailFrame');
+    ok('HTML description iframe rebuilds for light theme immediately',
+      !!dfLight && dfLight !== dfDark && dfLight.style.colorScheme === 'light' && dfLight.srcdoc.includes('color-scheme:light'),
+      dfLight ? `${dfLight.style.colorScheme} / ${dfLight.srcdoc.slice(0, 260)}` : 'missing');
+    closeDetail();
+    if (prevDetail === undefined) delete detailProbeNode.detail; else detailProbeNode.detail = prevDetail;
+    if (prevFmt === undefined) delete detailProbeNode.detailFormat; else detailProbeNode.detailFormat = prevFmt;
+
+    connectMode = true; render();
+    keyOn(themeBtn, 'ArrowDown');
+    keyOn(document.activeElement, 'Escape');
+    eq('Esc closes only the theme menu (focus back on button, connect mode untouched)',
+      [themeMenu.hidden, document.activeElement === themeBtn, connectMode], [true, true, true]);
+    connectMode = false; render();
+    keyOn(themeBtn, 'ArrowDown');
+    keyOn(document.activeElement, 'Tab');
+    eq('Tab closes the theme menu and leaves from the button', [themeMenu.hidden, document.activeElement === themeBtn], [true, true]);
+    themeBtn.click();
+    panel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
+    eq('Pressing outside closes the theme menu', [themeMenu.hidden, themeBtn.getAttribute('aria-expanded')], [true, 'false']);
+    themeBtn.click();
+    themeBtn.click();
+    eq('Clicking theme button again closes the menu', [themeMenu.hidden, themeBtn.getAttribute('aria-expanded')], [true, 'false']);
+    themeBtn.click();
+    themeItem('system').click();
+    eq('Clicking System clears data-theme, sets color-scheme light dark and saves system',
+      [THEME, document.documentElement.hasAttribute('data-theme'), document.documentElement.style.colorScheme, localStorage.getItem(THEME_KEY), shownThemeIcons()],
+      ['system', false, 'light dark', 'system', ['system']]);
 
     // 3. Sample switcher
     eq('Sample dropdown has 8 samples + placeholder', selSample.options.length, 9);
@@ -1025,7 +1139,10 @@
     const badge = document.getElementById('bSafe'), tip = document.getElementById('safeTip'), badgeWrap = badge.parentElement;
     ok('Badge says LOCAL ONLY and points to its tooltip as the description',
       textOf(badge).includes('LOCAL ONLY') && badge.getAttribute('aria-describedby') === tip.id && tip.getAttribute('role') === 'tooltip');
-    ok('Badge sits next to LANG in the top-right corner', rectOf(badge).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(badge).right < 20);
+    ok('Badge sits next to THEME in the top-right corner',
+      rectOf(badge).right <= rectOf(themeBtn).left && rectOf(themeBtn).left - rectOf(badge).right < 20
+      && rectOf(themeBtn).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(themeBtn).right < 20,
+      JSON.stringify({ badge: rectOf(badge), theme: rectOf(themeBtn), lang: rectOf(langBtn) }));
     eq('Tooltip is hidden at first', shown(tip), false);
     badgeWrap.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
     ok('Hovering the badge shows the tooltip inside the window', shown(tip) && inView(tip), JSON.stringify(rectOf(tip)));
@@ -1033,9 +1150,11 @@
     ok('Tooltip arrow points at the LOCAL ONLY badge',
       Math.abs((tipBox.right - arrowPx - 6) - (rectOf(badge).left + rectOf(badge).width / 2)) <= 2,
       JSON.stringify({ arrowPx, expected: Math.round(tipBox.right - (rectOf(badge).left + rectOf(badge).width / 2) - 6) }));
-    const bx = rectOf(badge).left + rectOf(badge).width / 2, gapYs = [], blockedXs = [], blockedGhXs = [];
+    const bx = rectOf(badge).left + rectOf(badge).width / 2, gapYs = [], blockedThemeXs = [], blockedXs = [], blockedGhXs = [];
     for (let y = rectOf(badge).top + 2; y < rectOf(tip).top + 4; y++) { const hit = document.elementFromPoint(bx, y); if (!hit || !badgeWrap.contains(hit)) gapYs.push(Math.round(y)); }
     eq('The pointer can move from the badge down into the tooltip without leaving it', gapYs, []);
+    for (let x = rectOf(themeBtn).left + 2; x < rectOf(themeBtn).right - 2; x += 4) { if (!themeBtn.contains(document.elementFromPoint(x, rectOf(themeBtn).bottom - 2))) blockedThemeXs.push(Math.round(x)); }
+    eq('Theme button stays clickable while the tooltip is open', blockedThemeXs, []);
     for (let x = rectOf(langBtn).left + 2; x < rectOf(langBtn).right - 2; x += 4) { if (!langBtn.contains(document.elementFromPoint(x, rectOf(langBtn).bottom - 2))) blockedXs.push(Math.round(x)); }
     eq('LANG stays clickable while the tooltip is open', blockedXs, []);
     for (let x = rectOf(ghBtn).left + 2; x < rectOf(ghBtn).right - 2; x += 4) { if (!ghBtn.contains(document.elementFromPoint(x, rectOf(ghBtn).bottom - 2))) blockedGhXs.push(Math.round(x)); }
@@ -1072,11 +1191,13 @@
   }
 
   function header() {
-    // Runs with ?lang=ja and the expanded toolbar remembered in localStorage. Headless Chromium will not make the window
-    // narrower than 500px (where the mobile media queries already apply), so pin the page itself to a phone width.
+    // Runs with ?lang=ja&theme=dark, light saved in localStorage (query wins), and the expanded toolbar remembered in localStorage.
+    // Headless Chromium will not make the window narrower than 500px (where the mobile media queries already apply), so pin the page itself to a phone width.
     document.documentElement.style.width = '375px';
     window.dispatchEvent(new Event('resize'));
+    const titleEl = document.getElementById('appTitle');
     const tb = document.getElementById('toolbar'), tbo = document.getElementById('toolbarOverflow'), bEx = document.getElementById('bExpand');
+    const themeBtn = document.getElementById('bThemeMenu'), themeMenu = document.getElementById('themeMenu');
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
     const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
     const badge = document.getElementById('bSafe'), tip = document.getElementById('safeTip');
@@ -1084,17 +1205,25 @@
       .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).right > viewW() + 0.5)
       .map(x => x.id || x.className || x.tagName);
     eq('Pinned to a phone width', Math.round(viewW()), 375);
+    eq('?theme=dark overrides saved light theme at start',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
+       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()],
+      ['dark', 'dark', 'dark', '#0f141b']);
     eq('Japanese UI shows LANG: JA', textOf(langBtn), 'LANG: JA');
     eq('The remembered expanded toolbar is open at start', [bEx.hidden, bEx.getAttribute('aria-expanded')], [false, 'true']);
     eq('Phone width: nothing sticks out to the right (expanded)', sticksOut(), []);
-    ok('Phone width: GitHub button shrinks to a 30x30 icon-only button',
-      !!ghBtn && !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
-      ghBtn ? JSON.stringify({ labelShown: shown(ghLabel), rect: rectOf(ghBtn) }) : 'missing');
-    ok('Phone width: expand button, badge, LANG and GitHub stay on screen without overlapping',
-      inView(bEx) && inView(badge) && inView(langBtn) && inView(ghBtn)
-      && rectOf(bEx).right <= rectOf(badge).left && rectOf(badge).right <= rectOf(langBtn).left
-      && rectOf(langBtn).right <= rectOf(ghBtn).left,
-      JSON.stringify([bEx, badge, langBtn, ghBtn].map(x => [Math.round(rectOf(x).left), Math.round(rectOf(x).right)])));
+    ok('Phone width: title keeps visible width alongside expand, badge, theme, LANG and GitHub',
+      rectOf(titleEl).width >= 30 && rectOf(titleEl).right <= rectOf(bEx).left + 0.5,
+      JSON.stringify({ title: rectOf(titleEl), expand: rectOf(bEx) }));
+    ok('Phone width: theme and GitHub buttons are 30x30 icon-only buttons',
+      !!themeBtn && Math.round(rectOf(themeBtn).width) === 30 && Math.round(rectOf(themeBtn).height) === 30
+      && !!ghBtn && !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
+      JSON.stringify({ theme: themeBtn && rectOf(themeBtn), labelShown: shown(ghLabel), gh: ghBtn && rectOf(ghBtn) }));
+    ok('Phone width: expand button, badge, theme, LANG and GitHub stay on screen without overlapping',
+      inView(bEx) && inView(badge) && inView(themeBtn) && inView(langBtn) && inView(ghBtn)
+      && rectOf(bEx).right <= rectOf(badge).left && rectOf(badge).right <= rectOf(themeBtn).left
+      && rectOf(themeBtn).right <= rectOf(langBtn).left && rectOf(langBtn).right <= rectOf(ghBtn).left,
+      JSON.stringify([bEx, badge, themeBtn, langBtn, ghBtn].map(x => [Math.round(rectOf(x).left), Math.round(rectOf(x).right)])));
     ok('Phone width: every tool is visible on screen in the expanded rows', [...tb.children, ...tbo.children].every(x => shown(x) && inView(x)),
       JSON.stringify([...tb.children, ...tbo.children].filter(x => !(shown(x) && inView(x))).map(x => x.id || x.className)));
     eq('Phone width: tools keep their order', tbIds(), ALL_TOOLS);
@@ -1106,10 +1235,14 @@
     badge.click();
     ok('Tooltip fits on a phone screen', shown(tip) && inView(tip) && rectOf(tip).width >= 200, JSON.stringify(rectOf(tip)));
     badge.click();
+    themeBtn.click();
+    ok('Theme menu fits on a phone screen and aligns under theme button',
+      !themeMenu.hidden && inView(themeMenu) && Math.abs(rectOf(themeMenu).right - rectOf(themeBtn).right) < 2,
+      JSON.stringify({ menu: rectOf(themeMenu), theme: rectOf(themeBtn) }));
     langBtn.click();
-    ok('LANG menu fits on a phone screen and aligns under LANG',
-      !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
-      JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn) }));
+    ok('LANG menu fits on a phone screen, aligns under LANG, and closes theme menu',
+      themeMenu.hidden && !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
+      JSON.stringify({ themeHidden: themeMenu.hidden, menu: rectOf(langMenu), lang: rectOf(langBtn) }));
     keyOn(document.activeElement, 'Escape');
     const hintEl = document.getElementById('hint');
     eq('Idle hint (mouse tips) is hidden on a phone', shown(hintEl), false);
@@ -1119,38 +1252,103 @@
   }
 
   function compare() {
-    // Runs on a compare.html generated by export.sh --compare, opened without ?lang= and with Japanese saved in
-    // localStorage (the saved choice is part of the language detection, which stays as it was).
-    const LANG_KEY = 'arch-diagram-editor:lang';
-    const hdr = hdrEl(), langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    // Runs on a compare.html generated by export.sh --compare, opened without ?lang= or ?theme= and with Japanese and dark saved in
+    // localStorage (the saved choices are picked up automatically).
+    const LANG_KEY = 'arch-diagram-editor:lang', THEME_KEY = 'arch-diagram-editor:theme';
+    const hdr = hdrEl(), themeBtn = document.getElementById('bThemeMenu'), themeMenu = document.getElementById('themeMenu');
+    const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
     const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
     const REPO_URL = 'https://github.com/pollenjp/arch-diagram-editor';
     eq('The old EN/JA toggle button is gone', document.getElementById('bLang'), null);
-    ok('compare.html has the LANG menu button, its menu and the GitHub link button', !!langBtn && !!langMenu && !!ghBtn);
-    if (!langBtn || !langMenu || !ghBtn) return;
+    ok('compare.html has the theme menu button, LANG menu button and GitHub link button', !!themeBtn && !!themeMenu && !!langBtn && !!langMenu && !!ghBtn);
+    if (!themeBtn || !themeMenu || !langBtn || !langMenu || !ghBtn) return;
+    const themeItem = m => themeMenu.querySelector(`[data-theme="${m}"]`);
     const langItem = code => langMenu.querySelector(`[data-lang="${code}"]`);
+    const shownThemeIcons = () => [...themeBtn.querySelectorAll('[data-theme-icon]')].filter(x => !x.hasAttribute('hidden') && getComputedStyle(x).display !== 'none').map(x => x.dataset.themeIcon);
     const bAuto = document.getElementById('bAuto'), picksEl = document.getElementById('picks'), stage = document.getElementById('stage');
     const curPick = () => [...picksEl.children].findIndex(b => b.classList.contains('on'));
     const autoOn = () => bAuto.classList.contains('on');
     const checkShown = code => getComputedStyle(langItem(code).querySelector('svg')).visibility === 'visible';
     const topRight = () => rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).top - rectOf(hdr).top < 20
       && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+      && rectOf(themeBtn).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(themeBtn).right < 20
+      && rectOf(themeBtn).top - rectOf(hdr).top < 20
       && rectOf(langBtn).top - rectOf(hdr).top < 20;
 
     eq('Saved Japanese is picked up: html lang="ja", Japanese title and LANG: JA',
       [document.documentElement.lang, document.title, textOf(langBtn), bAuto.textContent], ['ja', '構成図を見比べる', 'LANG: JA', '自動で切り替える']);
+    eq('Saved dark theme is picked up: data-theme="dark", dark colorScheme, dark background and dark icon',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
+       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), shownThemeIcons(),
+       themeBtn.title, themeBtn.getAttribute('aria-label'), themeMenu.getAttribute('aria-label')],
+      ['dark', 'dark', 'dark', '#0f141b', ['dark'], I18N.ja.themeTip(I18N.ja.themeDark), I18N.ja.themeTip(I18N.ja.themeDark), I18N.ja.themeMenu]);
     ok('compare.html GitHub link has repo URL, safe external attributes, label and Japanese tooltip',
       ghBtn.tagName === 'A' && ghBtn.getAttribute('href') === REPO_URL && ghBtn.href === REPO_URL
       && ghBtn.target === '_blank' && /\bnoopener\b/.test(ghBtn.rel) && /\bnoreferrer\b/.test(ghBtn.rel)
       && textOf(ghBtn) === 'GitHub' && shown(ghLabel)
       && ghBtn.title === I18N.ja.ghTip && ghBtn.getAttribute('aria-label') === I18N.ja.ghTip,
       JSON.stringify({ href: ghBtn.getAttribute('href'), target: ghBtn.target, rel: ghBtn.rel, title: ghBtn.title, aria: ghBtn.getAttribute('aria-label') }));
+    eq('THEME is a 30x30 menu button for the theme menu',
+      [themeBtn.getAttribute('aria-haspopup'), themeBtn.getAttribute('aria-expanded'), themeBtn.getAttribute('aria-controls'),
+       themeMenu.getAttribute('role'), themeMenu.hidden, Math.round(rectOf(themeBtn).width), Math.round(rectOf(themeBtn).height)],
+      ['menu', 'false', 'themeMenu', 'menu', true, 30, 30]);
     eq('LANG is a menu button for the language menu',
       [langBtn.getAttribute('aria-haspopup'), langBtn.getAttribute('aria-expanded'), langBtn.getAttribute('aria-controls'), langMenu.getAttribute('role'), langMenu.hidden],
       ['menu', 'false', 'langMenu', 'menu', true]);
-    ok('LANG and GitHub buttons sit together in the top-right corner of the header', topRight(),
-      JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
+    ok('THEME, LANG and GitHub buttons sit together in the top-right corner of the header', topRight(),
+      JSON.stringify({ theme: rectOf(themeBtn), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
     ok('Wide window: the whole header stays on one row', rectOf(hdr).height < 60, JSON.stringify(rectOf(hdr)));
+
+    // Theme menu interactions in compare.html
+    themeBtn.click();
+    eq('Clicking theme opens the menu with Dark checked and focused in Japanese',
+      [themeMenu.hidden, themeBtn.getAttribute('aria-expanded'),
+       themeItem('system').getAttribute('aria-checked'), themeItem('light').getAttribute('aria-checked'), themeItem('dark').getAttribute('aria-checked'),
+       document.activeElement === themeItem('dark'),
+       [...themeMenu.querySelectorAll('[data-theme]')].map(b => [textOf(b), b.getAttribute('role')])],
+      [false, 'true', 'false', 'false', 'true', true, [['システム', 'menuitemradio'], ['ライト', 'menuitemradio'], ['ダーク', 'menuitemradio']]]);
+    ok('Opened theme menu stays on screen directly below theme button',
+      shown(themeMenu) && inView(themeMenu) && rectOf(themeMenu).top >= rectOf(themeBtn).bottom
+      && Math.abs(rectOf(themeMenu).right - rectOf(themeBtn).right) < 2,
+      JSON.stringify({ menu: rectOf(themeMenu), btn: rectOf(themeBtn) }));
+    const pickT0 = curPick(), autoT0 = autoOn();
+    keyOn(document.activeElement, 'ArrowRight');
+    keyOn(document.activeElement, 'ArrowLeft');
+    eq('← → inside theme menu do not switch images or stop auto-switch', [curPick(), autoOn(), themeMenu.hidden], [pickT0, autoT0, false]);
+    keyOn(document.activeElement, 'Home');
+    eq('Home in theme menu moves focus to System', document.activeElement === themeItem('system'), true);
+    keyOn(document.activeElement, 'ArrowDown');
+    eq('ArrowDown moves focus to Light', document.activeElement === themeItem('light'), true);
+    keyOn(document.activeElement, 'Enter');
+    eq('Enter on Light switches to light theme, persists it, closes menu and refocuses theme button',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
+       localStorage.getItem(THEME_KEY), themeMenu.hidden, themeBtn.getAttribute('aria-expanded'),
+       document.activeElement === themeBtn, shownThemeIcons(),
+       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()],
+      ['light', 'light', 'light', 'light', true, 'false', true, ['light'], '#f4f6f9']);
+    const autoT1 = autoOn();
+    keyOn(themeBtn, ' ');
+    eq('Space on theme button opens menu without toggling auto-switch',
+      [themeMenu.hidden, document.activeElement === themeItem('light'), autoOn()], [false, true, autoT1]);
+    keyOn(document.activeElement, 'ArrowUp');
+    keyOn(document.activeElement, ' ');
+    eq('Space on System clears data-theme, restores light dark colorScheme and leaves auto-switch untouched',
+      [THEME, document.documentElement.hasAttribute('data-theme'), document.documentElement.style.colorScheme,
+       localStorage.getItem(THEME_KEY), shownThemeIcons(), autoOn()],
+      ['system', false, 'light dark', 'system', ['system'], autoT1]);
+    themeBtn.click();
+    keyOn(document.activeElement, 'Tab');
+    eq('Tab closes theme menu and leaves from theme button', [themeMenu.hidden, document.activeElement === themeBtn], [true, true]);
+    themeBtn.click();
+    stage.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
+    eq('Pressing outside theme menu closes it', [themeMenu.hidden, themeBtn.getAttribute('aria-expanded')], [true, 'false']);
+    themeBtn.click();
+    langBtn.click();
+    eq('Opening LANG menu closes theme menu', [themeMenu.hidden, themeBtn.getAttribute('aria-expanded'), langMenu.hidden, langBtn.getAttribute('aria-expanded')], [true, 'false', false, 'true']);
+    themeBtn.click();
+    eq('Opening theme menu closes LANG menu', [langMenu.hidden, langBtn.getAttribute('aria-expanded'), themeMenu.hidden, themeBtn.getAttribute('aria-expanded')], [true, 'false', false, 'true']);
+    keyOn(document.activeElement, 'Escape');
+    eq('Esc closes theme menu and refocuses theme button', [themeMenu.hidden, document.activeElement === themeBtn], [true, true]);
 
     langBtn.click();
     eq('Clicking LANG opens the menu with the current language checked and focused',
@@ -1172,6 +1370,9 @@
     eq('Enter on English switches to English, persists it, closes the menu and refocuses LANG',
       [document.documentElement.lang, document.title, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), bAuto.textContent],
       ['en', 'Compare Architecture Diagrams', 'en', true, 'false', true, 'LANG: EN', 'Auto-switch']);
+    eq('compare.html theme menu switches labels and tooltip to English',
+      [themeBtn.title, themeBtn.getAttribute('aria-label'), themeMenu.getAttribute('aria-label'), ...[...themeMenu.querySelectorAll('[data-theme]')].map(textOf)],
+      [I18N.en.themeTip(I18N.en.themeSystem), I18N.en.themeTip(I18N.en.themeSystem), I18N.en.themeMenu, 'System', 'Light', 'Dark']);
     eq('compare.html GitHub link switches title and aria-label to English',
       [textOf(ghBtn), ghBtn.title, ghBtn.getAttribute('aria-label')],
       ['GitHub', I18N.en.ghTip, I18N.en.ghTip]);
@@ -1215,12 +1416,16 @@
   }
 
   function comparePhone() {
-    // Runs on the generated compare.html with ?lang=ja in a 500px window, where the narrow-screen layout (760px or less)
+    // Runs on the generated compare.html with ?lang=ja&theme=light in a 500px window, where the narrow-screen layout (760px or less)
     // applies. Headless Chromium keeps the window at least 500px wide, so pin the page itself to phone widths.
-    const hdr = hdrEl(), title = document.getElementById('cTitle'), langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const hdr = hdrEl(), title = document.getElementById('cTitle');
+    const themeBtn = document.getElementById('bThemeMenu'), themeMenu = document.getElementById('themeMenu');
+    const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
     const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
-    ok('compare.html has the LANG menu button, its menu and the GitHub link button', !!langBtn && !!langMenu && !!ghBtn);
-    if (!langBtn || !langMenu || !ghBtn) return;
+    ok('compare.html has the theme menu button, LANG menu button and GitHub link button', !!themeBtn && !!themeMenu && !!langBtn && !!langMenu && !!ghBtn);
+    if (!themeBtn || !themeMenu || !langBtn || !langMenu || !ghBtn) return;
+    eq('?theme=light is picked up in compare.html',
+      [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme], ['light', 'light', 'light']);
     const toolsBox = document.getElementById('picks').parentElement;
     const tools = [...document.querySelectorAll('#picks > *, header .sep, #bAuto, #bDiff, #note')];
     const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
@@ -1231,30 +1436,38 @@
       document.documentElement.style.width = w + 'px';
       const pad = parseFloat(getComputedStyle(hdr).paddingRight);
       eq(`${label}: pinned to ${w}px`, Math.round(viewW()), w);
-      ok(`${label}: GitHub button shrinks to a 30x30 icon-only button`,
-        !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
-        JSON.stringify({ labelShown: shown(ghLabel), rect: rectOf(ghBtn) }));
-      ok(`${label}: LANG and GitHub stay in the top-right corner`,
+      ok(`${label}: theme and GitHub buttons are 30x30 icon-only buttons`,
+        Math.round(rectOf(themeBtn).width) === 30 && Math.round(rectOf(themeBtn).height) === 30
+        && !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
+        JSON.stringify({ theme: rectOf(themeBtn), labelShown: shown(ghLabel), gh: rectOf(ghBtn) }));
+      ok(`${label}: THEME, LANG and GitHub stay in the top-right corner`,
         rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).top - rectOf(hdr).top < 20
         && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+        && rectOf(themeBtn).right <= rectOf(langBtn).left && rectOf(langBtn).left - rectOf(themeBtn).right < 20
+        && rectOf(themeBtn).top - rectOf(hdr).top < 20
         && rectOf(langBtn).top - rectOf(hdr).top < 20,
-        JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
-      ok(`${label}: the title shares the first row with LANG and GitHub`,
-        rectOf(title).top < rectOf(langBtn).bottom && rectOf(title).right <= rectOf(langBtn).left,
-        JSON.stringify([rectOf(title), rectOf(langBtn)]));
-      ok(`${label}: the tools start below LANG and GitHub and get the full width`,
-        tools.every(x => rectOf(x).top >= rectOf(langBtn).bottom - 0.5 && rectOf(x).top >= rectOf(ghBtn).bottom - 0.5)
+        JSON.stringify({ theme: rectOf(themeBtn), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
+      ok(`${label}: the title shares the first row with THEME, LANG and GitHub`,
+        rectOf(title).top < rectOf(themeBtn).bottom && rectOf(title).right <= rectOf(themeBtn).left,
+        JSON.stringify([rectOf(title), rectOf(themeBtn)]));
+      ok(`${label}: the tools start below THEME, LANG and GitHub and get the full width`,
+        tools.every(x => rectOf(x).top >= rectOf(themeBtn).bottom - 0.5 && rectOf(x).top >= rectOf(langBtn).bottom - 0.5 && rectOf(x).top >= rectOf(ghBtn).bottom - 0.5)
         && Math.abs(rectOf(toolsBox).right - (rectOf(hdr).right - pad)) < 1,
-        JSON.stringify({ tools: rectOf(toolsBox), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
+        JSON.stringify({ tools: rectOf(toolsBox), theme: rectOf(themeBtn), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
       eq(`${label}: nothing in the header sticks out to the right`, sticksOut(), []);
-      eq(`${label}: LANG overlaps no other header item`, [title, ghBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(langBtn))).map(x => x.id || x.textContent), []);
-      eq(`${label}: GitHub overlaps no other header item`, [title, langBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(ghBtn))).map(x => x.id || x.textContent), []);
+      eq(`${label}: THEME overlaps no other header item`, [title, langBtn, ghBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(themeBtn))).map(x => x.id || x.textContent), []);
+      eq(`${label}: LANG overlaps no other header item`, [title, themeBtn, ghBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(langBtn))).map(x => x.id || x.textContent), []);
+      eq(`${label}: GitHub overlaps no other header item`, [title, themeBtn, langBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(ghBtn))).map(x => x.id || x.textContent), []);
       eq(`${label}: every header button keeps its label on one line`,
         [...hdr.querySelectorAll('button')].filter(b => shown(b) && rectOf(b).height > 34).map(b => textOf(b)), []);
+      themeBtn.click();
+      ok(`${label}: the theme menu fits on screen and aligns under theme button`,
+        !themeMenu.hidden && inView(themeMenu) && Math.abs(rectOf(themeMenu).right - rectOf(themeBtn).right) < 2,
+        JSON.stringify({ menu: rectOf(themeMenu), theme: rectOf(themeBtn) }));
       langBtn.click();
-      ok(`${label}: the LANG menu fits on screen and aligns under LANG`,
-        !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
-        JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn) }));
+      ok(`${label}: the LANG menu fits on screen, aligns under LANG, and closes theme menu`,
+        themeMenu.hidden && !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
+        JSON.stringify({ themeHidden: themeMenu.hidden, menu: rectOf(langMenu), lang: rectOf(langBtn) }));
       keyOn(document.activeElement, 'Escape');
     };
     eq('Japanese UI shows LANG: JA', textOf(langBtn), 'LANG: JA');
