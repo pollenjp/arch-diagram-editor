@@ -3,8 +3,8 @@
 #
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
-#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples,
-#   samplesStamped, samplesBuilt, layouts, compare, comparePhone)
+#   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, fold, foldSaved, foldSteps, foldPhone, steps, stepsHash,
+#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json,
@@ -243,6 +243,23 @@ fi
 "${build}" "${fixtures}/detail.json" "${work}/detail-phone.html" >/dev/null
 inject "${work}/detail-phone.html" detailPhone
 run_page detailPhone "${work}/detail-phone.html" "?lang=ja" 500,812
+
+# 9c'. Folding the panels right of the canvas: the grips of the description panel and of the side panel (fold / show), their
+#      locks, where the grips sit (apart in height, never on each other), what is remembered in localStorage and what is not
+#      written to the diagram JSON (fold); opening with folded, locked panels saved (foldSaved); the step text folding with
+#      the description panel (foldSteps); the phone layout (foldPhone).
+"${build}" "${fixtures}/detail.json" "${work}/fold.html" >/dev/null
+inject "${work}/fold.html" fold
+run_page fold "${work}/fold.html" "?lang=ja"
+"${build}" "${fixtures}/detail.json" "${work}/fold-saved.html" >/dev/null
+inject "${work}/fold-saved.html" foldSaved "localStorage.setItem('arch-diagram-editor/panels',JSON.stringify({detail:{fold:false,lock:true},edit:{fold:true,lock:true}}))"
+run_page foldSaved "${work}/fold-saved.html" "?lang=ja"
+"${build}" "${fixtures}/steps.json" "${work}/fold-steps.html" >/dev/null
+inject "${work}/fold-steps.html" foldSteps
+run_page foldSteps "${work}/fold-steps.html" "?lang=ja"
+"${build}" "${fixtures}/detail.json" "${work}/fold-phone.html" >/dev/null
+inject "${work}/fold-phone.html" foldPhone
+run_page foldPhone "${work}/fold-phone.html" "?lang=ja" 500,812
 
 # 9d. Steps (top-level "steps", scripts/fixtures/steps.json): reading and checking steps, the step bar (buttons, ← →,
 #     slider), cumulative / current-only highlighting, the step text in the description panel, layers, deleting, Export

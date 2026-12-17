@@ -3068,7 +3068,220 @@
     setAllLayers();
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts };
+  // ---- Folding the panels: the grips (half-round, with a triangle) and the locks of the description panel and the side panel ----
+  // fold, foldSaved and foldPhone run on scripts/fixtures/detail.json, foldSteps on scripts/fixtures/steps.json.
+  const FOLD_KEY_T = 'arch-diagram-editor/panels';
+  const gEl = id => document.getElementById(id);
+  const tabOf = p => gEl(p === 'detail' ? 'foldDetail' : 'foldEdit');
+  const lockOf = p => gEl(p === 'detail' ? 'lockDetail' : 'lockEdit');
+  const gripOf = p => gEl(p === 'detail' ? 'gripDetail' : 'gripEdit');
+  const expanded = p => tabOf(p).getAttribute('aria-expanded');
+  const waiting = p => gripOf(p).classList.contains('waiting');
+  const editShown = () => getComputedStyle(panel).display !== 'none';
+  const savedFold = () => JSON.parse(localStorage.getItem(FOLD_KEY_T) || 'null');
+  const vbW = () => +cv.getAttribute('viewBox').split(' ')[2];
+  const vbOk = () => Math.abs(vbW() - rectOf(cv).width / view.k) < 1;
+  const overlap = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const gripRect = p => { const a = rectOf(tabOf(p)), b = rectOf(lockOf(p)); return { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) }; };
+
+  async function fold() {
+    setLang('ja');
+    const cvW0 = rectOf(cv).width, json0 = JSON.stringify(exportData());
+    // 1. The grips at the start
+    eq('つまみ: 説明のある図では 2 つとも出る', [gripOf('detail').hidden, gripOf('edit').hidden, shown(tabOf('detail')), shown(tabOf('edit'))], [false, false, true, true]);
+    eq('つまみはボタンで、開いているかを aria-expanded、lock を aria-pressed で示す',
+      [tabOf('detail').tagName, expanded('detail'), expanded('edit'), lockOf('detail').getAttribute('aria-pressed'), lockOf('edit').getAttribute('aria-pressed'),
+        tabOf('detail').getAttribute('aria-controls'), tabOf('edit').getAttribute('aria-controls')],
+      ['BUTTON', 'false', 'true', 'false', 'false', 'detailPanel', 'panel']);
+    eq('つまみと lock の名前 (title と aria-label)', [tabOf('detail').getAttribute('aria-label'), tabOf('edit').title, lockOf('detail').getAttribute('aria-label'), lockOf('edit').title],
+      ['説明の欄を出す', '編集の欄を畳む', '説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)', '編集の欄の lock: 選んでも編集の欄を出さない (つまみで出す)']);
+    eq('最初は何も覚えていない', savedFold(), null);
+
+    // 2. Folding the description panel
+    clickNode('txt');
+    eq('説明の欄が開くと、つまみは ▶ (畳む)', [dOpen(), expanded('detail'), tabOf('detail').title], [true, 'true', '説明の欄を畳む']);
+    let rc = rectOf(cv), rd = rectOf(tabOf('detail')), re = rectOf(tabOf('edit'));
+    ok('説明のつまみは図と説明の欄の境に、編集のつまみは編集の欄の左の端に付き、高さをずらす',
+      Math.abs(rd.right - rc.right) < 1 && Math.abs(re.right - rectOf(panel).left) < 1 && !overlap(gripRect('detail'), gripRect('edit')) && rd.top < re.top,
+      JSON.stringify({ rc, rd, re, panel: rectOf(panel) }));
+    ok('つまみは半丸 (左の角が丸い)', parseFloat(getComputedStyle(tabOf('detail')).borderTopLeftRadius) >= rd.height / 2 - 1, getComputedStyle(tabOf('detail')).borderTopLeftRadius);
+    tabOf('detail').click();
+    eq('つまみで畳む: 欄が消え、選んだ箱と中身は残る', [dOpen(), sel, expanded('detail'), detailFor], [false, { t: 'n', id: 'txt' }, 'false', 'txt']);
+    ok('畳むと図が広がり、viewBox も合う', Math.abs(rectOf(cv).width - cvW0) < 1 && vbOk(), `${cvW0} → ${rectOf(cv).width}`);
+    eq('畳んだ中に説明があるので、つまみに印が付き、名前でも分かる', [waiting('detail'), tabOf('detail').getAttribute('aria-label')], [true, '説明の欄を出す (説明あり)']);
+    eq('畳んだことを覚える', savedFold(), { detail: { fold: true, lock: false }, edit: { fold: false, lock: false } });
+    tabOf('detail').click();
+    eq('もう一度押すと同じ説明が出る', [dOpen(), document.getElementById('detailTitle').textContent, expanded('detail'), waiting('detail')], [true, 'テキストの説明', 'true', false]);
+    tabOf('detail').click();
+    clickNode('html');
+    eq('lock なし: 畳んだ後に説明のある箱を押すと、今までどおり開く', [dOpen(), detailFor, savedFold().detail.fold], [true, 'html', false]);
+
+    // 3. ✕ / Esc stay "close the description", apart from folding
+    blur(); key('Escape');
+    eq('Esc は今までどおり説明を閉じる (畳むのとは別: 次に押すとまた開く)', [dOpen(), sel, savedFold().detail.fold], [false, { t: 'n', id: 'html' }, false]);
+    eq('閉じても選んだ箱に説明があれば、つまみに印', [expanded('detail'), waiting('detail')], ['false', true]);
+    clickNode('txt');
+    gEl('detailClose').click();
+    eq('✕ も今までどおり', [dOpen(), detailFor, savedFold().detail.fold], [false, null, false]);
+    esc();
+
+    // 4. The lock of the description panel
+    clickNode('txt');
+    eq('欄の頭にも lock がある (名前つき・押されていない)', [shown(gEl('detailLock')), gEl('detailLock').getAttribute('aria-pressed'), gEl('detailLock').getAttribute('aria-label')],
+      [true, 'false', '説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)']);
+    gEl('detailLock').click();
+    eq('欄の頭の lock とつまみの lock は同じ設定', [gEl('detailLock').getAttribute('aria-pressed'), lockOf('detail').getAttribute('aria-pressed'), savedFold().detail.lock], ['true', 'true', true]);
+    tabOf('detail').click();
+    esc();
+    clickNode('html');
+    eq('lock 中: 畳んだ後に説明のある箱を押しても出てこない', [dOpen(), sel, expanded('detail')], [false, { t: 'n', id: 'html' }, 'false']);
+    eq('…つまみに「説明あり」の印', [waiting('detail'), tabOf('detail').title], [true, '説明の欄を出す (説明あり)']);
+    tabOf('detail').click();
+    eq('…つまみを押すと、その箱の説明が開く', [dOpen(), detailFor, document.getElementById('detailTitle').textContent], [true, 'html', 'HTML の説明']);
+    clickNode('txt');
+    eq('lock 中でも、欄が出ているうちは押した箱の説明に替わる', [dOpen(), detailFor], [true, 'txt']);
+    clickNode('plain');
+    eq('説明の無い箱を押すと閉じ', [dOpen(), waiting('detail')], [false, false]);
+    clickNode('txt');
+    eq('…その後は lock で出てこない (印だけ)', [dOpen(), waiting('detail')], [false, true]);
+    tabOf('detail').click(); tabOf('detail').click();
+    eq('つまみで出して、また畳む', [dOpen(), savedFold().detail], [false, { fold: true, lock: true }]);
+    panel.querySelector('[data-act="showDetail"]').click();
+    eq('編集の欄の「説明の欄で見る」は lock 中・畳んだときも出す', [dOpen(), detailFor, savedFold().detail.fold], [true, 'txt', false]);
+    lockOf('detail').click();
+    eq('つまみの lock を押すと外れる', [lockOf('detail').getAttribute('aria-pressed'), gEl('detailLock').getAttribute('aria-pressed'), savedFold().detail.lock], ['false', 'false', false]);
+    esc(); esc();
+
+    // 5. The grip with nothing to show: an empty panel that says what will show up in it
+    eq('何も選ばず閉じているとき、つまみは ◀ で印なし', [dOpen(), expanded('detail'), waiting('detail')], [false, 'false', false]);
+    tabOf('detail').click();
+    eq('…押すと、何が出るかを書いた空の欄が出る', [dOpen(), document.getElementById('detailTitle').textContent, textOf(document.getElementById('detailBody'))],
+      [true, '説明', '説明のある箱を押すと、ここに説明が出ます。']);
+    clickNode('txt');
+    eq('…箱を押すとその説明に替わる', [dOpen(), detailFor], [true, 'txt']);
+    fresh(); press(emptyPoint());
+    eq('…空いた所を押すと空の欄に戻る (つまみで出した欄は残る)', [dOpen(), document.getElementById('detailTitle').textContent], [true, '説明']);
+    blur(); key('Escape');
+    eq('…Esc で閉じる', dOpen(), false);
+    tabOf('detail').click(); tabOf('detail').click();
+    eq('…つまみでも畳める (畳んだことを覚える)', [dOpen(), savedFold().detail.fold], [false, true]);
+    tabOf('detail').click();
+    gEl('detailClose').click();
+    eq('…✕ でも閉じる', [dOpen(), savedFold().detail.fold], [false, false]);
+
+    // 6. The side panel
+    const cvW1 = rectOf(cv).width;
+    clickNode('plain');
+    tabOf('edit').click();
+    eq('編集のつまみで畳む: 編集の欄が消える', [editShown(), expanded('edit'), tabOf('edit').title, savedFold().edit], [false, 'false', '編集の欄を出す (選んでいる物あり)', { fold: true, lock: false }]);
+    ok('…図が右の端まで広がり、viewBox も合う', rectOf(cv).width > cvW1 + 250 && Math.abs(rectOf(cv).right - viewW()) < 1 && vbOk(), `${cvW1} → ${rectOf(cv).width}`);
+    ok('…つまみは窓の右の端に付く', Math.abs(rectOf(tabOf('edit')).right - viewW()) < 1 && inView(tabOf('edit')), JSON.stringify(rectOf(tabOf('edit'))));
+    eq('…選んでいる物があるので印', waiting('edit'), true);
+    renderAll();
+    eq('選択が変わらなければ畳んだまま', editShown(), false);
+    esc();
+    eq('何も選んでいなければ印なし', waiting('edit'), false);
+    clickNode('plain');
+    eq('lock なし: 畳んだ後に選ぶと編集の欄が出てくる', [editShown(), expanded('edit'), savedFold().edit.fold], [true, 'true', false]);
+    tabOf('edit').click();
+    lockOf('edit').click();
+    eq('編集の lock', [lockOf('edit').getAttribute('aria-pressed'), savedFold().edit], ['true', { fold: true, lock: true }]);
+    clickNode('txt');
+    eq('lock 中: 選んでも出てこない (説明の欄は別の設定なので開く)', [editShown(), waiting('edit'), dOpen()], [false, true, true]);
+    ok('説明の欄が出て編集の欄を畳むと、編集のつまみは説明の欄の右の端 (窓の右の端) に付く',
+      Math.abs(rectOf(tabOf('edit')).right - viewW()) < 1 && Math.abs(rectOf(dPanel()).right - viewW()) < 1 && !overlap(gripRect('detail'), gripRect('edit')),
+      JSON.stringify({ e: rectOf(tabOf('edit')), d: rectOf(dPanel()) }));
+    tabOf('detail').click();
+    ok('両方畳むと、2 つのつまみは同じ端に高さをずらして並び、重ならない',
+      Math.abs(rectOf(tabOf('edit')).right - viewW()) < 1 && Math.abs(rectOf(tabOf('detail')).right - viewW()) < 1 && !overlap(gripRect('detail'), gripRect('edit'))
+        && Math.abs(rectOf(cv).right - viewW()) < 1 && vbOk(),
+      JSON.stringify({ d: gripRect('detail'), e: gripRect('edit') }));
+    eq('両方畳んだことを覚える', savedFold(), { detail: { fold: true, lock: false }, edit: { fold: true, lock: true } });
+    tabOf('edit').click();
+    eq('lock 中でも、つまみを押せば出る', [editShown(), panel.querySelector('[data-f="label"]')?.value], [true, 'テキストの説明']);
+    ok('編集の欄が出ても、2 つのつまみは重ならない', !overlap(gripRect('detail'), gripRect('edit')), JSON.stringify({ d: gripRect('detail'), e: gripRect('edit') }));
+
+    // 7. Nothing goes into the diagram JSON; English names
+    eq('書き出す JSON は畳む・lock で変わらない', JSON.stringify(exportData()) === json0, true);
+    setLang('en');
+    eq('English names', [tabOf('detail').title, tabOf('edit').getAttribute('aria-label'), lockOf('detail').title, lockOf('edit').getAttribute('aria-label')],
+      ['Show the description panel (a description is waiting)', 'Fold the edit panel', 'Lock the description panel: clicking a node does not show it (use the grip)',
+        'Lock the edit panel: selecting does not show it (use the grip)']);
+    setLang('ja');
+    esc(); esc();
+  }
+
+  // Opened with folded panels and locks saved in localStorage (put in by test.sh).
+  function foldSaved() {
+    setLang('ja');
+    eq('覚えた状態で開く: 編集の欄は畳んで lock、説明の欄は lock', [editShown(), expanded('edit'), lockOf('edit').getAttribute('aria-pressed'), lockOf('detail').getAttribute('aria-pressed')],
+      [false, 'false', 'true', 'true']);
+    ok('…図が窓の右の端まで広がる', Math.abs(rectOf(cv).right - viewW()) < 1 && vbOk(), JSON.stringify(rectOf(cv)));
+    clickNode('txt');
+    eq('…箱を押しても、どちらの欄も出ない (印だけ)', [editShown(), dOpen(), waiting('edit'), waiting('detail')], [false, false, true, true]);
+    ok('No canvas-only state leaked into the saved edits', !Object.keys(localStorage).some(k => k.startsWith('arch-diagram-editor:') && /fold/.test(localStorage.getItem(k))), Object.keys(localStorage).join());
+  }
+
+  // Steps and folding: the step text goes with the description panel; its lock is for clicks on nodes only.
+  function foldSteps() {
+    setLang('ja');
+    eq('手順のある図ではつまみが出る (説明は api にだけ)', gripOf('detail').hidden, false);
+    key('ArrowRight');
+    eq('手順 1 の本文が出る', [dOpen(), sBtn('stepTextBtn').getAttribute('aria-pressed')], [true, 'true']);
+    tabOf('detail').click();
+    eq('つまみで手順の本文も一緒に畳む', [dOpen(), waiting('detail'), sBtn('stepTextBtn').getAttribute('aria-pressed')], [false, true, 'false']);
+    key('ArrowRight');
+    eq('畳んだまま手順を進めても出てこない (印は残る)', [textOf(sBtn('stepCount')), dOpen(), waiting('detail')], ['2 / 4', false, true]);
+    sBtn('stepTextBtn').click();
+    eq('「本文」ボタンで手順の本文が出る (畳むのが外れる)', [dOpen(), document.getElementById('detailTitle').textContent, sBtn('stepTextBtn').getAttribute('aria-pressed'), savedFold().detail.fold],
+      [true, 'API を呼ぶ', 'true', false]);
+    lockOf('detail').click();
+    sBtn('stepTextBtn').click();
+    sBtn('stepTextBtn').click();
+    eq('lock は手順の本文には効かない (「本文」ボタンのまま)', dOpen(), true);
+    tabOf('detail').click();
+    key('ArrowLeft');
+    clickNode('api');
+    eq('lock 中に畳むと、説明のある箱を押しても手順を戻しても出てこない', [textOf(sBtn('stepCount')), dOpen(), waiting('detail')], ['1 / 4', false, true]);
+    tabOf('detail').click();
+    eq('…つまみを押すと、選んだ箱の説明が出る', [dOpen(), document.getElementById('detailTitle').textContent], [true, 'api']);
+    gEl('detailClose').click();
+    eq('…✕ で手順の本文に戻る', [dOpen(), document.getElementById('detailTitle').textContent], [true, 'ページを開く']);
+    lockOf('detail').click();
+    esc(); esc();
+  }
+
+  // Phone width (500px window pinned to 375px): the grips sit side by side on the bottom edge of the canvas row and point
+  // down to fold, up to show.
+  function foldPhone() {
+    document.documentElement.style.width = '375px';
+    window.dispatchEvent(new Event('resize'));
+    fit();
+    const sticksOut = () => [...document.querySelectorAll('#app > *, #detailPanel *, .fold-grip *')]
+      .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).width > 0 && rectOf(x).right > viewW() + 0.5)
+      .map(x => x.id || x.className || x.tagName);
+    eq('Pinned to a phone width', Math.round(viewW()), 375);
+    const wrap = () => rectOf(document.getElementById('canvasWrap'));
+    clickNode('txt');
+    ok('Phone: both grips sit on the bottom edge of the canvas row, side by side, on screen',
+      ['detail', 'edit'].every(p => Math.abs(rectOf(tabOf(p)).bottom - wrap().bottom) < 1 && inView(tabOf(p)) && inView(lockOf(p)) && shown(tabOf(p)))
+        && !overlap(gripRect('detail'), gripRect('edit')) && gripRect('detail').right <= gripRect('edit').left,
+      JSON.stringify({ d: gripRect('detail'), e: gripRect('edit'), wrap: wrap() }));
+    ok('Phone: the grips are drawn above the description', tabOf('detail').contains(document.elementFromPoint(rectOf(tabOf('detail')).left + 24, rectOf(tabOf('detail')).bottom - 6)));
+    eq('Phone: nothing sticks out to the right', sticksOut(), []);
+    const h0 = wrap().height;
+    tabOf('edit').click();
+    ok('Phone: folding the side panel gives its row to the canvas', !editShown() && wrap().height > h0 + 200 && Math.abs(wrap().bottom - window.innerHeight) < 1, `${h0} → ${wrap().height}`);
+    tabOf('detail').click();
+    ok('Phone: with both folded the canvas shows and the grips stay on screen', !dOpen() && ['detail', 'edit'].every(p => inView(tabOf(p)) && Math.abs(rectOf(tabOf(p)).bottom - window.innerHeight) < 1),
+      JSON.stringify({ d: gripRect('detail'), e: gripRect('edit') }));
+    eq('Phone: folded, nothing sticks out to the right', sticksOut(), []);
+    tabOf('edit').click(); tabOf('detail').click();
+    eq('Phone: the grips bring both back', [editShown(), dOpen()], [true, true]);
+    document.documentElement.style.width = '';
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
