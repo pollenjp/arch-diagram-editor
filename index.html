@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #canvasWrap{grid-row:4;grid-column:1}
 #panel{grid-row:4;grid-column:-2/-1}
 #app.detail-open{grid-template-columns:minmax(0,1fr) var(--detail-w) 300px}
-/* Header: title | one-line toolbar | expand button | LOCAL ONLY + LANG; tools that do not fit wait in the overflow row below. */
+/* Header: title | one-line toolbar | expand button | LOCAL ONLY + LANG + GitHub; tools that do not fit wait in the overflow row below. */
 header{grid-row:1;grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
   grid-template-areas:"title tools more end" "over over over over";align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{grid-area:title;min-width:0;max-width:clamp(8em,22vw,22em);margin:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -42,7 +42,7 @@ button,header select{font:inherit;color:var(--ink);background:var(--bg);border:1
 header select{padding:5px 8px;max-width:260px}
 button:hover,header select:hover{border-color:var(--accent)}
 button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-header :is(button,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+header :is(button,select,a):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .sep{width:1px;height:22px;background:var(--line);margin:0 3px}
 .tb{display:flex;gap:6px;align-items:center;min-width:0}
 .tb>*{flex:none}
@@ -58,6 +58,7 @@ header.tb-open #toolbarOverflow{height:auto;overflow:visible;visibility:visible;
 #bExpand[aria-expanded="true"] svg{transform:rotate(180deg)}
 .hdr-end{grid-area:end;position:relative;display:flex;align-items:center;gap:8px;padding-left:10px;border-left:1px solid var(--line)}
 .safe-wrap,.lang-wrap{display:inline-flex}
+.lang-wrap{position:relative}
 #bSafe{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 8px;border:1px solid var(--safe-line);border-radius:999px;background:var(--safe-bg);color:var(--safe);
   font-size:11px;font-weight:700;letter-spacing:.04em;line-height:16px;white-space:nowrap;cursor:help}
 #bSafe:hover{border-color:var(--safe)}
@@ -83,6 +84,9 @@ header.tb-open #toolbarOverflow{height:auto;overflow:visible;visibility:visible;
 #langMenu button[aria-checked="true"]{font-weight:700}
 #langMenu .mi-check{width:14px;height:14px;flex:none;color:var(--accent);visibility:hidden}
 #langMenu button[aria-checked="true"] .mi-check{visibility:visible}
+#bGitHub{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex:none}
+#bGitHub:hover{border-color:var(--accent)}
+#bGitHub svg{width:16px;height:16px;flex:none}
 @media (prefers-reduced-motion:reduce){#bExpand svg{transition:none}}
 /* Canvas hint: floats over the bottom-left corner of the canvas and lets pointer events through. */
 #hint{position:absolute;left:10px;bottom:10px;z-index:1;max-width:calc(100% - 20px);padding:3px 9px;border:1px solid var(--line);border-radius:6px;
@@ -217,6 +221,7 @@ svg#cv.panning{cursor:grabbing}
 #dropOverlay strong{font-size:16px;color:var(--accent)}
 #dropOverlay span{font-size:12px;color:var(--muted)}
 @media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr 40vh} aside{border-left:0;border-top:1px solid var(--line)} header{padding:8px 16px}
+  #bGitHub{width:30px;padding:0} #bGitHub .gh-label{display:none}
   #hint.idle{display:none}
   /* No room for a third column: a node description covers the canvas row, the side panel stays below. The text of a step
      takes the side panel's row instead, so that the highlighted boxes stay in view. */
@@ -318,6 +323,7 @@ svg#cv.panning{cursor:grabbing}
           <button type="button" role="menuitemradio" data-lang="ja" lang="ja" aria-checked="false" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日本語</span></button>
         </div>
       </span>
+      <a id="bGitHub" href="https://github.com/pollenjp/arch-diagram-editor" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span class="gh-label" lang="en">GitHub</span></a>
     </div>
   </header>
   <div id="layerBar" hidden></div>
@@ -437,7 +443,7 @@ const I18N={
     bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
-    langTip:'UI の言語を切り替える', langMenu:'UI の言語',
+    langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/arch-diagram-editor)',
     safeTitle:'図のデータはブラウザの外へ出ません',
     safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき (この repo の examples/ のファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
     samplePlaceholder:'見本を選ぶ…', sampleBusy:'見本を読み込み中…',
@@ -647,7 +653,7 @@ const I18N={
     bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
-    langTip:'Change the UI language', langMenu:'UI language',
+    langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/arch-diagram-editor)',
     safeTitle:'Your diagrams never leave your browser',
     safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
     samplePlaceholder:'Samples…', sampleBusy:'Loading sample…',
@@ -2517,6 +2523,9 @@ function applyChromeLang(){
   bLangMenu.title=T('langTip');
   langMenu.setAttribute('aria-label',T('langMenu'));
   langItems.forEach(b=>b.setAttribute('aria-checked',String(b.dataset.lang===LANG)));
+  bGitHub.href=EDITOR.url;
+  bGitHub.title=T('ghTip');
+  bGitHub.setAttribute('aria-label',T('ghTip'));
   document.getElementById('safeTipTitle').textContent=T('safeTitle');
   document.getElementById('safeTipBody').textContent=T('safeBody');
   bExpand.setAttribute('aria-label',T('bExpand'));
@@ -4212,7 +4221,7 @@ bExpand.addEventListener('click',()=>{
 });
 
 // LANG menu (menu button pattern): Enter / Space / ArrowDown / ArrowUp open it; arrows, Home / End move; Esc or a press outside closes it.
-const bLangMenu=document.getElementById('bLangMenu'), langMenu=document.getElementById('langMenu'), langItems=[...langMenu.querySelectorAll('[data-lang]')];
+const bLangMenu=document.getElementById('bLangMenu'), langMenu=document.getElementById('langMenu'), langItems=[...langMenu.querySelectorAll('[data-lang]')], bGitHub=document.getElementById('bGitHub');
 function focusLangItem(i){const k=(i+langItems.length)%langItems.length;langItems.forEach((b,j)=>{b.tabIndex=j===k?0:-1});langItems[k].focus()}
 function openLangMenu(last){
   langMenu.hidden=false;bLangMenu.setAttribute('aria-expanded','true');

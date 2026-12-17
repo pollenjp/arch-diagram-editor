@@ -72,6 +72,21 @@ class BuildPs1EncodingTest(unittest.TestCase):
             pages,
         )
 
+    def test_github_link_matches_editor_url(self):
+        index_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        m = re.search(r"^const EDITOR=Object\.freeze\(\{(.*)\}\);$", index_html, re.M)
+        self.assertIsNotNone(m)
+        editor = dict(re.findall(r"(\w+):'([^']*)'", m.group(1)))
+        for rel in ("index.html", "assets/compare.html"):
+            with self.subTest(file=rel):
+                text = (ROOT / rel).read_text(encoding="utf-8")
+                tag = re.search(r'<a\s+id="bGitHub"\s+([^>]+)>', text)
+                self.assertIsNotNone(tag, f'{rel} is missing <a id="bGitHub">')
+                attrs = tag.group(1)
+                self.assertIn(f'href="{editor["url"]}"', attrs)
+                self.assertIn('target="_blank"', attrs)
+                self.assertIn('rel="noopener noreferrer"', attrs)
+
 
 if __name__ == "__main__":
     unittest.main()
