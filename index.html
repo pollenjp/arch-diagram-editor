@@ -34,6 +34,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #canvasWrap{grid-row:4;grid-column:1}
 #panel{grid-row:4;grid-column:-2/-1}
 #app.detail-open{grid-template-columns:minmax(0,1fr) var(--detail-w) 300px}
+/* A folded side panel gives its column to the canvas (see "Folding the panels" below). */
+#app.edit-fold{grid-template-columns:minmax(0,1fr)}
+#app.detail-open.edit-fold{grid-template-columns:minmax(0,1fr) var(--detail-w)}
+#app.edit-fold #panel{display:none}
 /* Header: title | one-line toolbar | expand button | LOCAL ONLY + THEME + LANG + GitHub; tools that do not fit wait in the overflow row below. */
 header{grid-row:1;grid-column:1/-1;position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto auto;
   grid-template-areas:"title tools more end" "over over over over";align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -122,9 +126,38 @@ aside .lp-own{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:
 .doc-icon{display:inline-block;width:13px;height:13px;vertical-align:-2px;color:var(--accent)}
 .dp-icon{flex:none;width:16px;height:16px;vertical-align:0}
 #detailFmt{flex:none;padding:1px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:11px;white-space:nowrap}
-#detailClose{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0}
-#detailClose svg{width:14px;height:14px}
-#detailClose:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#detailFmt:empty{display:none}
+#detailClose,#detailLock{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0}
+#detailClose svg,#detailLock svg{width:14px;height:14px}
+:is(#detailClose,#detailLock):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#detailLock{color:var(--muted)}
+#detailLock[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+/* ---- Folding the panels: a half-round grip on the boundary with a triangle (fold / show) and a lock under it ----
+   The description grip sits on the right edge of the canvas (the description panel's left edge while it is open). The
+   side panel's grip sits on that panel's left edge, or on the right edge of the window while the panel is folded. The two
+   are set apart in height, so that they never cover each other on the same edge. */
+.fold-grip{grid-row:4;position:relative;z-index:4;align-self:center;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
+.fold-grip[hidden]{display:none}
+#gripDetail{grid-column:1;justify-self:end;transform:translateY(-50px)}
+#gripEdit{grid-column:-2/-1;justify-self:start;transform:translate(-100%,50px)}
+#app.edit-fold #gripEdit{justify-self:end;transform:translateY(50px)}
+.fold-grip button{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:22px;padding:0 0 0 3px;
+  border:1px solid var(--line);border-right:0;background:var(--panel);color:var(--muted);box-shadow:-2px 0 6px rgba(15,23,42,.08)}
+.fold-grip .fg-tab{height:52px;border-radius:26px 0 0 26px}
+.fold-grip .fg-lock{height:26px;border-radius:13px 0 0 13px}
+.fold-grip button:hover{color:var(--accent);border-color:var(--accent)}
+.fold-grip button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fold-grip .fg-tab svg{width:10px;height:10px;transition:transform .15s ease}
+.fold-grip .fg-tab[aria-expanded="false"] svg{transform:rotate(180deg)}
+.fold-grip .fg-lock svg{width:12px;height:12px}
+.fold-grip .fg-lock[aria-pressed="true"]{color:var(--accent)}
+/* Something waits in a folded panel (a description, the step text, a selection to edit): a dot on the grip. */
+.fold-grip .fg-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.fold-grip.waiting .fg-dot{display:block}
+.fold-grip.waiting .fg-tab{color:var(--accent);border-color:var(--accent)}
+.lk-open,[aria-pressed="true"]>.lk-shut{display:inline}
+.lk-shut,[aria-pressed="true"]>.lk-open{display:none}
+@media (prefers-reduced-motion:reduce){.fold-grip .fg-tab svg{transition:none}}
 #detailBody{flex:1;min-height:0;overflow:auto}
 #detailBody.dp-html{overflow:hidden}
 .dp-text{margin:0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;tab-size:4}
@@ -234,7 +267,19 @@ svg#cv.panning{cursor:grabbing}
   /* No room for a third column: a node description covers the canvas row, the side panel stays below. The text of a step
      takes the side panel's row instead, so that the highlighted boxes stay in view. */
   #app.detail-open{grid-template-columns:1fr} #panel{grid-row:5;grid-column:1} #detailPanel{grid-column:1;z-index:3;border-left:0}
-  #detailPanel.dp-step{grid-row:5;border-top:1px solid var(--line)}}
+  #detailPanel.dp-step{grid-row:5;border-top:1px solid var(--line)}
+  /* The grips sit side by side on the bottom edge of the canvas row (the top edge of the side panel below) and point down
+     to fold, up to show. A folded side panel gives its row to the canvas; the step text then takes a row of its own. */
+  #app.edit-fold,#app.detail-open.edit-fold{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr auto}
+  #app.edit-fold #detailPanel.dp-step{height:40vh}
+  #gripDetail,#gripEdit,#app.edit-fold #gripEdit{grid-column:1;justify-self:end;align-self:end;flex-direction:row;align-items:flex-end;transform:none}
+  #gripDetail{margin-right:104px} #gripEdit,#app.edit-fold #gripEdit{margin-right:14px}
+  #detailBody{padding-bottom:26px}
+  .fold-grip button{flex-direction:row;height:22px;padding:3px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 6px rgba(15,23,42,.08)}
+  .fold-grip .fg-tab{width:48px;height:24px;border-radius:24px 24px 0 0}
+  .fold-grip .fg-lock{width:26px;border-radius:13px 13px 0 0}
+  .fold-grip .fg-tab svg{transform:rotate(90deg)}
+  .fold-grip .fg-tab[aria-expanded="false"] svg{transform:rotate(-90deg)}}
 /* ---- Layer management ---- */
 #layerBar{grid-row:2;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
 #layerBar[hidden]{display:none}
@@ -366,12 +411,14 @@ svg#cv.panning{cursor:grabbing}
     <div id="hint" class="idle"></div>
   </div>
   <section id="detailPanel" hidden aria-labelledby="detailTitle">
-    <div class="dp-head"><svg class="doc-icon dp-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><h2 id="detailTitle"></h2><span id="detailFmt"></span><button type="button" id="detailClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+    <div class="dp-head"><svg class="doc-icon dp-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><h2 id="detailTitle"></h2><span id="detailFmt"></span><button type="button" id="detailLock" aria-pressed="false"><svg class="lk-open" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V4.6a2.8 2.8 0 0 1 5.4-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><svg class="lk-shut" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg></button><button type="button" id="detailClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
     <div id="detailScripts" hidden><p id="detailScriptsMsg"></p><button type="button" id="detailRun"></button><p id="detailScriptsRisk"></p></div>
     <div id="detailBody"></div>
     <div id="detailNote" hidden></div>
   </section>
   <aside id="panel"></aside>
+  <div class="fold-grip" id="gripDetail" hidden><button type="button" class="fg-tab" id="foldDetail" aria-controls="detailPanel" aria-expanded="false"><span class="fg-dot"></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1L8 5 2.5 9z" fill="currentColor"/></svg></button><button type="button" class="fg-lock" id="lockDetail" aria-pressed="false"><svg class="lk-open" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V4.6a2.8 2.8 0 0 1 5.4-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><svg class="lk-shut" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg></button></div>
+  <div class="fold-grip" id="gripEdit"><button type="button" class="fg-tab" id="foldEdit" aria-controls="panel" aria-expanded="true"><span class="fg-dot"></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1L8 5 2.5 9z" fill="currentColor"/></svg></button><button type="button" class="fg-lock" id="lockEdit" aria-pressed="false"><svg class="lk-open" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V4.6a2.8 2.8 0 0 1 5.4-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><svg class="lk-shut" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg></button></div>
 </div>
 <div id="modal"><div class="box">
   <strong id="mTitle"></strong>
@@ -539,6 +586,7 @@ const I18N={
       +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
+      +'・説明の欄とこの編集の欄は、図との境の半丸のつまみ (▶ ◀) で畳める。つまみの下の鍵 (lock) を掛けると、箱を押しても・選んでもその欄は出てこない (出すのはつまみで)<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
       +'・レイヤーを 1 つだけ選ぶと、そのレイヤーの配置で描く。そこで動かした箱・グループ・線の関節は、そのレイヤーだけに残る<br>'
       +'・手順 (steps) のある図は、上の手順のバー (◀ ▶・つまみ・← → キー) で 1 つずつ辿れる。手順の本文は図の右に出る<br>'
@@ -564,6 +612,11 @@ const I18N={
     detailHintText:'テキストは文字のまま出す (HTML として読まない)。',
     detailHintHtml:'HTML は閉じた枠 (iframe の sandbox) の中だけに出す。外への通信は止め、リンクは新しいタブで開く。スクリプトは止めておき、見る人が説明の欄のボタンで許したときだけ動かす。',
     detailClose:'説明を閉じる (Esc)',
+    foldDetail:'説明の欄を畳む', unfoldDetail:'説明の欄を出す', waitDetail:' (説明あり)',
+    lockDetail:'説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)',
+    foldEdit:'編集の欄を畳む', unfoldEdit:'編集の欄を出す', waitEdit:' (選んでいる物あり)',
+    lockEdit:'編集の欄の lock: 選んでも編集の欄を出さない (つまみで出す)',
+    detailEmptyTitle:'説明', detailEmpty:'説明のある箱を押すと、ここに説明が出ます。', detailEmptySteps:'説明のある箱を押すか手順を進めると、ここに出ます。',
     detailFrameTitle:n=>`${n} の説明 (HTML)`,
     detailFrameNote:'閉じた枠の中だけで表示しています。スクリプトと外への通信は止めています。リンクは新しいタブで開きます (referrer は送りません)。',
     detailFrameNoteRun:'スクリプトはこの枠の中だけで動いています。説明そのものは fetch や画像などで外から読めませんが、上の注意も読んでください。リンクは新しいタブで開きます。',
@@ -755,6 +808,7 @@ const I18N={
       +'• With only one layer selected, the diagram uses that layer\'s own positions: nodes, groups and bends you move there change only in that layer.<br>'
       +'• In a diagram with steps, walk through it one step at a time with the step bar above (◀ ▶, the slider, or ← →); the step text opens right of the diagram.<br>'
       +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
+      +'• Fold the description panel and this edit panel with the half-round grips (▶ ◀) on their edges. With the lock under a grip, clicking or selecting no longer brings that panel out (its grip does).<br>'
       +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (processed in your browser — nothing is uploaded).<br>'
       +'• "Open from GitHub" in "Load JSON" opens a .json file of a public GitHub repository by its URL (only then does the page download that file from GitHub).<br>'
       +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
@@ -777,6 +831,11 @@ const I18N={
     detailHintText:'Text is shown as plain text (never read as HTML).',
     detailHintHtml:'HTML is shown only inside a closed frame (sandboxed iframe): network access is blocked and links open in a new tab. Scripts stay stopped until the viewer allows them with the button in the description panel.',
     detailClose:'Close description (Esc)',
+    foldDetail:'Fold the description panel', unfoldDetail:'Show the description panel', waitDetail:' (a description is waiting)',
+    lockDetail:'Lock the description panel: clicking a node does not show it (use the grip)',
+    foldEdit:'Fold the edit panel', unfoldEdit:'Show the edit panel', waitEdit:' (something is selected)',
+    lockEdit:'Lock the edit panel: selecting does not show it (use the grip)',
+    detailEmptyTitle:'Description', detailEmpty:'Click a node with a description to read it here.', detailEmptySteps:'Click a node with a description, or go to a step, to read it here.',
     detailFrameTitle:n=>`Description of ${n} (HTML)`,
     detailFrameNote:'Shown only inside a closed frame: scripts and network access are blocked. Links open in a new tab (no referrer is sent).',
     detailFrameNoteRun:'Scripts run only inside this frame. The description itself cannot load anything from the network (fetch, images, …), but read the warning above. Links open in a new tab.',
@@ -900,6 +959,17 @@ function detectLang(){
 }
 let LANG=detectLang();
 const T=(k,...args)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...args):v};
+// ---- Folding the panels right of the canvas (the description panel and the side panel) ----
+// Each panel has its own grip (fold / show) and lock, remembered in this browser only (never in the diagram JSON). A
+// folded panel without its lock comes back when a node with a description is clicked (description panel) or anything is
+// selected (side panel); with its lock it stays folded, and its grip shows a dot while something waits in it. The key has
+// a "/" so that it never meets the saved edits of a diagram ('arch-diagram-editor:' + name).
+const FOLD_KEY='arch-diagram-editor/panels';
+const fold={detail:{fold:false,lock:false},edit:{fold:false,lock:false}};
+try{const v=JSON.parse(localStorage.getItem(FOLD_KEY)||'null');
+  if(v&&typeof v==='object')for(const p of ['detail','edit'])for(const f of ['fold','lock'])fold[p][f]=!!(v[p]&&v[p][f]===true)}catch(e){}
+function saveFold(){try{localStorage.setItem(FOLD_KEY,JSON.stringify(fold))}catch(e){}}
+let gripsReady=false; // set once the grips' code below has run; renders before that leave the grips alone
 const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||''));
 
 // ---- The editor in the diagram JSON ("editor") ----
@@ -2489,6 +2559,7 @@ const layerLabelOf=id=>(S.layers||[]).find(l=>l.id===id)?.label||id;
 // In a single-layer view: says that the item sits apart from its shared position there, with a button to put it back.
 function posItemHtml(k,o){return posApart(k,o)?`<div class="lp-own"><span>${esc(T('posItemOwn',layerLabelOf(MAT.P)))}</span><button data-act="posReset">${esc(T('actPosItemReset'))}</button></div>`:''}
 function renderPanel(){
+  syncEditFold();
   if(sel&&sel.t==='m'){
     panel.innerHTML=`<h2>${esc(T('multiTitle',multi.size))}</h2>
     <label>${esc(T('bulkStatus'))}</label><select data-bulk="status"><option value="">—</option>${optStatus('')}</select>
@@ -2641,7 +2712,7 @@ panel.addEventListener('change',e=>{const b=e.target.dataset.bulk;
   if(e.target.dataset.bulkLayer){toggleBulkLayer(e.target.dataset.bulkLayer);return}
   const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;afterField(f,o)});
 panel.addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const o=find(sel);
-  if(a==='showDetail'&&o)openDetail(o.id);
+  if(a==='showDetail'&&o){if(fold.detail.fold){fold.detail.fold=false;saveFold();renderStepBar()}openDetail(o.id)}
   if(a==='del')delSel();
   if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)routeView(S,curLv());renderAll()}
   if(a==='dup')duplicate();
@@ -2744,8 +2815,8 @@ cv.addEventListener('pointerup',()=>{
   cv.classList.remove('panning');
   // A press on a node without moving it is a click: it opens the node's description (or closes the panel if it has none).
   if(drag&&drag.kind==='node'&&!drag.moved){hist.pop();const id=drag.anchor;
-    if(drag.clickId){setNodes(new Set([drag.clickId]));drag=null;renderAll();openDetail(id);return}
-    drag=null;openDetail(id);save();return}
+    if(drag.clickId){setNodes(new Set([drag.clickId]));drag=null;renderAll();clickDetail(id);return}
+    drag=null;clickDetail(id);save();return}
   if(drag&&drag.kind==='marq'){drag=null;renderAll();return}
   if(drag&&drag.kind==='bend'&&!drag.moved)hist.pop();
   if(drag&&(drag.kind==='grp'||drag.kind==='rz')&&!drag.moved)hist.pop();
@@ -2923,7 +2994,7 @@ function loadDocument(rawData,opt={}){
   BASE=fingerprint(JSON.stringify(INITIAL));
   hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
   layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
-  stepView={cur:0,mode:'cum',text:true};urlStep=null;
+  stepView={cur:0,mode:'cum',text:true};urlStep=null;detailPinned=false;
   if(opt.restoreSaved){
     loadSavedState();
     loadLayerView();
@@ -3817,7 +3888,7 @@ function renderStepBar(){
   stepBar.querySelectorAll('[data-sm]').forEach(b=>{const cur=b.dataset.sm==='cur';b.textContent=T(cur?'sbCur':'sbCum');b.title=T(cur?'sbCurTip':'sbCumTip');
     b.classList.toggle('on',stepView.mode===b.dataset.sm);b.setAttribute('aria-pressed',String(stepView.mode===b.dataset.sm))});
   if(stepTextBtn.dataset.lang!==LANG){stepTextBtn.innerHTML=DOC_ICON+`<span>${esc(T('sbText'))}</span>`;stepTextBtn.dataset.lang=LANG}
-  stepTextBtn.title=T('sbTextTip');stepTextBtn.disabled=!k;stepTextBtn.setAttribute('aria-pressed',String(stepView.text));
+  stepTextBtn.title=T('sbTextTip');stepTextBtn.disabled=!k;stepTextBtn.setAttribute('aria-pressed',String(stepView.text&&!fold.detail.fold));
   // A button that had the focus and is now disabled (▶ at the last step…) hands it to the slider, so keys keep working.
   if([stepPrev,stepNext,stepTextBtn].includes(had)&&had.disabled)stepRange.focus({preventScroll:true});
 }
@@ -3850,7 +3921,10 @@ stepBar.addEventListener('click',ev=>{
   else if(b===stepNext)goStep(stepView.cur+1);
   else if(b.dataset.sm){const mode=b.dataset.sm==='cur'?'cur':'cum';if(mode===stepView.mode)return;
     stepView.mode=mode;saveLayerView();render();renderStepBar();renderDetail()}
-  else if(b===stepTextBtn){stepView.text=!stepView.text;if(stepView.text)detailFor=null;renderStepBar();renderDetail();if(stepView.text)revealStep()}
+  else if(b===stepTextBtn){
+    // In a folded panel the text is not shown: the button brings the panel back with it.
+    if(fold.detail.fold){fold.detail.fold=false;saveFold();stepView.text=true}else stepView.text=!stepView.text;
+    if(stepView.text)detailFor=null;renderStepBar();renderDetail();if(stepView.text)revealStep()}
 });
 stepRange.addEventListener('input',()=>goStep(+stepRange.value));
 // The editor treats Space as "pan" on keydown; let Space press the step bar's buttons instead.
@@ -3885,7 +3959,7 @@ stepBar.addEventListener('keydown',ev=>{if(ev.key===' '&&ev.target.tagName==='BU
 const appEl=document.getElementById('app'), detailPanel=document.getElementById('detailPanel'), detailBody=document.getElementById('detailBody'),
   detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose'),
   detailScriptsBar=document.getElementById('detailScripts'), detailRun=document.getElementById('detailRun');
-let detailFor=null, detailKey='', detailRunOn=false, detailRunReady=0;
+let detailFor=null, detailKey='', detailRunOn=false, detailRunReady=0, detailPinned=false;
 const DETAIL_RUN_DELAY=700; // ms after the frame (and with it the button) was (re)built before Run scripts takes a press
 // Sandbox tokens of the description frame while its scripts are stopped (links may open a normal new tab) and after the
 // viewer allowed them. Neither ever has allow-same-origin: with scripts it would let the HTML reach into this page.
@@ -4099,14 +4173,24 @@ function detailTextEl(s){
   d.append(s.slice(at));
   return d;
 }
+// What the panel holds: a node description, else the step text, else (only after the grip showed an empty panel) a short
+// hint. A folded panel keeps what it holds, ready for the grip, but takes no room.
 function renderDetail(){
   const n=detailFor==null?null:nodeById(detailFor), wasOpen=!detailPanel.hidden;
-  if(!hasDetail(n)){
-    detailFor=null;
-    if(renderStepText(wasOpen))return;
-    if(wasOpen){detailPanel.hidden=true;detailPanel.classList.remove('dp-step');appEl.classList.remove('detail-open');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true;applyView()}
-    return;
+  let kind=null;
+  if(hasDetail(n)){renderNodeDetail(n);kind='node'}
+  else{detailFor=null;kind=renderStepText()?'step':detailPinned?(renderDetailEmpty(),'empty'):null}
+  if(!kind&&detailKey){detailPanel.classList.remove('dp-step');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true}
+  const open=!!kind&&!fold.detail.fold;
+  if(open!==wasOpen){
+    // The step text takes room from the canvas: a diagram that was all in view is fitted again, so the steps keep their context.
+    const whole=open&&kind==='step'&&wholeInView();
+    detailPanel.hidden=!open;appEl.classList.toggle('detail-open',open);applyView();
+    if(whole)fit();
   }
+  renderGrips();
+}
+function renderNodeDetail(n){
   detailPanel.classList.remove('dp-step');
   const html=n.detailFormat==='html', title=document.getElementById('detailTitle');
   title.textContent=n.label;title.title=n.label;
@@ -4135,12 +4219,25 @@ function renderDetail(){
     document.getElementById('detailScriptsRisk').textContent=T('detailScriptsRisk');
   }
   detailNote.hidden=!f;detailNote.textContent=f?T(on?'detailFrameNoteRun':'detailFrameNote'):'';
-  if(!wasOpen){detailPanel.hidden=false;appEl.classList.add('detail-open');applyView()}
+}
+// The empty panel that the grip shows when there is nothing to read yet.
+function renderDetailEmpty(){
+  const t=T('detailEmptyTitle'),title=document.getElementById('detailTitle'),st=stepsOf(S).length>0;
+  title.textContent=t;title.title=t;
+  document.getElementById('detailFmt').textContent='';
+  detailClose.title=T('detailClose');detailClose.setAttribute('aria-label',T('detailClose'));
+  const key=['\u0002empty',st,LANG].join('\u0000');
+  if(key!==detailKey){
+    detailKey=key;detailBody.textContent='';detailBody.classList.remove('dp-html');detailBody.scrollTop=0;
+    const p=document.createElement('div');p.className='dp-text dp-none';p.textContent=T(st?'detailEmptySteps':'detailEmpty');detailBody.append(p);
+  }
+  detailScriptsBar.hidden=true;detailRunOn=false;detailNote.hidden=true;detailNote.textContent='';
+  detailPanel.classList.remove('dp-step');
 }
 // While no node description is open, the panel shows the current step's title and text (plain text, as a "text"
 // description), unless the viewer closed it. Under the text, how many of the step's nodes and edges the layer filter
 // dims or hides. Returns whether it shows the step.
-function renderStepText(wasOpen){
+function renderStepText(){
   const steps=stepsOf(S),k=stepView.cur,s=stepView.text&&k?steps[k-1]:null;
   if(!s)return false;
   const t=stepTitle(s,k),title=document.getElementById('detailTitle');
@@ -4157,10 +4254,9 @@ function renderStepText(wasOpen){
   const hidden=stepHiddenCount();
   detailNote.hidden=!hidden;detailNote.textContent=hidden?T('stepHidden',hidden):'';
   detailPanel.classList.add('dp-step');
-  // The panel takes room from the canvas: a diagram that was all in view is fitted again, so the steps keep their context.
-  if(!wasOpen){const whole=wholeInView();detailPanel.hidden=false;appEl.classList.add('detail-open');applyView();if(whole)fit()}
   return true;
 }
+const stepTextOn=()=>!!(stepView.text&&stepsOf(S)[stepView.cur-1]);
 // Whether every node and group is inside the visible part of the canvas.
 function wholeInView(){
   const r=cv.getBoundingClientRect();if(!r.width||!r.height||!S.nodes.length)return false;
@@ -4198,11 +4294,32 @@ function revealNode(n){
   if(x!==view.x||y!==view.y){view.x=x;view.y=y;applyView()}
 }
 // Opens the description of node `id`, or closes the panel if that node has none.
-function openDetail(id){const n=nodeById(id);detailFor=hasDetail(n)?id:null;renderDetail();if(detailFor)revealNode(n)}
+function openDetail(id){const n=nodeById(id);detailFor=hasDetail(n)?id:null;renderDetail();if(detailFor&&!detailPanel.hidden)revealNode(n)}
+// A click on node `id`. A panel that is folded or closed comes out for a description unless it is locked: then the grip
+// shows a dot and opens the description when pressed. A panel that is out shows what the click asks for, as before.
+function clickDetail(id){
+  if(detailPanel.hidden&&hasDetail(nodeById(id))){
+    if(fold.detail.lock){renderGrips();return}
+    if(fold.detail.fold){fold.detail.fold=false;saveFold();renderStepBar()}
+  }
+  openDetail(id);
+}
+// The description grip: folds the panel (it keeps what it holds), or brings it back with the selected node's
+// description, else what it held, else the step text, else an empty panel that says what will show up in it.
+function toggleDetailFold(){
+  if(!detailPanel.hidden){fold.detail.fold=true;detailPinned=false;saveFold();renderDetail();renderStepBar();return}
+  fold.detail.fold=false;saveFold();
+  if(sel&&sel.t==='n'&&hasDetail(nodeById(sel.id)))detailFor=sel.id;
+  if(detailFor==null&&!stepTextOn()&&stepView.cur&&stepsOf(S)[stepView.cur-1])stepView.text=true;
+  if(detailFor==null&&!stepTextOn())detailPinned=true;
+  renderDetail();renderStepBar();
+  if(detailFor!=null)revealNode(nodeById(detailFor));else if(stepTextOn())revealStep();
+}
 // Closes what the panel shows: a node description (the step text, if any, comes back in its place) or the step text.
 function closeDetail(){
-  if(detailFor!=null)detailFor=null;else stepView.text=false;
-  const stays=!!(stepView.text&&stepsOf(S)[stepView.cur-1]);
+  if(detailFor!=null)detailFor=null;else if(stepTextOn())stepView.text=false;
+  const stays=stepTextOn();
+  if(!stays)detailPinned=false;
   if(!stays&&detailPanel.contains(document.activeElement)){
     const b=panel.querySelector('[data-act="showDetail"]');
     if(b&&!b.disabled)b.focus({preventScroll:true});else document.activeElement.blur();
@@ -4217,8 +4334,58 @@ function syncDetail(){
   renderDetail();
 }
 detailClose.addEventListener('click',()=>closeDetail());
-// The editor treats Space as "pan" on keydown; let Space press the panel's buttons instead.
-[detailClose,detailRun].forEach(b=>b.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()}));
+
+// ---- Grips: fold / show the description panel and the side panel, and their locks (state: `fold`, near the top) ----
+const gripDetail=document.getElementById('gripDetail'), gripEdit=document.getElementById('gripEdit'), detailLock=document.getElementById('detailLock');
+// Whether something waits in a panel that is not out: a description or the step text (description panel), a selection
+// (side panel). The grip then shows a dot.
+function detailWaiting(){
+  if(!detailPanel.hidden)return false;
+  return detailFor!=null||stepTextOn()||!!(sel&&sel.t==='n'&&hasDetail(nodeById(sel.id)));
+}
+function syncGrip(g,p,shown,waiting){
+  const tab=g.querySelector('.fg-tab'),lock=g.querySelector('.fg-lock'),P=p==='detail'?'Detail':'Edit';
+  const label=T((shown?'fold':'unfold')+P)+(waiting?T('wait'+P):'');
+  tab.setAttribute('aria-expanded',String(shown));tab.title=label;tab.setAttribute('aria-label',label);
+  g.classList.toggle('waiting',!!waiting);
+  for(const b of p==='detail'?[lock,detailLock]:[lock]){b.setAttribute('aria-pressed',String(fold[p].lock));b.title=T('lock'+P);b.setAttribute('aria-label',T('lock'+P))}
+}
+// The description grip is there only for a diagram with a description or steps; the side panel's grip always is.
+function renderGrips(){
+  if(!gripsReady)return;
+  gripDetail.hidden=!(S.nodes.some(hasDetail)||stepsOf(S).length>0);
+  syncGrip(gripDetail,'detail',!detailPanel.hidden,detailWaiting());
+  syncGrip(gripEdit,'edit',!fold.edit.fold,fold.edit.fold&&!!sel);
+}
+// Puts the side panel in or out as `fold` says; the canvas takes or gives back its room.
+function applyEditFold(){
+  if(!gripsReady)return;
+  const was=appEl.classList.contains('edit-fold');
+  appEl.classList.toggle('edit-fold',fold.edit.fold);
+  if(was!==fold.edit.fold)applyView();
+  renderGrips();
+}
+// A new selection brings a folded side panel back, unless it is locked.
+let lastSelKey=null;
+function syncEditFold(){
+  const k=!sel?'':sel.t==='m'?'m:'+[...multi].join('\u0000'):sel.t+':'+sel.id;
+  if(lastSelKey!==null&&k&&k!==lastSelKey&&fold.edit.fold&&!fold.edit.lock){fold.edit.fold=false;saveFold()}
+  lastSelKey=k;
+  applyEditFold();
+}
+gripsReady=true;
+document.getElementById('foldDetail').addEventListener('click',toggleDetailFold);
+document.getElementById('foldEdit').addEventListener('click',()=>{
+  fold.edit.fold=!fold.edit.fold;saveFold();
+  if(fold.edit.fold&&panel.contains(document.activeElement))document.activeElement.blur();
+  applyEditFold();
+});
+const toggleLock=p=>{fold[p].lock=!fold[p].lock;saveFold();renderGrips()};
+[document.getElementById('lockDetail'),detailLock].forEach(b=>b.addEventListener('click',()=>toggleLock('detail')));
+document.getElementById('lockEdit').addEventListener('click',()=>toggleLock('edit'));
+// The editor treats Space as "pan" on keydown; let Space press the panel's buttons and the grips instead.
+[detailClose,detailRun,detailLock,...gripDetail.querySelectorAll('button'),...gripEdit.querySelectorAll('button')]
+  .forEach(b=>b.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation()}));
 
 // ---- Header: one-line toolbar with an expand button, LANG menu, LOCAL ONLY badge ----
 // The toolbar never wraps. Tools that do not fit on the first row move (in order) to #toolbarOverflow,
@@ -4398,7 +4565,7 @@ document.addEventListener('keydown',ev=>{
   if(!safeTip.hidden){safeTipState.dismissed=true;safeTipState.pinned=false;syncSafeTip();used=true}
   // A node description closes before anything else and keeps the selection (the next Esc clears it as before). The text
   // of a step stays: ✕ and the step bar's Text button close it.
-  if(!used&&detailFor!=null&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+  if(!used&&(detailFor!=null||detailPinned&&!stepTextOn())&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
     &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){closeDetail();used=true}
   if(used){ev.preventDefault();ev.stopPropagation()}
 },true);
