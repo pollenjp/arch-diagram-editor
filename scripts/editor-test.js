@@ -803,15 +803,26 @@
     eq('A sample that the page does not carry comes from examples/ of this repository on GitHub (main)',
       [META.id, S.nodes.length, S.layers.length, fetched.map(f => f.url), fetched[0] && fetched[0].opt.credentials], ['example-ecommerce-layers', 13, 4, [RAWS + 'ecommerce-layers.json'], 'omit']);
 
-    // 2. Bilingual UI via the LANG menu in the top-right corner (EN <-> JA)
+    // 2. Bilingual UI via the LANG menu and GitHub repo link in the top-right corner (EN <-> JA)
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
     const langItem = code => langMenu.querySelector(`[data-lang="${code}"]`);
     setLang('en');
     eq('English mode sets html lang="en" and the LANG button shows LANG: EN',
       [document.documentElement.lang, textOf(langBtn), document.getElementById('bLoad').textContent],
       ['en', 'LANG: EN', 'Load JSON']);
-    ok('LANG button sits in the top-right corner of the header',
-      rectOf(langBtn).right > viewW() - 40 && rectOf(langBtn).bottom <= rectOf(hdrEl()).top + 50, JSON.stringify(rectOf(langBtn)));
+    ok('GitHub link button has EDITOR.url, safe external attributes, label and English tooltip',
+      !!ghBtn && ghBtn.tagName === 'A' && ghBtn.getAttribute('href') === EDITOR.url && ghBtn.href === EDITOR.url
+      && ghBtn.target === '_blank' && /\bnoopener\b/.test(ghBtn.rel) && /\bnoreferrer\b/.test(ghBtn.rel)
+      && textOf(ghBtn) === 'GitHub' && shown(ghLabel)
+      && ghBtn.title === I18N.en.ghTip && ghBtn.getAttribute('aria-label') === I18N.en.ghTip
+      && Math.round(rectOf(ghBtn).height) === Math.round(rectOf(langBtn).height),
+      ghBtn ? JSON.stringify({ href: ghBtn.getAttribute('href'), target: ghBtn.target, rel: ghBtn.rel, title: ghBtn.title, aria: ghBtn.getAttribute('aria-label'), h: rectOf(ghBtn).height }) : 'missing');
+    ok('LANG and GitHub buttons sit together in the top-right corner of the header',
+      rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).bottom <= rectOf(hdrEl()).top + 50
+      && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+      && rectOf(langBtn).bottom <= rectOf(hdrEl()).top + 50,
+      JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
     soloLayer('flow');
     eq('English context endpoint tag is END',
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, 'END');
@@ -823,6 +834,9 @@
     eq('Clicking LANG opens the menu with the current language checked and focused',
       [langMenu.hidden, langBtn.getAttribute('aria-expanded'), langItem('en').getAttribute('aria-checked'), langItem('ja').getAttribute('aria-checked'), document.activeElement === langItem('en')],
       [false, 'true', 'true', 'false', true]);
+    ok('LANG menu aligns directly under the LANG button, not under GitHub',
+      Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2 && rectOf(langMenu).top >= rectOf(langBtn).bottom,
+      JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
     eq('LANG menu lists English and 日本語', [...langMenu.querySelectorAll('[data-lang]')].map(textOf), ['English', '日本語']);
     keyOn(langItem('en'), 'ArrowDown');
     eq('ArrowDown in the menu moves focus to 日本語', document.activeElement === langItem('ja'), true);
@@ -830,6 +844,9 @@
     eq('Enter on 日本語 switches to Japanese, persists it, closes the menu and refocuses LANG',
       [LANG, document.documentElement.lang, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), document.getElementById('bLoad').textContent],
       ['ja', 'ja', 'ja', true, 'false', true, 'LANG: JA', 'JSON を読む']);
+    eq('GitHub link switches title and aria-label to Japanese while keeping the GitHub label',
+      [textOf(ghBtn), ghBtn.title, ghBtn.getAttribute('aria-label')],
+      ['GitHub', I18N.ja.ghTip, I18N.ja.ghTip]);
     eq('Japanese context endpoint tag is 端点',
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, '端点');
     ok('Japanese diff Markdown uses Japanese headings', diffText().startsWith('## 構成図の変更案'), diffText().slice(0, 60));
@@ -1012,11 +1029,17 @@
     eq('Tooltip is hidden at first', shown(tip), false);
     badgeWrap.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
     ok('Hovering the badge shows the tooltip inside the window', shown(tip) && inView(tip), JSON.stringify(rectOf(tip)));
-    const bx = rectOf(badge).left + rectOf(badge).width / 2, gapYs = [], blockedXs = [];
+    const tipBox = tip.offsetParent.getBoundingClientRect(), arrowPx = parseFloat(tip.style.getPropertyValue('--tip-arrow'));
+    ok('Tooltip arrow points at the LOCAL ONLY badge',
+      Math.abs((tipBox.right - arrowPx - 6) - (rectOf(badge).left + rectOf(badge).width / 2)) <= 2,
+      JSON.stringify({ arrowPx, expected: Math.round(tipBox.right - (rectOf(badge).left + rectOf(badge).width / 2) - 6) }));
+    const bx = rectOf(badge).left + rectOf(badge).width / 2, gapYs = [], blockedXs = [], blockedGhXs = [];
     for (let y = rectOf(badge).top + 2; y < rectOf(tip).top + 4; y++) { const hit = document.elementFromPoint(bx, y); if (!hit || !badgeWrap.contains(hit)) gapYs.push(Math.round(y)); }
     eq('The pointer can move from the badge down into the tooltip without leaving it', gapYs, []);
     for (let x = rectOf(langBtn).left + 2; x < rectOf(langBtn).right - 2; x += 4) { if (!langBtn.contains(document.elementFromPoint(x, rectOf(langBtn).bottom - 2))) blockedXs.push(Math.round(x)); }
     eq('LANG stays clickable while the tooltip is open', blockedXs, []);
+    for (let x = rectOf(ghBtn).left + 2; x < rectOf(ghBtn).right - 2; x += 4) { if (!ghBtn.contains(document.elementFromPoint(x, rectOf(ghBtn).bottom - 2))) blockedGhXs.push(Math.round(x)); }
+    eq('GitHub button stays clickable while the tooltip is open', blockedGhXs, []);
     badgeWrap.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
     eq('Moving the pointer away hides the tooltip', shown(tip), false);
     badge.focus();
@@ -1055,6 +1078,7 @@
     window.dispatchEvent(new Event('resize'));
     const tb = document.getElementById('toolbar'), tbo = document.getElementById('toolbarOverflow'), bEx = document.getElementById('bExpand');
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
     const badge = document.getElementById('bSafe'), tip = document.getElementById('safeTip');
     const sticksOut = () => [...document.querySelectorAll('#app > *, header *')]
       .filter(x => !x.closest('svg') && getComputedStyle(x).visibility !== 'hidden' && rectOf(x).right > viewW() + 0.5)
@@ -1063,9 +1087,14 @@
     eq('Japanese UI shows LANG: JA', textOf(langBtn), 'LANG: JA');
     eq('The remembered expanded toolbar is open at start', [bEx.hidden, bEx.getAttribute('aria-expanded')], [false, 'true']);
     eq('Phone width: nothing sticks out to the right (expanded)', sticksOut(), []);
-    ok('Phone width: expand button, badge and LANG stay on screen without overlapping',
-      inView(bEx) && inView(badge) && inView(langBtn) && rectOf(bEx).right <= rectOf(badge).left && rectOf(badge).right <= rectOf(langBtn).left,
-      JSON.stringify([bEx, badge, langBtn].map(x => [Math.round(rectOf(x).left), Math.round(rectOf(x).right)])));
+    ok('Phone width: GitHub button shrinks to a 30x30 icon-only button',
+      !!ghBtn && !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
+      ghBtn ? JSON.stringify({ labelShown: shown(ghLabel), rect: rectOf(ghBtn) }) : 'missing');
+    ok('Phone width: expand button, badge, LANG and GitHub stay on screen without overlapping',
+      inView(bEx) && inView(badge) && inView(langBtn) && inView(ghBtn)
+      && rectOf(bEx).right <= rectOf(badge).left && rectOf(badge).right <= rectOf(langBtn).left
+      && rectOf(langBtn).right <= rectOf(ghBtn).left,
+      JSON.stringify([bEx, badge, langBtn, ghBtn].map(x => [Math.round(rectOf(x).left), Math.round(rectOf(x).right)])));
     ok('Phone width: every tool is visible on screen in the expanded rows', [...tb.children, ...tbo.children].every(x => shown(x) && inView(x)),
       JSON.stringify([...tb.children, ...tbo.children].filter(x => !(shown(x) && inView(x))).map(x => x.id || x.className)));
     eq('Phone width: tools keep their order', tbIds(), ALL_TOOLS);
@@ -1078,7 +1107,9 @@
     ok('Tooltip fits on a phone screen', shown(tip) && inView(tip) && rectOf(tip).width >= 200, JSON.stringify(rectOf(tip)));
     badge.click();
     langBtn.click();
-    ok('LANG menu fits on a phone screen', !langMenu.hidden && inView(langMenu), JSON.stringify(rectOf(langMenu)));
+    ok('LANG menu fits on a phone screen and aligns under LANG',
+      !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
+      JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn) }));
     keyOn(document.activeElement, 'Escape');
     const hintEl = document.getElementById('hint');
     eq('Idle hint (mouse tips) is hidden on a phone', shown(hintEl), false);
@@ -1092,22 +1123,33 @@
     // localStorage (the saved choice is part of the language detection, which stays as it was).
     const LANG_KEY = 'arch-diagram-editor:lang';
     const hdr = hdrEl(), langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
+    const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
+    const REPO_URL = 'https://github.com/pollenjp/arch-diagram-editor';
     eq('The old EN/JA toggle button is gone', document.getElementById('bLang'), null);
-    ok('compare.html has the LANG menu button and its menu', !!langBtn && !!langMenu);
-    if (!langBtn || !langMenu) return;
+    ok('compare.html has the LANG menu button, its menu and the GitHub link button', !!langBtn && !!langMenu && !!ghBtn);
+    if (!langBtn || !langMenu || !ghBtn) return;
     const langItem = code => langMenu.querySelector(`[data-lang="${code}"]`);
     const bAuto = document.getElementById('bAuto'), picksEl = document.getElementById('picks'), stage = document.getElementById('stage');
     const curPick = () => [...picksEl.children].findIndex(b => b.classList.contains('on'));
     const autoOn = () => bAuto.classList.contains('on');
     const checkShown = code => getComputedStyle(langItem(code).querySelector('svg')).visibility === 'visible';
-    const topRight = () => rectOf(langBtn).right > viewW() - 40 && rectOf(langBtn).top - rectOf(hdr).top < 20;
+    const topRight = () => rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).top - rectOf(hdr).top < 20
+      && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+      && rectOf(langBtn).top - rectOf(hdr).top < 20;
 
     eq('Saved Japanese is picked up: html lang="ja", Japanese title and LANG: JA',
       [document.documentElement.lang, document.title, textOf(langBtn), bAuto.textContent], ['ja', '構成図を見比べる', 'LANG: JA', '自動で切り替える']);
+    ok('compare.html GitHub link has repo URL, safe external attributes, label and Japanese tooltip',
+      ghBtn.tagName === 'A' && ghBtn.getAttribute('href') === REPO_URL && ghBtn.href === REPO_URL
+      && ghBtn.target === '_blank' && /\bnoopener\b/.test(ghBtn.rel) && /\bnoreferrer\b/.test(ghBtn.rel)
+      && textOf(ghBtn) === 'GitHub' && shown(ghLabel)
+      && ghBtn.title === I18N.ja.ghTip && ghBtn.getAttribute('aria-label') === I18N.ja.ghTip,
+      JSON.stringify({ href: ghBtn.getAttribute('href'), target: ghBtn.target, rel: ghBtn.rel, title: ghBtn.title, aria: ghBtn.getAttribute('aria-label') }));
     eq('LANG is a menu button for the language menu',
       [langBtn.getAttribute('aria-haspopup'), langBtn.getAttribute('aria-expanded'), langBtn.getAttribute('aria-controls'), langMenu.getAttribute('role'), langMenu.hidden],
       ['menu', 'false', 'langMenu', 'menu', true]);
-    ok('LANG button sits in the top-right corner of the header', topRight(), JSON.stringify(rectOf(langBtn)));
+    ok('LANG and GitHub buttons sit together in the top-right corner of the header', topRight(),
+      JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
     ok('Wide window: the whole header stays on one row', rectOf(hdr).height < 60, JSON.stringify(rectOf(hdr)));
 
     langBtn.click();
@@ -1117,8 +1159,10 @@
     eq('LANG menu lists English and 日本語 as radio items',
       [...langMenu.querySelectorAll('[data-lang]')].map(b => [textOf(b), b.getAttribute('role')]), [['English', 'menuitemradio'], ['日本語', 'menuitemradio']]);
     eq('Only the current language shows the check mark', [checkShown('en'), checkShown('ja')], [false, true]);
-    ok('Opened menu stays on screen below LANG', shown(langMenu) && inView(langMenu) && rectOf(langMenu).top >= rectOf(langBtn).bottom,
-      JSON.stringify(rectOf(langMenu)));
+    ok('Opened menu stays on screen directly below LANG',
+      shown(langMenu) && inView(langMenu) && rectOf(langMenu).top >= rectOf(langBtn).bottom
+      && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
+      JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn) }));
     const pick0 = curPick(), auto0 = autoOn();
     keyOn(document.activeElement, 'ArrowRight');
     eq('→ inside the menu does not switch images or stop auto-switch', [curPick(), autoOn(), langMenu.hidden], [pick0, auto0, false]);
@@ -1128,6 +1172,9 @@
     eq('Enter on English switches to English, persists it, closes the menu and refocuses LANG',
       [document.documentElement.lang, document.title, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), bAuto.textContent],
       ['en', 'Compare Architecture Diagrams', 'en', true, 'false', true, 'LANG: EN', 'Auto-switch']);
+    eq('compare.html GitHub link switches title and aria-label to English',
+      [textOf(ghBtn), ghBtn.title, ghBtn.getAttribute('aria-label')],
+      ['GitHub', I18N.en.ghTip, I18N.en.ghTip]);
     eq('The menu now marks English', [langItem('en').getAttribute('aria-checked'), langItem('ja').getAttribute('aria-checked')], ['true', 'false']);
 
     const auto1 = autoOn();
@@ -1171,8 +1218,9 @@
     // Runs on the generated compare.html with ?lang=ja in a 500px window, where the narrow-screen layout (760px or less)
     // applies. Headless Chromium keeps the window at least 500px wide, so pin the page itself to phone widths.
     const hdr = hdrEl(), title = document.getElementById('cTitle'), langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
-    ok('compare.html has the LANG menu button and its menu', !!langBtn && !!langMenu);
-    if (!langBtn || !langMenu) return;
+    const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
+    ok('compare.html has the LANG menu button, its menu and the GitHub link button', !!langBtn && !!langMenu && !!ghBtn);
+    if (!langBtn || !langMenu || !ghBtn) return;
     const toolsBox = document.getElementById('picks').parentElement;
     const tools = [...document.querySelectorAll('#picks > *, header .sep, #bAuto, #bDiff, #note')];
     const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
@@ -1183,19 +1231,30 @@
       document.documentElement.style.width = w + 'px';
       const pad = parseFloat(getComputedStyle(hdr).paddingRight);
       eq(`${label}: pinned to ${w}px`, Math.round(viewW()), w);
-      ok(`${label}: LANG stays in the top-right corner`,
-        rectOf(langBtn).right > viewW() - 40 && rectOf(langBtn).top - rectOf(hdr).top < 20, JSON.stringify(rectOf(langBtn)));
-      ok(`${label}: the title shares the first row with LANG`, rectOf(title).top < rectOf(langBtn).bottom && rectOf(title).right <= rectOf(langBtn).left,
+      ok(`${label}: GitHub button shrinks to a 30x30 icon-only button`,
+        !shown(ghLabel) && Math.round(rectOf(ghBtn).width) === 30 && Math.round(rectOf(ghBtn).height) === 30,
+        JSON.stringify({ labelShown: shown(ghLabel), rect: rectOf(ghBtn) }));
+      ok(`${label}: LANG and GitHub stay in the top-right corner`,
+        rectOf(ghBtn).right > viewW() - 40 && rectOf(ghBtn).top - rectOf(hdr).top < 20
+        && rectOf(langBtn).right <= rectOf(ghBtn).left && rectOf(ghBtn).left - rectOf(langBtn).right < 20
+        && rectOf(langBtn).top - rectOf(hdr).top < 20,
+        JSON.stringify({ lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
+      ok(`${label}: the title shares the first row with LANG and GitHub`,
+        rectOf(title).top < rectOf(langBtn).bottom && rectOf(title).right <= rectOf(langBtn).left,
         JSON.stringify([rectOf(title), rectOf(langBtn)]));
-      ok(`${label}: the tools start below LANG and get the full width`,
-        tools.every(x => rectOf(x).top >= rectOf(langBtn).bottom - 0.5) && Math.abs(rectOf(toolsBox).right - (rectOf(hdr).right - pad)) < 1,
-        JSON.stringify({ tools: rectOf(toolsBox), lang: rectOf(langBtn) }));
+      ok(`${label}: the tools start below LANG and GitHub and get the full width`,
+        tools.every(x => rectOf(x).top >= rectOf(langBtn).bottom - 0.5 && rectOf(x).top >= rectOf(ghBtn).bottom - 0.5)
+        && Math.abs(rectOf(toolsBox).right - (rectOf(hdr).right - pad)) < 1,
+        JSON.stringify({ tools: rectOf(toolsBox), lang: rectOf(langBtn), gh: rectOf(ghBtn) }));
       eq(`${label}: nothing in the header sticks out to the right`, sticksOut(), []);
-      eq(`${label}: LANG overlaps no other header item`, [title, ...tools].filter(x => overlaps(rectOf(x), rectOf(langBtn))).map(x => x.id || x.textContent), []);
+      eq(`${label}: LANG overlaps no other header item`, [title, ghBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(langBtn))).map(x => x.id || x.textContent), []);
+      eq(`${label}: GitHub overlaps no other header item`, [title, langBtn, ...tools].filter(x => overlaps(rectOf(x), rectOf(ghBtn))).map(x => x.id || x.textContent), []);
       eq(`${label}: every header button keeps its label on one line`,
         [...hdr.querySelectorAll('button')].filter(b => shown(b) && rectOf(b).height > 34).map(b => textOf(b)), []);
       langBtn.click();
-      ok(`${label}: the LANG menu fits on screen`, !langMenu.hidden && inView(langMenu), JSON.stringify(rectOf(langMenu)));
+      ok(`${label}: the LANG menu fits on screen and aligns under LANG`,
+        !langMenu.hidden && inView(langMenu) && Math.abs(rectOf(langMenu).right - rectOf(langBtn).right) < 2,
+        JSON.stringify({ menu: rectOf(langMenu), lang: rectOf(langBtn) }));
       keyOn(document.activeElement, 'Escape');
     };
     eq('Japanese UI shows LANG: JA', textOf(langBtn), 'LANG: JA');
