@@ -6,17 +6,20 @@
 #
 #   scripts/export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif]
 #                     [--layers <id,...>] [--no-base] [--hidden dim|hide]
-#                     [--route [--write-json]] [--lang ja|en] <diagram>.json...
+#                     [--route [--write-json]] [--lang ja|en] [--legend | --no-legend] <diagram>.json...
 #
 # --route runs Auto-route in the exported view before drawing (and before measuring for --align). --write-json also writes
 # the routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly
 # one layer is exported. Like --align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
 # A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
 # without it, or with another one, gets it once even when nothing else changes.
+# --legend draws the legend (the kinds of boxes and lines the image shows) below the drawing, --no-legend leaves it out;
+# without either, as the diagram says ("legend", or else whether it uses edge kinds), except with --align, --compare and
+# --gif, which leave it out so that the images keep the same size. --align measures the drawing alone.
 set -eu -o pipefail
 
 usage() {
-  echo "Usage: export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--lang ja|en] <diagram>.json..." >&2
+  echo "Usage: export.sh [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--lang ja|en] [--legend | --no-legend] <diagram>.json..." >&2
   exit 2
 }
 
@@ -37,6 +40,7 @@ hidden_mode=
 route=
 write_json=
 lang_arg=
+legend_arg=
 jsons=()
 while (($# > 0)); do
   case $1 in
@@ -89,6 +93,14 @@ while (($# > 0)); do
       (($# >= 2)) || usage
       lang_arg=$2
       shift 2
+      ;;
+    --legend | --no-legend)
+      if [[ -n ${legend_arg} && ${legend_arg} != "$1" ]]; then
+        echo "--legend and --no-legend cannot be used together" >&2
+        exit 2
+      fi
+      legend_arg=$1
+      shift
       ;;
     -h | --help) usage ;;
     -*)
@@ -202,6 +214,15 @@ if [[ -n ${hidden_mode} ]]; then
 fi
 if [[ -n ${lang_arg} ]]; then
   extra_hash+=";lang=${lang_arg}"
+fi
+# Images to compare keep the size of their frame: no legend unless --legend asks for it.
+if [[ -z ${legend_arg} && -n ${align}${compare}${gif} ]]; then
+  legend_arg=--no-legend
+fi
+if [[ ${legend_arg} == --legend ]]; then
+  extra_hash+=";legend=1"
+elif [[ ${legend_arg} == --no-legend ]]; then
+  extra_hash+=";legend=0"
 fi
 if [[ -n ${route} ]]; then
   extra_hash+=";route"

@@ -48,7 +48,7 @@
   };
   // ---- Header helpers ----
   const ALL_TOOLS = ['bAdd', 'bGroup', 'bConnect', 'bDup', 'bDel', 'sep', 'bUndo', 'bFit', 'bLR', 'bTB', 'bTree', 'bRoute', 'bAutoRoute', 'sep',
-    'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'sSample'];
+    'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'bLegend', 'sSample'];
   const hdrEl = () => document.querySelector('header');
   const rectOf = el => el.getBoundingClientRect();
   const tbIds = () => [...document.querySelectorAll('#toolbar > *, #toolbarOverflow > *')].map(el => el.id || el.className);
@@ -1896,7 +1896,7 @@
     const one = extra => normalize({ nodes: [{ id: 'x', kind: 'service', ...extra }] }, KINDS).nodes[0];
     eq('detailFormat の "text" と空は既定として省き、空の detail は無いのと同じ',
       [one({ detail: 'a', detailFormat: 'text' }).detailFormat, one({ detail: 'a', detailFormat: '' }).detailFormat, 'detail' in one({ detail: '' })], [undefined, undefined, false]);
-    throwsWith('知らない detailFormat は誤り', () => one({ detail: 'a', detailFormat: 'markdown' }), 'detailFormat は "text" か "html"');
+    throwsWith('知らない detailFormat は誤り', () => one({ detail: 'a', detailFormat: 'markdown' }), '箱「x」の detailFormat は "text"・"html"・"code" のどれか');
     throwsWith('文字列でない detail は誤り', () => one({ detail: ['a'] }), 'detail (説明) は文字列');
 
     // 2. The 📄 mark
@@ -3094,7 +3094,7 @@
         tabOf('detail').getAttribute('aria-controls'), tabOf('edit').getAttribute('aria-controls')],
       ['BUTTON', 'false', 'true', 'false', 'false', 'detailPanel', 'panel']);
     eq('つまみと lock の名前 (title と aria-label)', [tabOf('detail').getAttribute('aria-label'), tabOf('edit').title, lockOf('detail').getAttribute('aria-label'), lockOf('edit').title],
-      ['説明の欄を出す', '編集の欄を畳む', '説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)', '編集の欄の lock: 選んでも編集の欄を出さない (つまみで出す)']);
+      ['説明の欄を出す', '編集の欄を畳む', '説明の欄の lock: 箱や線を押しても説明の欄を出さない (つまみで出す)', '編集の欄の lock: 選んでも編集の欄を出さない (つまみで出す)']);
     eq('最初は何も覚えていない', savedFold(), null);
 
     // 2. Folding the description panel
@@ -3106,7 +3106,7 @@
       JSON.stringify({ rc, rd, re, panel: rectOf(panel) }));
     ok('つまみは半丸 (左の角が丸い)', parseFloat(getComputedStyle(tabOf('detail')).borderTopLeftRadius) >= rd.height / 2 - 1, getComputedStyle(tabOf('detail')).borderTopLeftRadius);
     tabOf('detail').click();
-    eq('つまみで畳む: 欄が消え、選んだ箱と中身は残る', [dOpen(), sel, expanded('detail'), detailFor], [false, { t: 'n', id: 'txt' }, 'false', 'txt']);
+    eq('つまみで畳む: 欄が消え、選んだ箱と中身は残る', [dOpen(), sel, expanded('detail'), detailFor], [false, { t: 'n', id: 'txt' }, 'false', { t: 'n', id: 'txt' }]);
     ok('畳むと図が広がり、viewBox も合う', Math.abs(rectOf(cv).width - cvW0) < 1 && vbOk(), `${cvW0} → ${rectOf(cv).width}`);
     eq('畳んだ中に説明があるので、つまみに印が付き、名前でも分かる', [waiting('detail'), tabOf('detail').getAttribute('aria-label')], [true, '説明の欄を出す (説明あり)']);
     eq('畳んだことを覚える', savedFold(), { detail: { fold: true, lock: false }, edit: { fold: false, lock: false } });
@@ -3114,7 +3114,7 @@
     eq('もう一度押すと同じ説明が出る', [dOpen(), document.getElementById('detailTitle').textContent, expanded('detail'), waiting('detail')], [true, 'テキストの説明', 'true', false]);
     tabOf('detail').click();
     clickNode('html');
-    eq('lock なし: 畳んだ後に説明のある箱を押すと、今までどおり開く', [dOpen(), detailFor, savedFold().detail.fold], [true, 'html', false]);
+    eq('lock なし: 畳んだ後に説明のある箱を押すと、今までどおり開く', [dOpen(), detailFor, savedFold().detail.fold], [true, { t: 'n', id: 'html' }, false]);
 
     // 3. ✕ / Esc stay "close the description", apart from folding
     blur(); key('Escape');
@@ -3128,7 +3128,7 @@
     // 4. The lock of the description panel
     clickNode('txt');
     eq('欄の頭にも lock がある (名前つき・押されていない)', [shown(gEl('detailLock')), gEl('detailLock').getAttribute('aria-pressed'), gEl('detailLock').getAttribute('aria-label')],
-      [true, 'false', '説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)']);
+      [true, 'false', '説明の欄の lock: 箱や線を押しても説明の欄を出さない (つまみで出す)']);
     gEl('detailLock').click();
     eq('欄の頭の lock とつまみの lock は同じ設定', [gEl('detailLock').getAttribute('aria-pressed'), lockOf('detail').getAttribute('aria-pressed'), savedFold().detail.lock], ['true', 'true', true]);
     tabOf('detail').click();
@@ -3137,9 +3137,9 @@
     eq('lock 中: 畳んだ後に説明のある箱を押しても出てこない', [dOpen(), sel, expanded('detail')], [false, { t: 'n', id: 'html' }, 'false']);
     eq('…つまみに「説明あり」の印', [waiting('detail'), tabOf('detail').title], [true, '説明の欄を出す (説明あり)']);
     tabOf('detail').click();
-    eq('…つまみを押すと、その箱の説明が開く', [dOpen(), detailFor, document.getElementById('detailTitle').textContent], [true, 'html', 'HTML の説明']);
+    eq('…つまみを押すと、その箱の説明が開く', [dOpen(), detailFor, document.getElementById('detailTitle').textContent], [true, { t: 'n', id: 'html' }, 'HTML の説明']);
     clickNode('txt');
-    eq('lock 中でも、欄が出ているうちは押した箱の説明に替わる', [dOpen(), detailFor], [true, 'txt']);
+    eq('lock 中でも、欄が出ているうちは押した箱の説明に替わる', [dOpen(), detailFor], [true, { t: 'n', id: 'txt' }]);
     clickNode('plain');
     eq('説明の無い箱を押すと閉じ', [dOpen(), waiting('detail')], [false, false]);
     clickNode('txt');
@@ -3147,7 +3147,7 @@
     tabOf('detail').click(); tabOf('detail').click();
     eq('つまみで出して、また畳む', [dOpen(), savedFold().detail], [false, { fold: true, lock: true }]);
     panel.querySelector('[data-act="showDetail"]').click();
-    eq('編集の欄の「説明の欄で見る」は lock 中・畳んだときも出す', [dOpen(), detailFor, savedFold().detail.fold], [true, 'txt', false]);
+    eq('編集の欄の「説明の欄で見る」は lock 中・畳んだときも出す', [dOpen(), detailFor, savedFold().detail.fold], [true, { t: 'n', id: 'txt' }, false]);
     lockOf('detail').click();
     eq('つまみの lock を押すと外れる', [lockOf('detail').getAttribute('aria-pressed'), gEl('detailLock').getAttribute('aria-pressed'), savedFold().detail.lock], ['false', 'false', false]);
     esc(); esc();
@@ -3156,9 +3156,9 @@
     eq('何も選ばず閉じているとき、つまみは ◀ で印なし', [dOpen(), expanded('detail'), waiting('detail')], [false, 'false', false]);
     tabOf('detail').click();
     eq('…押すと、何が出るかを書いた空の欄が出る', [dOpen(), document.getElementById('detailTitle').textContent, textOf(document.getElementById('detailBody'))],
-      [true, '説明', '説明のある箱を押すと、ここに説明が出ます。']);
+      [true, '説明', '説明のある箱か線を押すと、ここに説明が出ます。']);
     clickNode('txt');
-    eq('…箱を押すとその説明に替わる', [dOpen(), detailFor], [true, 'txt']);
+    eq('…箱を押すとその説明に替わる', [dOpen(), detailFor], [true, { t: 'n', id: 'txt' }]);
     fresh(); press(emptyPoint());
     eq('…空いた所を押すと空の欄に戻る (つまみで出した欄は残る)', [dOpen(), document.getElementById('detailTitle').textContent], [true, '説明']);
     blur(); key('Escape');
@@ -3205,7 +3205,7 @@
     eq('書き出す JSON は畳む・lock で変わらない', JSON.stringify(exportData()) === json0, true);
     setLang('en');
     eq('English names', [tabOf('detail').title, tabOf('edit').getAttribute('aria-label'), lockOf('detail').title, lockOf('edit').getAttribute('aria-label')],
-      ['Show the description panel (a description is waiting)', 'Fold the edit panel', 'Lock the description panel: clicking a node does not show it (use the grip)',
+      ['Show the description panel (a description is waiting)', 'Fold the edit panel', 'Lock the description panel: clicking a node or an edge does not show it (use the grip)',
         'Lock the edit panel: selecting does not show it (use the grip)']);
     setLang('ja');
     esc(); esc();
@@ -3281,7 +3281,269 @@
     document.documentElement.style.width = '';
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone };
+  // Edge kinds, edge descriptions, badges, icons, the "code" description format and the legend
+  // (scripts/fixtures/expressive.json, run with a NetLog: no *.probe.invalid host may show up in it, while the page's own
+  // control request must).
+  async function expressive() {
+    setLang('ja');
+    new Image().src = 'http://expressive-control.invalid/c.png';
+    const n = id => nodeById(id), ed = id => S.edges.find(x => x.id === id);
+    const gOf = id => document.querySelector(`#cv [data-e="${id}"]`), lnOf = id => gOf(id).querySelector('path.ln');
+    const styleOf = id => lnOf(id).getAttribute('style') || '';
+    const markerOf = (id, end) => { const u = lnOf(id).getAttribute('marker-' + end); return u ? document.getElementById(u.slice(5, -1)) : null; };
+    const shapeOf = m => m ? (m.firstElementChild.getAttribute('d') || m.firstElementChild.tagName) : null;
+    const hex = c => { const d = document.createElement('div'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; };
+    const strokeOf = id => hex(lnOf(id).style.stroke);
+    const lblOf = id => gOf(id) && gOf(id).querySelector('text');
+    const onLine = id => { const e = ed(id), p = edgePoly(e, n(e.from), n(e.to), null), a = p[0], b = p[1]; return toClient((a.x + b.x) / 2, (a.y + b.y) / 2); };
+    const pressEdge = id => { fresh(); press(onLine(id)); };
+    const pressLabel = id => { fresh(); press(centerOf(lblOf(id))); };
+    const undo = () => { blur(); key('z', { ctrl: true }); };
+    const errsOf = d => { try { const errs = [], k = makeKinds(d.kinds, errs), ek = makeEdgeKinds(d.edgeKinds, errs); normalize(d, k, { edgeKinds: ek, errs }); return []; } catch (x) { return [].concat(x); } };
+    const errHas = (name, d, part) => { const es = errsOf(d); ok(name, es.some(m => m.includes(part)), es.join(' / ')); };
+    const AB = { nodes: [{ id: 'a' }, { id: 'b' }] };
+
+    // 1. Reading and checking
+    eq('線の種類を読む (既定: 実線・1.5px・始まりの印なし・終わりは矢印)', EDGE_KINDS.unused, { name: '使わない種類', color: null, dark: null, line: 'solid', width: 1.5, start: 'none', end: 'arrow' });
+    eq('線の種類の値', [EDGE_KINDS.allow.width, EDGE_KINDS.deny.line, EDGE_KINDS.deny.end, EDGE_KINDS.sync.start, EDGE_KINDS.attach.line], [2, 'dashed', 'cross', 'arrow', 'dotted']);
+    eq('線は種類と説明を持つ (無いものは持たない)', [ed('e-trust').kind, ed('e-trust').detailFormat, 'kind' in ed('e-call'), 'detail' in ed('e-call'), ed('e-allow').detail.startsWith('読み取り')], ['trust', 'code', false, false, true]);
+    eq('札は文字列と {text, color} のまま', n('app').badges, ['MFA', { text: '公開', color: '#dc2626' }, { text: '暗号化', color: '#fde68a' }]);
+    eq('アイコン: 箱のもの (SVG) と種類のもの (SVG・PNG の data: URI)', [n('role').icon.startsWith('<svg'), KINDS.svc.icon.startsWith('<svg'), KINDS.store.icon.startsWith('data:image/png'), 'icon' in KINDS.user], [true, true, true, false]);
+    const plain = normalize({ nodes: [{ id: 'a', kind: 'svc', x: 0, y: 0 }, { id: 'b', kind: 'svc', x: 300, y: 0 }], edges: [['a', 'b', 'x']] }, KINDS);
+    eq('新しい欄の無い箱と線は前と同じ形 (保存の base が変わらない)', [Object.keys(plain.nodes[0]), Object.keys(plain.edges[0])],
+      [['id', 'label', 'sub', 'kind', 'x', 'y', 'w', 'h', 'status', 'note'], ['id', 'from', 'to', 'label', 'dashed', 'status', 'note']]);
+    errHas('知らない線の種類は誤り', { ...AB, edgeKinds: { allow: {} }, edges: [{ from: 'a', to: 'b', kind: 'nope' }] }, '線「e0」の種類「nope」は edgeKinds にありません (使える種類: allow)');
+    errHas('edgeKinds の無い図で線の種類を書くのも誤り', { ...AB, edges: [{ from: 'a', to: 'b', kind: 'allow' }] }, '(使える種類: なし)');
+    errHas('edgeKinds が配列なら誤り', { ...AB, edgeKinds: [] }, 'edgeKinds (線の種類) は');
+    errHas('線の種類がオブジェクトでなければ誤り', { ...AB, edgeKinds: { x: 'red' } }, '線の種類「x」は { … } のオブジェクト');
+    errHas('線の種類の色が読めなければ誤り', { ...AB, edgeKinds: { x: { color: 'url(#a)' } } }, '線の種類「x」の color「url(#a)」が色として読めません');
+    errHas('線の種類の line は 3 つのどれか', { ...AB, edgeKinds: { x: { line: 'wavy' } } }, '線の種類「x」の line は "solid"・"dashed"・"dotted"');
+    errHas('線の種類の width は 0.5〜6 の数', { ...AB, edgeKinds: { x: { width: 9 } } }, '線の種類「x」の width は 0.5 から 6');
+    errHas('…文字列の数も誤り', { ...AB, edgeKinds: { x: { width: '2' } } }, '線の種類「x」の width');
+    errHas('線の種類の印は決まった名前', { ...AB, edgeKinds: { x: { end: 'star' } } }, '線の種類「x」の end は "arrow"・"open"・"cross"・"circle"・"diamond"・"bar"・"none"');
+    errHas('札が配列でなければ誤り', { nodes: [{ id: 'a', badges: 'MFA' }] }, '箱「a」の badges (札) は');
+    errHas('文字の無い札は誤り', { nodes: [{ id: 'a', badges: [{ color: '#fff' }] }] }, '箱「a」の badges (札) は');
+    errHas('空の札は誤り', { nodes: [{ id: 'a', badges: [' '] }] }, '箱「a」の badges (札) は');
+    errHas('札の色が読めなければ誤り', { nodes: [{ id: 'a', badges: [{ text: 'x', color: 'url(#a)' }] }] }, '箱「a」の札の color「url(#a)」');
+    errHas('外の URL のアイコンは誤り (読みに行かない)', { nodes: [{ id: 'a', icon: 'https://example.com/i.svg' }] }, '箱「a」の icon は');
+    errHas('javascript: のアイコンも誤り', { nodes: [{ id: 'a', icon: 'javascript:alert(1)' }] }, '箱「a」の icon は');
+    errHas('種類のアイコンも検証する', { kinds: { k: { icon: 'http://example.com/i.png' } }, nodes: [{ id: 'a', kind: 'k' }] }, '種類「k」の icon は');
+    errHas('線の説明の形式も検証する', { ...AB, edges: [{ from: 'a', to: 'b', detail: 'x', detailFormat: 'md' }] }, '線「e0」の detailFormat は "text"・"html"・"code"');
+    errHas('線の説明は文字列', { ...AB, edges: [{ from: 'a', to: 'b', detail: 1 }] }, '線「e0」の detail (説明) は文字列');
+    errHas('legend は true か false', { ...AB, legend: 'yes' }, 'legend (凡例) は true か false');
+    eq('誤りはまとめて出す', errsOf({ edgeKinds: { x: { line: 'wavy' } }, nodes: [{ id: 'a', icon: 'x' }], legend: 1 }).length, 3);
+    eq('data: の画像と SVG のマークアップだけをアイコンにする', ['<svg viewBox="0 0 1 1"></svg>', '<?xml version="1.0"?><svg></svg>', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:image/webp;base64,AA',
+      'data:text/html,<svg></svg>', '<div><svg></svg></div>', 'https://example.com/a.png', '<svg>', ''].map(okIcon), [true, true, true, true, false, false, false, false, false]);
+    const t0 = performance.now(), evil = ['<!---->'.repeat(30) + 'x', '<!--'.repeat(5000) + 'x', '<!-- a --'.repeat(3000), '<svg>' + '<!--'.repeat(5000)].map(okIcon), took = performance.now() - t0;
+    ok('アイコンの検査は細工した文字列でも速い (コメントの繰り返しで遅くならない)', took < 200 && evil.every(v => v === false), `${Math.round(took)}ms ${JSON.stringify(evil)}`);
+    eq('コメントの後の SVG はアイコン', okIcon('<!-- a --><!-- b --> <svg viewBox="0 0 1 1"></svg>'), true);
+
+    // 2. Edges of a kind on screen
+    eq('種類の線は種類の色と太さ', [strokeOf('e-allow'), lnOf('e-allow').style.strokeWidth], [hex('#047857'), '2px']);
+    eq('…レイヤーの色より種類の色', ed('e-allow').layers, ['iam']);
+    const mAllow = markerOf('e-allow', 'end');
+    eq('種類の線の矢じりは px で、線の太さに合わせる (2px なら 16px)', [mAllow.getAttribute('markerUnits'), mAllow.getAttribute('markerWidth'), shapeOf(mAllow), markerOf('e-allow', 'start')], ['userSpaceOnUse', '16', 'M0,0 L10,5 L0,10 z', null]);
+    eq('拒否: 破線と ✕ の印', [/stroke-dasharray:6 4/.test(styleOf('e-deny')), shapeOf(markerOf('e-deny', 'end'))], [true, 'M2,2 L8,8 M8,2 L2,8']);
+    eq('信頼: 破線と開いた矢じり', [/stroke-dasharray:6 4/.test(styleOf('e-trust')), shapeOf(markerOf('e-trust', 'end'))], [true, 'M1,1 L9,5 L1,9']);
+    eq('付与: dashed:true は種類の点線より先 (破線)、印は丸', [/stroke-dasharray:6 4/.test(styleOf('e-attach')), shapeOf(markerOf('e-attach', 'end'))], [true, 'circle']);
+    eq('複製: 両端に矢じり', [shapeOf(markerOf('e-sync', 'start')), shapeOf(markerOf('e-sync', 'end'))], ['M0,0 L10,5 L0,10 z', 'M0,0 L10,5 L0,10 z']);
+    eq('種類の無い線は前のまま (style なし、既定の矢じり)', [lnOf('e-call').getAttribute('style'), lnOf('e-call').getAttribute('marker-end'), gOf('e-call').classList.contains('ek')], [null, 'url(#arr)', false]);
+    const dotted = edgeKindLook({ status: 'keep' }, EDGE_KINDS.attach, { pal: { edge: '#000', dark: false } });
+    eq('点線は丸い点で、2px 以上の太さ', [dotted.dash, dotted.cap, dotted.width], ['0 5', 'round', 2]);
+    ed('e-deny').status = 'new'; render();
+    eq('印 (新) の線は印の色で、2.2px 以上', [strokeOf('e-deny'), lnOf('e-deny').style.strokeWidth, shapeOf(markerOf('e-deny', 'end'))], [hex(cssv('--s-new')), '2.2px', 'M2,2 L8,8 M8,2 L2,8']);
+    ed('e-deny').status = 'remove'; render();
+    eq('印 (消) の線は 3 4 の破線', /stroke-dasharray:3 4/.test(styleOf('e-deny')), true);
+    ed('e-deny').status = 'keep'; render();
+    pressEdge('e-allow');
+    eq('選んだ種類の線は選択の色で、2.5px 以上', [sel, strokeOf('e-allow'), lnOf('e-allow').style.strokeWidth], [{ t: 'e', id: 'e-allow' }, hex(cssv('--accent')), '2.5px']);
+    fresh(); press(emptyPoint());
+    eq('空いた所を押すと線の選択が外れる', sel, null);
+    setTheme('dark');
+    eq('暗いテーマでは種類の dark の色', strokeOf('e-allow'), hex('#34d399'));
+    setTheme('system');
+
+    // 3. Badges and icons
+    const bdg = [...document.querySelectorAll('[data-n="app"] text.bdg')];
+    eq('札は箱の中に、書いた順に並ぶ', bdg.map(t => t.textContent), ['MFA', '公開', '暗号化']);
+    eq('札の文字は札の色に合わせて白か黒', bdg.map(t => hex(t.style.fill)), [hex('#ffffff'), hex('#ffffff'), hex('#1e293b')]);
+    const app = n('app'), bRects = [...document.querySelectorAll('[data-n="app"] rect.bdg')].map(r => r.getBBox());
+    ok('札は箱の下端に沿い、箱からはみ出さない', bRects.every(b => b.y + b.height <= app.y + app.h - 3.5 && b.y >= app.y && b.x >= app.x && b.x + b.width <= app.x + app.w), JSON.stringify(bRects));
+    const many = nodeParts({ x: 0, y: 0, w: 120, h: 90, badges: ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee'] }, null), ys = many.badges.map(x => x.y);
+    ok('入りきらない札は上の行へ折り返し、書いた順に上の行から並ぶ', new Set(ys).size >= 2 && ys.every((y, i) => i === 0 || y >= ys[i - 1]) && many.badges.every(x => x.x >= 6 && x.x + x.w <= 114 && x.y + BADGE_H <= 86) && many.ty < 45,
+      JSON.stringify(many));
+    const appLabel = document.querySelector('[data-n="app"] text[font-weight="700"]');
+    ok('札のある箱は文字を上へ寄せる', +appLabel.getAttribute('y') < app.y + app.h / 2, appLabel.getAttribute('y'));
+    const roleImg = document.querySelector('[data-n="role"] image.nicon'), appImg = document.querySelector('[data-n="app"] image.nicon'), bucketImg = document.querySelector('[data-n="bucket"] image.nicon');
+    eq('アイコンは画像 (data: の URI) として描く', [roleImg.getAttribute('href').startsWith('data:image/svg+xml;charset=utf-8,'), bucketImg.getAttribute('href').startsWith('data:image/png;base64,')], [true, true]);
+    ok('xmlns の無い SVG には名前空間を足す', decodeURIComponent(appImg.getAttribute('href').split(',').slice(1).join(',')).startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox'), appImg.getAttribute('href'));
+    eq('アイコンの SVG はページの DOM に入らない', document.querySelectorAll('#cv [data-n] svg, #cv [data-n] rect[fill="#2563eb"]').length, 0);
+    const role = n('role'), rb = roleImg.getBBox(), roleLabel = document.querySelector('[data-n="role"] text[font-weight="700"]');
+    ok('アイコンは箱の左に、文字はその右に寄る', rb.x >= role.x && rb.x + rb.width < role.x + 50 && +roleLabel.getAttribute('x') > role.x + role.w / 2, JSON.stringify([rb, roleLabel.getAttribute('x')]));
+    ok('説明の 📄 の印もアイコンの右', dMark('role').getBBox().x >= rb.x + rb.width, JSON.stringify(dMark('role').getBBox()));
+    const user = n('user'), userLabel = document.querySelector('[data-n="user"] text[font-weight="700"]');
+    eq('アイコンも札も無い箱は前の置き方 (文字は真ん中)', [+userLabel.getAttribute('x'), +userLabel.getAttribute('y')], [user.x + user.w / 2, user.y + user.h / 2 + 4]);
+
+    // 4. Descriptions of edges
+    eq('説明のある線のラベルに 📄 が付き、押せる', [lblOf('e-allow').textContent, gOf('e-allow').classList.contains('has-detail'), getComputedStyle(lblOf('e-allow')).pointerEvents, gOf('e-call').classList.contains('has-detail')],
+      ['s3:GetObject 📄', true, 'auto', false]);
+    pressEdge('e-allow');
+    eq('説明のある線を押すと説明の欄が開く', [sel, dOpen(), document.getElementById('detailTitle').textContent, document.getElementById('detailFmt').textContent],
+      [{ t: 'e', id: 'e-allow' }, true, 'app-role → bucket (s3:GetObject)', 'テキスト']);
+    eq('テキストの説明の URL はリンク', [...document.querySelectorAll('#detailBody a')].map(a => [a.href, a.target]), [['https://docs.example.com/policy', '_blank']]);
+    esc();
+    eq('Esc で線の説明を閉じる (選択は残る)', [dOpen(), sel], [false, { t: 'e', id: 'e-allow' }]);
+    esc();
+    pressLabel('e-deny');
+    const f = dFrame();
+    eq('ラベルを押しても線を選んで開く。HTML の説明は閉じた枠だけ', [sel, !!f, f && f.getAttribute('sandbox'), f && f.getAttribute('csp')], [{ t: 'e', id: 'e-deny' }, true, DETAIL_SANDBOX.join(' '), DETAIL_CSP]);
+    pressLabel('e-trust');
+    const code = document.querySelector('#detailBody pre.dp-code');
+    eq('コードの説明: JSON は字下げして色分け', [document.getElementById('detailFmt').textContent, !!code && code.textContent.includes('\n  "Statement": ['), code && code.querySelectorAll('.ck').length > 0, code && [...code.querySelectorAll('.c-allow')].map(s => s.textContent)],
+      ['コード', true, true, ['"Allow"']]);
+    eq('…本文は HTML として読まない (要素は span だけ)', [...new Set([...code.querySelectorAll('*')].map(x => x.localName))], ['span']);
+    eq('コードの説明は書いた字面のまま字下げする (数の桁・重複したキー・空の {} [] も)', detailCodeEl('{"n":12345678901234567890,"d":1.50,"k":1,"k":2,"e":{},"a":[],"s":"\\u0041"}').textContent,
+      '{\n  "n": 12345678901234567890,\n  "d": 1.50,\n  "k": 1,\n  "k": 2,\n  "e": {},\n  "a": [],\n  "s": "\\u0041"\n}');
+    pressEdge('e-call');
+    eq('説明の無い線を押すと説明の欄は閉じる', [sel, dOpen()], [{ t: 'e', id: 'e-call' }, false]);
+    // The grip and the lock of the description panel work for edges as for nodes
+    const gripD = document.getElementById('gripDetail'), tabD = document.getElementById('foldDetail'), lockD = document.getElementById('lockDetail');
+    const allNodes = S.nodes;
+    S.nodes = allNodes.map(x => { const { detail, ...rest } = x; return rest; }); renderGrips();
+    const gripForEdges = !gripD.hidden;
+    S.nodes = allNodes; renderGrips();
+    eq('説明の欄のつまみは、線にだけ説明がある図でも出る', gripForEdges, true);
+    lockD.click();
+    pressEdge('e-allow');
+    eq('lock 中: 説明のある線を押しても説明の欄は出ず、つまみに点が付く', [sel, dOpen(), gripD.classList.contains('waiting'), tabD.getAttribute('aria-label')],
+      [{ t: 'e', id: 'e-allow' }, false, true, '説明の欄を出す (説明あり)']);
+    tabD.click();
+    eq('…つまみを押すと、その線の説明が開く', [dOpen(), detailFor, document.getElementById('detailTitle').textContent], [true, { t: 'e', id: 'e-allow' }, 'app-role → bucket (s3:GetObject)']);
+    tabD.click();
+    eq('つまみで畳んでも、線の説明は残る', [dOpen(), detailFor, gripD.classList.contains('waiting')], [false, { t: 'e', id: 'e-allow' }, true]);
+    lockD.click();
+    pressLabel('e-trust');
+    eq('lock なし: 畳んだ後に説明のある線を押すと、欄が出てその線の説明になる', [dOpen(), detailFor, JSON.parse(localStorage.getItem('arch-diagram-editor/panels')).detail],
+      [true, { t: 'e', id: 'e-trust' }, { fold: false, lock: false }]);
+    pressEdge('e-call');
+    clickNode('role');
+    const roleCode = document.querySelector('#detailBody pre.dp-code');
+    eq('箱のコードの説明: Effect の Allow と Deny を色分け', [roleCode && [...roleCode.querySelectorAll('.c-allow, .c-deny')].map(s => s.className + ' ' + s.textContent)], [['cs c-allow "Allow"', 'cs c-deny "Deny"']]);
+    esc();
+    clickNode('replica');
+    const raw = document.querySelector('#detailBody pre.dp-code');
+    eq('JSON として読めないコードは、そのまま等幅で', [raw && raw.classList.contains('dp-raw'), raw && raw.textContent, raw && raw.children.length], [true, 'Version: 2012-10-17\n# not JSON', 0]);
+    esc(); esc(); fit();
+
+    // 5. The side panel: an edge's kind and description, a node's badges
+    pressEdge('e-call');
+    const kindSel = panel.querySelector('select[data-f="kind"]');
+    eq('線の横の欄に種類の select ((なし) と edgeKinds)', [...kindSel.options].map(o => [o.value, o.textContent]),
+      [['', '(なし)'], ['allow', '許可'], ['deny', '拒否'], ['trust', '信頼 (AssumeRole)'], ['attach', '付与'], ['sync', '複製'], ['unused', '使わない種類']]);
+    kindSel.focus(); kindSel.value = 'deny'; kindSel.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('種類を選ぶと線が変わる', [ed('e-call').kind, shapeOf(markerOf('e-call', 'end'))], ['deny', 'M2,2 L8,8 M8,2 L2,8']);
+    const kindSel2 = panel.querySelector('select[data-f="kind"]');
+    blur(); kindSel2.focus(); kindSel2.value = ''; kindSel2.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('(なし) で kind を外す', 'kind' in ed('e-call'), false);
+    undo();
+    eq('Ctrl+Z で戻る', ed('e-call').kind, 'deny');
+    undo();
+    eq('…もう一度で種類の無い線', 'kind' in ed('e-call'), false);
+    pressEdge('e-call');
+    const fmtSel = panel.querySelector('select[data-f="detailFormat"]'), ta = panel.querySelector('textarea[data-f="detail"]');
+    eq('線の説明の編集 (形式はテキスト・HTML・コード)', [[...fmtSel.options].map(o => o.value), panel.textContent.includes('説明 (線を押すと図の右に開く)')], [['text', 'html', 'code'], true]);
+    ta.focus(); typeIn(ta, '{"a": 1}');
+    eq('書くと線に説明が入り、ラベルに 📄', [ed('e-call').detail, lblOf('e-call').textContent], ['{"a": 1}', 'HTTPS 📄']);
+    fmtSel.focus(); fmtSel.value = 'code'; fmtSel.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('形式をコードにすると等幅、説明もコードの説明', [ed('e-call').detailFormat, ta.classList.contains('mono'), panel.querySelector('.detail-hint').textContent], ['code', true, T('detailHintCode')]);
+    panel.querySelector('[data-act="showDetail"]').click();
+    eq('「説明の欄で見る」で線の説明を開く', [dOpen(), !!document.querySelector('#detailBody pre.dp-code .cn')], [true, true]);
+    undo(); undo();
+    eq('線の説明も Ctrl+Z で戻る', ['detail' in ed('e-call'), 'detailFormat' in ed('e-call')], [false, false]);
+    esc(); esc(); fit();
+    clickNode('app');
+    const bIn = panel.querySelector('input[data-f="badges"]');
+    eq('箱の横の欄に札 (、で区切る)', bIn.value, 'MFA, 公開, 暗号化');
+    bIn.focus(); typeIn(bIn, '暗号化、外部 ,MFA');
+    eq('書いた札: 前からある札は色を残し、新しい札は文字列', n('app').badges, [{ text: '暗号化', color: '#fde68a' }, '外部', 'MFA']);
+    typeIn(bIn, '暗号化、外, MFA');
+    typeIn(bIn, '暗号化、外部, MFA, 公開');
+    eq('打ちながら消して戻した札も、入力を始めたときの色に戻る', n('app').badges, [{ text: '暗号化', color: '#fde68a' }, '外部', 'MFA', { text: '公開', color: '#dc2626' }]);
+    typeIn(bIn, ' ');
+    eq('空にすると札を外す', 'badges' in n('app'), false);
+    undo();
+    eq('札も Ctrl+Z で戻る', n('app').badges, ['MFA', { text: '公開', color: '#dc2626' }, { text: '暗号化', color: '#fde68a' }]);
+    esc(); esc();
+
+    // 6. Export Diff, Export JSON, saved edits
+    ed('e-trust').kind = 'allow'; n('app').badges = ['MFA']; n('user').icon = '<svg viewBox="0 0 2 2"></svg>'; ed('e-call').detail = '説明';
+    S.edges.push({ id: 'e-new', from: 'app', to: 'replica', label: '', dashed: false, status: 'new', note: '', kind: 'deny' });
+    const diff = diffText();
+    ok('変更点: 線の種類の変更・札・アイコン・線の説明・足した線の種類', ['種類 信頼 (AssumeRole)→許可', '札 MFA、公開、暗号化→MFA', '**利用者**: アイコンを足した', '利用者 → app (HTTPS): 説明を足した', '- app → replica [種類: 拒否]'].every(s => diff.includes(s)), diff);
+    const x = exportData();
+    eq('JSON を出す: edgeKinds と、線の種類・説明、箱の札・アイコン', [JSON.stringify(x.edgeKinds) === JSON.stringify(DATA.edgeKinds), x.edges.find(e => e.id === 'e-trust').kind, x.edges.find(e => e.id === 'e-allow').detail.startsWith('読み取り'),
+      x.nodes.find(v => v.id === 'app').badges, x.nodes.find(v => v.id === 'user').icon, 'legend' in x], [true, 'allow', true, ['MFA'], '<svg viewBox="0 0 2 2"></svg>', false]);
+    save();
+    const saved = JSON.parse(localStorage.getItem(KEY)).state;
+    eq('ブラウザの保存も種類・札・アイコンを持つ', [saved.edges.find(e => e.id === 'e-new').kind, saved.nodes.find(v => v.id === 'app').badges, !!saved.nodes.find(v => v.id === 'user').icon], ['deny', ['MFA'], true]);
+    loadDocument(clone(x), { mode: 'new', restoreSaved: false });
+    eq('出した JSON を読み直すと同じ JSON', JSON.stringify(exportData()), JSON.stringify(x));
+
+    // 7. The legend
+    const legendNames = () => [...document.querySelectorAll('#legendBody text')].map(t => t.textContent);
+    loadDocument(clone(window.__expressive), { mode: 'new', restoreSaved: false });
+    eq('凡例: 線の種類を使う図では既定で出す', [document.getElementById('legendBox').hidden, bLegend.classList.contains('on'), bLegend.getAttribute('aria-pressed')], [false, true, 'true']);
+    eq('凡例に並ぶのは、描いている箱の種類・線の種類・色のあるレイヤー (使わない種類は出さない)', legendNames(), ['利用者', 'サービス', '保管', '許可', '拒否', '信頼 (AssumeRole)', '付与', '複製', '権限']);
+    bLegend.click();
+    eq('「凡例」で隠し、図ごとに覚える', [document.getElementById('legendBox').hidden, JSON.parse(localStorage.getItem(VIEW_KEY)).legend], [true, false]);
+    bLegend.click();
+    eq('もう一度で出す', [document.getElementById('legendBox').hidden, JSON.parse(localStorage.getItem(VIEW_KEY)).legend], [false, true]);
+    legendClose.click();
+    eq('✕ でも隠す', document.getElementById('legendBox').hidden, true);
+    bLegend.click();
+    soloLayer('iam'); setHiddenMode('hide');
+    eq('凡例はレイヤーで描いているものだけ', legendNames(), ['サービス', '保管', '許可', '権限']);
+    setHiddenMode('dim'); setAllLayers();
+    ed('e-call').status = 'change'; render();
+    eq('印 (新・変・消) を使えば凡例に入る', legendNames().slice(-1), ['変える']);
+    ed('e-call').status = 'keep'; render();
+    const fr = contentBox(S), svg0 = imageSvg(S, fr), svg1 = imageSvg(S, fr, null, null, true), of = imageFrame(S, fr, null, true);
+    const vb = s => new DOMParser().parseFromString(s, 'image/svg+xml').querySelector('svg').getAttribute('viewBox');
+    eq('画像: 凡例なしは前と同じ枠、凡例ありは下に足す', [svg0.includes('class="legend"'), vb(svg0) === `${fr.x} ${fr.y} ${fr.w} ${fr.h}`, svg1.includes('<g class="legend"'), of.y === fr.y && of.h > fr.h && of.w >= fr.w, vb(svg1) === `${of.x} ${of.y} ${of.w} ${of.h}`],
+      [false, true, true, true, true]);
+    ok('画像の凡例は英語の書き出しで英語の題', imageSvg(S, fr, { all: true, lang: 'en' }, null, true).includes('>Legend</text>') && svg1.includes('>凡例</text>'));
+    ok('画像の凡例の線の種類には印も描く', /<g class="legend"[\s\S]*M2,2 L8,8 M8,2 L2,8[\s\S]*<\/g>/.test(svg1));
+    document.getElementById('bImg').click();
+    const lgBox = document.getElementById('imgLegend');
+    eq('「画像を出す」の「凡例を入れる」は画面の凡例と同じで始まる', [lgBox.checked, document.getElementById('imgInfo').textContent.includes('凡例の分、図の下に'), imgCur.fr.h > fr.h], [true, true, true]);
+    lgBox.checked = false; lgBox.dispatchEvent(new Event('change'));
+    eq('外すと凡例の無い画像になる', [imgCur.fr.h, imgCur.svg.includes('class="legend"')], [fr.h, false]);
+    closeImage();
+    const png = await svgToCanvas(svg1, of.w, of.h).then(c => c.toDataURL('image/png').length, er => 'error ' + er.message);
+    ok('アイコンと凡例の入った画像を PNG にできる (canvas が汚れない)', typeof png === 'number' && png > 1000, png);
+    loadDocument(Object.assign(clone(window.__expressive), { legend: false }), { mode: 'new', restoreSaved: false });
+    eq('JSON の legend: false は既定で隠す。JSON を出すにも残る', [document.getElementById('legendBox').hidden, exportData().legend, legendOn()], [true, false, false]);
+    loadDocument(Object.assign(clone(SAMPLES[0].data), { legend: true }), { mode: 'new', restoreSaved: false });
+    eq('線の種類を使わない図でも legend: true なら出す', [document.getElementById('legendBox').hidden, legendNames().slice(0, 2)], [false, ['利用者', '入口']]);
+    loadDocument(clone(SAMPLES[0].data), { mode: 'new', restoreSaved: false });
+    eq('線の種類を使わない図は既定で凡例を出さない (前の見た目のまま)', [document.getElementById('legendBox').hidden, bLegend.classList.contains('on')], [true, false]);
+    setLang('en');
+    eq('The button follows the language', [bLegend.textContent, legendClose.getAttribute('aria-label')], ['Legend', 'Hide the legend']);
+    setLang('ja');
+
+    // 8. Auto-routing: a mark at the start keeps a straight run there too; kinds without one route as before
+    const hb = (id, x, y) => ({ id, label: id, sub: '', kind: 'svc', x, y, w: 170, h: 60, status: 'keep', note: '' });
+    const diag = kind => { const st = { groups: [], nodes: [hb('a', 0, 0), hb('b', 320, 160)], edges: [{ id: 'd', from: 'a', to: 'b', label: '', dashed: false, status: 'keep', note: '', ...(kind ? { kind } : {}) }] }; autoRouteEdges(st); return st; };
+    loadDocument(clone(window.__expressive), { mode: 'new', restoreSaved: false });
+    const both = diag('sync'), firstRun = st => { const e = st.edges[0], p = edgePoly(e, st.nodes[0], st.nodes[1], null); return Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); };
+    ok('両端に印のある線: 始まりにも矢じりより長い直線 (ARROW_MIN 以上)', firstRun(both) >= ARROW_MIN && headRun(both, both.edges[0]).run >= ARROW_MIN,
+      JSON.stringify([firstRun(both), headRun(both, both.edges[0]).run, firstRun(diag(null))]));
+    eq('始まりに印の無い種類の線は、種類の無い線と同じ経路', routesOf(diag('allow')), routesOf(diag(null)));
+    autoRouteEdges(S);
+    eq('見本の図も自動配線の後、直交で箱を貫通しない', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

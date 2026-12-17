@@ -1,13 +1,16 @@
 ﻿# Export diagram JSON files to SVG and PNG using headless Edge or Chromium.
 # Byte-identical output to scripts/export.sh.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts/export.ps1 [-Out <dir>] [-Scale <n>] [-Align] [-Compare] [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Lang ja|en] [-Browser <path>] [-TimeoutSec <n>] <diagram>.json...
+#   powershell -ExecutionPolicy Bypass -File scripts/export.ps1 [-Out <dir>] [-Scale <n>] [-Align] [-Compare] [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Lang ja|en] [-Legend | -NoLegend] [-Browser <path>] [-TimeoutSec <n>] <diagram>.json...
 #
 # -Route runs Auto-route in the exported view before drawing (and before measuring for -Align). -WriteJson also writes the
 # routed bends back into each diagram JSON (only when they change): the edges' pts, or layerPos.<id>.pts when exactly one
 # layer is exported. Like -Align with the frame, it rebuilds <diagram>.html next to the JSON when there is one.
 # A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
 # without it, or with another one, gets it once even when nothing else changes.
+# -Legend draws the legend (the kinds of boxes and lines the image shows) below the drawing, -NoLegend leaves it out;
+# without either, as the diagram says ("legend", or else whether it uses edge kinds), except with -Align and -Compare,
+# which leave it out so that the images keep the same size. -Align measures the drawing alone.
 #
 # Saved with UTF-8 BOM (EF BB BF) for Windows PowerShell 5.1 compatibility.
 param(
@@ -22,6 +25,8 @@ param(
   [switch]$Route,
   [switch]$WriteJson,
   [string]$Lang,
+  [switch]$Legend,
+  [switch]$NoLegend,
   [string]$Browser,
   [ValidateRange(1, 3600)][int]$TimeoutSec = 120
 )
@@ -42,6 +47,9 @@ if ($Hidden -and $Hidden -notin @('dim', 'hide')) { Fail "-Hidden must be dim or
 if ($Lang -and $Lang -notin @('ja', 'en')) { Fail "-Lang must be ja or en: $Lang" }
 if ($Compare -and $Json.Count -lt 2) { Fail '-Compare requires at least 2 diagrams' }
 if ($WriteJson -and -not $Route) { Fail '-WriteJson requires -Route' }
+if ($Legend -and $NoLegend) { Fail '-Legend and -NoLegend cannot be used together' }
+# Images to compare keep the size of their frame: no legend unless -Legend asks for it.
+if (-not $Legend -and ($Align -or $Compare)) { $NoLegend = [switch]$true }
 
 if (-not $Browser) { $Browser = $env:ARCH_DIAGRAM_BROWSER }
 if (-not $Browser) { $Browser = $env:PJP_ARCH_EDITOR_BROWSER }
@@ -171,6 +179,8 @@ try {
   if ($NoBase) { $extraHash += ';base=0' }
   if ($Hidden) { $extraHash += ";hidden=$Hidden" }
   if ($Lang) { $extraHash += ";lang=$Lang" }
+  if ($Legend) { $extraHash += ';legend=1' }
+  if ($NoLegend) { $extraHash += ';legend=0' }
   if ($Route) { $extraHash += ';route' }
 
   $frameArg = $null

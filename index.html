@@ -11,6 +11,7 @@
   --s-new:#16a34a; --s-change:#ea580c; --s-remove:#dc2626; --rel:#0891b2; --ctx:#0891b2; --ctx-bg:#ecfeff;
   --safe:#15803d; --safe-bg:#f0fdf4; --safe-line:#86efac; --veil:rgba(255,255,255,.88); --pop-shadow:0 8px 24px rgba(15,23,42,.16);
   --step:#ca8a04; --step-hl:#facc15; --step-hl-a:.42;
+  --code-bg:#f8fafc; --code-key:#7c3aed; --code-str:#0f766e; --code-num:#b45309; --code-lit:#2563eb; --code-allow:#15803d; --code-deny:#b91c1c;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -18,6 +19,7 @@
     --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
     --safe:#4ade80; --safe-bg:rgba(74,222,128,.1); --safe-line:rgba(74,222,128,.4); --veil:rgba(23,30,40,.88); --pop-shadow:0 8px 24px rgba(0,0,0,.5);
     --step:#facc15; --step-hl:#facc15; --step-hl-a:.24;
+    --code-bg:#111821; --code-key:#c4b5fd; --code-str:#5eead4; --code-num:#fbbf24; --code-lit:#93c5fd; --code-allow:#4ade80; --code-deny:#f87171;
   }
 }
 :root[data-theme="dark"]{
@@ -25,6 +27,7 @@
   --group:rgba(255,255,255,.03); --groupline:#475569; --rel:#22d3ee; --ctx:#22d3ee; --ctx-bg:#083344;
   --safe:#4ade80; --safe-bg:rgba(74,222,128,.1); --safe-line:rgba(74,222,128,.4); --veil:rgba(23,30,40,.88); --pop-shadow:0 8px 24px rgba(0,0,0,.5);
   --step:#facc15; --step-hl:#facc15; --step-hl-a:.24;
+  --code-bg:#111821; --code-key:#c4b5fd; --code-str:#5eead4; --code-num:#fbbf24; --code-lit:#93c5fd; --code-allow:#4ade80; --code-deny:#f87171;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:13px}
@@ -102,6 +105,15 @@ header.tb-open #toolbarOverflow{height:auto;overflow:visible;visibility:visible;
 #hint{position:absolute;left:10px;bottom:10px;z-index:1;max-width:calc(100% - 20px);padding:3px 9px;border:1px solid var(--line);border-radius:6px;
   background:var(--veil);color:var(--muted);font-size:12px;line-height:1.5;pointer-events:none}
 #hint.connect{color:var(--ink);border-color:var(--accent)}
+/* Legend: floats over the bottom-right corner of the canvas (the same drawing as the one under exported images). */
+#legendBox{position:absolute;right:10px;bottom:10px;z-index:1;max-width:calc(100% - 20px);max-height:calc(100% - 60px);overflow:auto;
+  background:var(--veil);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+#legendBox[hidden]{display:none}
+#legendBox .lg-head{position:sticky;top:0;display:flex;align-items:center;gap:6px;padding:4px 4px 0 10px;font-size:12px;font-weight:700;color:var(--muted)}
+#legendBox .lg-head span{flex:1}
+#legendClose{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-color:transparent;background:transparent}
+#legendClose svg{width:11px;height:11px}
+#legendBody svg{display:block}
 #canvasWrap{position:relative;overflow:hidden}
 svg#cv{width:100%;height:100%;display:block;cursor:grab;user-select:none;touch-action:none}
 svg#cv.connecting{cursor:crosshair}
@@ -164,6 +176,14 @@ aside .lp-own{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:
 .dp-text a{color:var(--accent)}
 .dp-text.dp-none{color:var(--muted)}
 .dp-warn{margin:12px 14px 0;padding:6px 10px;border:1px solid var(--s-change);border-radius:6px;font-size:12px;line-height:1.6}
+/* A "code" description: monospace; JSON is shown indented with its keys, strings, numbers and literals colored. */
+.dp-code{margin:0;padding:12px 14px;min-height:100%;background:var(--code-bg);font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+.dp-code .ck{color:var(--code-key)}
+.dp-code .cs{color:var(--code-str)}
+.dp-code .cn{color:var(--code-num)}
+.dp-code .cl{color:var(--code-lit)}
+.dp-code .c-allow{color:var(--code-allow);font-weight:700}
+.dp-code .c-deny{color:var(--code-deny);font-weight:700}
 #detailFrame{display:block;width:100%;height:100%;border:0;background:var(--panel)}
 /* Shown above the frame only for an HTML description with scripts: Run scripts / Stop scripts and what running them risks. */
 #detailScripts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.5}
@@ -179,6 +199,7 @@ aside .lp-own{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:
 #detailNote[hidden]{display:none}
 .legend{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px;line-height:1.7}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
+.sw-line{vertical-align:-4px;margin-right:4px}
 .node rect.body{stroke:var(--groupline);stroke-width:1.2}
 .node text{fill:var(--ink);pointer-events:none}
 .node .sub{fill:var(--muted);font-size:11px}
@@ -211,6 +232,9 @@ svg#cv.panning{cursor:grabbing}
 .edge.rel path.ln{stroke:var(--rel);stroke-width:2.4;opacity:1}
 .edge.rel text{fill:var(--rel);font-weight:700}
 .edge text{fill:var(--muted);font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none}
+/* The label of an edge with a description (📄) also takes a click, which selects the edge and opens the description. */
+.edge.has-detail text{pointer-events:auto;cursor:pointer}
+.node image.nicon,.node .bdg{pointer-events:none}
 .eh{fill:var(--panel);stroke:var(--accent);stroke-width:2.5;cursor:grab}
 .eh:hover{fill:var(--accent)}
 .bh{fill:var(--accent);stroke:var(--panel);stroke-width:2;cursor:move}
@@ -361,6 +385,7 @@ svg#cv.panning{cursor:grabbing}
       <button id="bReset">Reset</button>
       <span class="sep"></span>
       <button id="bLayer">Layers</button>
+      <button id="bLegend" aria-pressed="false">Legend</button>
       <select id="sSample" aria-label="Samples"></select>
     </div>
     <button type="button" id="bExpand" aria-controls="toolbarOverflow" aria-expanded="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -409,6 +434,10 @@ svg#cv.panning{cursor:grabbing}
       <div id="notice" hidden><span id="noticeText"></span><button id="nRestart"></button><button id="nKeep"></button></div>
     </div>
     <div id="hint" class="idle"></div>
+    <div id="legendBox" role="region" aria-labelledby="legendTitle" hidden>
+      <div class="lg-head"><span id="legendTitle"></span><button type="button" id="legendClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      <div id="legendBody"></div>
+    </div>
   </div>
   <section id="detailPanel" hidden aria-labelledby="detailTitle">
     <div class="dp-head"><svg class="doc-icon dp-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><h2 id="detailTitle"></h2><span id="detailFmt"></span><button type="button" id="detailLock" aria-pressed="false"><svg class="lk-open" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V4.6a2.8 2.8 0 0 1 5.4-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><svg class="lk-shut" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg></button><button type="button" id="detailClose"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
@@ -459,6 +488,7 @@ svg#cv.panning{cursor:grabbing}
   <img id="imgPreview" alt="Export preview">
   <div id="imgInfo"></div>
   <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap">
+    <label style="color:var(--muted)"><input type="checkbox" id="imgLegend"> <span id="imgLegendLabel"></span></label>
     <label style="color:var(--muted)"><span id="imgScaleLabel"></span> <select id="imgScale"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
     <button id="imgSvg" class="on"></button><button id="imgPng" class="on"></button><button id="imgClose"></button>
   </div>
@@ -531,6 +561,8 @@ const I18N={
     bLoad:'JSON を読む', bLoadTip:'手元の JSON ファイル・貼り付け・public な GitHub の repo のファイルから図を読み込む (ドラッグ＆ドロップ可)',
     bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
+    bLegend:'凡例', bLegendTip:'図の右下に凡例 (箱・線の種類など) を出す・隠す (この図ごとに、このブラウザに覚える)',
+    legendTitle:'凡例', legendClose:'凡例を隠す', imgLegend:'凡例を入れる', imgInfoLegend:h=>` 凡例の分、図の下に ${h}px 足す。`,
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
     langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/arch-diagram-editor)',
     themeTip:t=>`カラーテーマを切り替える (現在: ${t})`, themeMenu:'カラーテーマ', themeSystem:'システム', themeLight:'ライト', themeDark:'ダーク',
@@ -585,8 +617,10 @@ const I18N={
       +'・「左→右に並べ直す」「上→下に並べ直す」はグループを列・行にして、「木の形に並べ直す」は線を根から下へたどって並べ直す (Ctrl+Z で戻せる)<br>'
       +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
-      +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキストか HTML)<br>'
-      +'・説明の欄とこの編集の欄は、図との境の半丸のつまみ (▶ ◀) で畳める。つまみの下の鍵 (lock) を掛けると、箱を押しても・選んでもその欄は出てこない (出すのはつまみで)<br>'
+      +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキスト・HTML・コード)<br>'
+      +'・説明の欄とこの編集の欄は、図との境の半丸のつまみ (▶ ◀) で畳める。つまみの下の鍵 (lock) を掛けると、箱や線を押しても・選んでもその欄は出てこない (出すのはつまみで)<br>'
+      +'・線を押すと、この欄で線の種類 (図の edgeKinds。許可・拒否など) を選び、説明を書ける。説明のある線はラベルに 📄 が付き、押すと図の右に開く<br>'
+      +'・「凡例」で、図の右下に凡例 (箱・線の種類など) を出す・隠す<br>'
       +'・上の「レイヤー」から複数の観点 (権限・データの流れなど) を重ね表示・単独表示・薄く表示/隠すに切り替えられる<br>'
       +'・レイヤーを 1 つだけ選ぶと、そのレイヤーの配置で描く。そこで動かした箱・グループ・線の関節は、そのレイヤーだけに残る<br>'
       +'・手順 (steps) のある図は、上の手順のバー (◀ ▶・つまみ・← → キー) で 1 つずつ辿れる。手順の本文は図の右に出る<br>'
@@ -599,24 +633,27 @@ const I18N={
     multiHint:'どれか 1 つをドラッグすると全部が動く。Shift+クリックで足す・外す',
     nodeTitle:'ノード', edgeTitle:(a,b)=>`線: ${a} → ${b}`, groupTitle:'グループ',
     fLabel:'名前', fSub:'補足 (改行で複数行)', fKind:'種類', fStatus:'印', fNoteNode:'メモ (したいこと・理由)', fNote:'メモ',
-    fEdgeLabel:'ラベル', fDashed:'破線 (直接ではない・任意の流れ)',
+    fEdgeLabel:'ラベル', fDashed:'破線 (直接ではない・任意の流れ)', fEdgeKind:'種類', edgeKindNone:'(なし)',
+    fBadges:'札 (、か , で区切る)', badgesHint:'箱の下端に小さな札で出す (例: 暗号化、公開、MFA)。色は図の JSON の badges で付ける。',
     actConnectFrom:'ここから線を引く', actDup:'複製', actDel:'消す', actRev:'向きを逆に', actStraight:'関節を全部外す',
     actGroupDup:'中の箱ごと複製', actGroupDel:'グループだけ消す (中の箱は残る)',
     edgeHint:'両端の丸を別の箱へドラッグすると付け替わる。線の上でダブルクリックで関節 (四角) を足し、四角はドラッグで動き、ダブルクリックで外れる',
     groupHint:'右下の角をドラッグで大きさを変える',
     posItemOwn:l=>`「${l}」のレイヤーでは、全体の配置と違う所に置いています。`, actPosItemReset:'全体の配置に戻す',
-    fDetail:'説明 (箱を押すと図の右に開く)', fDetailFmt:'説明の形式', detailFmt:{text:'テキスト',html:'HTML'},
+    fDetail:'説明 (箱を押すと図の右に開く)', fDetailEdge:'説明 (線を押すと図の右に開く)', fDetailFmt:'説明の形式', detailFmt:{text:'テキスト',html:'HTML',code:'コード'},
     actShowDetail:'説明の欄で見る',
     detailPhText:'例: 役割・持ち主・手順。改行はそのまま出し、http(s):// の URL は新しいタブで開くリンクにする',
     detailPhHtml:'例: <h3>役割</h3><ul><li>…</li></ul>',
+    detailPhCode:'例: {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"}]}',
     detailHintText:'テキストは文字のまま出す (HTML として読まない)。',
+    detailHintCode:'JSON として読めれば字下げして色を付ける (Effect の Allow・Deny も色分けする)。読めなければ等幅の文字のまま出す。HTML としては読まない。',
     detailHintHtml:'HTML は閉じた枠 (iframe の sandbox) の中だけに出す。外への通信は止め、リンクは新しいタブで開く。スクリプトは止めておき、見る人が説明の欄のボタンで許したときだけ動かす。',
     detailClose:'説明を閉じる (Esc)',
     foldDetail:'説明の欄を畳む', unfoldDetail:'説明の欄を出す', waitDetail:' (説明あり)',
-    lockDetail:'説明の欄の lock: 箱を押しても説明の欄を出さない (つまみで出す)',
+    lockDetail:'説明の欄の lock: 箱や線を押しても説明の欄を出さない (つまみで出す)',
     foldEdit:'編集の欄を畳む', unfoldEdit:'編集の欄を出す', waitEdit:' (選んでいる物あり)',
     lockEdit:'編集の欄の lock: 選んでも編集の欄を出さない (つまみで出す)',
-    detailEmptyTitle:'説明', detailEmpty:'説明のある箱を押すと、ここに説明が出ます。', detailEmptySteps:'説明のある箱を押すか手順を進めると、ここに出ます。',
+    detailEmptyTitle:'説明', detailEmpty:'説明のある箱か線を押すと、ここに説明が出ます。', detailEmptySteps:'説明のある箱か線を押すか手順を進めると、ここに出ます。',
     detailFrameTitle:n=>`${n} の説明 (HTML)`,
     detailFrameNote:'閉じた枠の中だけで表示しています。スクリプトと外への通信は止めています。リンクは新しいタブで開きます (referrer は送りません)。',
     detailFrameNoteRun:'スクリプトはこの枠の中だけで動いています。説明そのものは fetch や画像などで外から読めませんが、上の注意も読んでください。リンクは新しいタブで開きます。',
@@ -690,6 +727,8 @@ const I18N={
     diffEmptyGroup:'(空)', diffSep:'、',
     diffHasDetail:'説明あり', diffDetailAdd:'説明を足した', diffDetailDel:'説明を消した', diffDetailChg:'説明を変えた',
     diffDetailFmt:(a,b)=>`説明の形式 ${a}→${b}`,
+    diffBadges:s=>`札: ${s}`, diffBadgesChg:(a,b)=>`札 ${a||'なし'}→${b||'なし'}`,
+    diffIconAdd:'アイコンを足した', diffIconDel:'アイコンを外した', diffIconChg:'アイコンを変えた',
     diffSecSteps:'手順', diffStepTitle:(a,b)=>`題「${a}」→「${b}」`, diffStepText:'本文を変えた',
     diffStepNodesDel:s=>`箱を外した: ${s}`, diffStepNodesAdd:s=>`箱を足した: ${s}`,
     diffStepEdgesDel:s=>`線を外した: ${s}`, diffStepEdgesAdd:s=>`線を足した: ${s}`, diffStepOrder:'手順の順を変えた',
@@ -706,8 +745,19 @@ const I18N={
     errDupId:(w,id)=>`${w}の id 「${id}」が重なっています`,
     errKindUnknown:(id,k,ks)=>`箱「${id}」の種類「${k}」は kinds にありません (使える種類: ${ks})`,
     errGroupUnknown:(id,g)=>`箱「${id}」の group「${g}」は groups にありません`,
-    errDetailType:id=>`箱「${id}」の detail (説明) は文字列にしてください`,
-    errDetailFormat:(id,v)=>`箱「${id}」の detailFormat は "text" か "html" にしてください (今は ${v})`,
+    errDetailType:(w,id)=>`${w}「${id}」の detail (説明) は文字列にしてください`,
+    errDetailFormat:(w,id,v)=>`${w}「${id}」の detailFormat は "text"・"html"・"code" のどれかにしてください (今は ${v})`,
+    errEdgeKindsObj:'edgeKinds (線の種類) は {"<種類>": { … }} のオブジェクトにしてください',
+    errEdgeKindObj:k=>`線の種類「${k}」は { … } のオブジェクトにしてください`,
+    errEdgeKindColor:(k,f,v)=>`線の種類「${k}」の ${f}「${v}」が色として読めません`,
+    errEdgeKindLine:(k,v)=>`線の種類「${k}」の line は "solid"・"dashed"・"dotted" のどれかにしてください (今は ${v})`,
+    errEdgeKindWidth:(k,v)=>`線の種類「${k}」の width は 0.5 から 6 までの数にしてください (今は ${v})`,
+    errEdgeKindMark:(k,s,v)=>`線の種類「${k}」の ${s} は ${EDGE_MARKS.map(m=>'"'+m+'"').join('・')} のどれかにしてください (今は ${v})`,
+    errEdgeKindUnknown:(id,k,ks)=>`線「${id}」の種類「${k}」は edgeKinds にありません (使える種類: ${ks||'なし'})`,
+    errBadges:id=>`箱「${id}」の badges (札) は、文字列か {"text", "color"} の配列にしてください (text は空にしない)`,
+    errBadgeColor:(id,c)=>`箱「${id}」の札の color「${c}」が色として読めません`,
+    errIcon:(w,id)=>`${w}「${id}」の icon は、<svg> で始まる SVG のマークアップか data:image/… の URI にしてください (外の URL は読みません)`,
+    errLegend:v=>`legend (凡例) は true か false にしてください (今は ${v})`,
     errEdgeNode:(eid,a,b,id)=>`線「${eid}」(${a} → ${b}) の「${id}」は nodes にありません`,
     errLayout:v=>`layout は "lr"・"tb"・"tree"・"keep" のどれかにしてください (今は ${v})`,
     errRootsArr:'roots は箱の id の配列にしてください',
@@ -726,7 +776,7 @@ const I18N={
     errLayerPosVal:(w,id,l,k)=>`${w}「${id}」の layerPos の「${l}」は ${k==='e'?'{"pts": [{"x", "y"}, …]} の形にしてください':k==='g'?'{"x", "y", "w", "h"} の数にしてください (w・h は省けて、0 より大きく)':'{"x", "y"} の数にしてください'}`,
     whatSteps:'steps (手順) ',
     whatLayers:'layers (レイヤー) ', whatGroups:'groups (グループ) ', whatNodes:'nodes (箱) ', whatEdges:'edges (線) ',
-    whatNode:'箱', whatEdge:'線', whatGroup:'グループ'
+    whatNode:'箱', whatEdge:'線', whatGroup:'グループ', whatKind:'種類'
   },
   en:{
     appTitle:'Architecture Diagram Editor',
@@ -748,6 +798,8 @@ const I18N={
     bLoad:'Load JSON', bLoadTip:'Load a local .json file, paste JSON, or open a file of a public GitHub repository (drag & drop also supported)',
     bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
+    bLegend:'Legend', bLegendTip:'Show or hide the legend (kinds of boxes, lines and more) in the bottom-right corner (remembered for this diagram in this browser)',
+    legendTitle:'Legend', legendClose:'Hide the legend', imgLegend:'Include the legend', imgInfoLegend:h=>` The legend adds ${h}px below the diagram.`,
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
     langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/arch-diagram-editor)',
     themeTip:t=>`Change color theme (current: ${t})`, themeMenu:'Color theme', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
@@ -807,8 +859,10 @@ const I18N={
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
       +'• With only one layer selected, the diagram uses that layer\'s own positions: nodes, groups and bends you move there change only in that layer.<br>'
       +'• In a diagram with steps, walk through it one step at a time with the step bar above (◀ ▶, the slider, or ← →); the step text opens right of the diagram.<br>'
-      +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text or HTML) in this panel when a node is selected.<br>'
+      +'• Click a node marked '+DOC_ICON+' to open its description right of the diagram (✕, Esc or a click on empty canvas closes it). Write descriptions (text, HTML or code) in this panel when a node is selected.<br>'
       +'• Fold the description panel and this edit panel with the half-round grips (▶ ◀) on their edges. With the lock under a grip, clicking or selecting no longer brings that panel out (its grip does).<br>'
+      +'• Click an edge to choose its kind (the diagram\'s edgeKinds, such as allow or deny) and write its description in this panel. An edge with a description shows 📄 on its label and opens it right of the diagram.<br>'
+      +'• "Legend" shows or hides the legend (kinds of boxes, lines and more) in the bottom-right corner.<br>'
       +'• Use "Load JSON" or drag & drop a .json file to open your own diagram (processed in your browser — nothing is uploaded).<br>'
       +'• "Open from GitHub" in "Load JSON" opens a .json file of a public GitHub repository by its URL (only then does the page download that file from GitHub).<br>'
       +'• Delete removes selection; Ctrl+Z undoes.<br>• Edits are auto-saved in browser localStorage.',
@@ -818,24 +872,27 @@ const I18N={
     multiHint:'Drag any selected node to move all. Shift+click to toggle.',
     nodeTitle:'Node', edgeTitle:(a,b)=>`Edge: ${a} → ${b}`, groupTitle:'Group',
     fLabel:'Label', fSub:'Subtitle (multiline)', fKind:'Kind', fStatus:'Status', fNoteNode:'Note (intent / rationale)', fNote:'Note',
-    fEdgeLabel:'Label', fDashed:'Dashed (indirect / optional flow)',
+    fEdgeLabel:'Label', fDashed:'Dashed (indirect / optional flow)', fEdgeKind:'Kind', edgeKindNone:'(none)',
+    fBadges:'Badges (separate with commas)', badgesHint:'Shown as small tags along the bottom of the box (e.g. encrypted, public, MFA). Colors come from "badges" in the diagram JSON.',
     actConnectFrom:'Connect from here', actDup:'Duplicate', actDel:'Delete', actRev:'Reverse', actStraight:'Remove all bends',
     actGroupDup:'Duplicate with nodes', actGroupDel:'Delete group only (keep nodes)',
     edgeHint:'Drag endpoint circles to reconnect. Double-click edge to add a bend point; double-click a bend to remove it.',
     groupHint:'Drag the bottom-right corner to resize.',
     posItemOwn:l=>`In the layer "${l}", this is placed apart from the shared positions.`, actPosItemReset:'Use shared position',
-    fDetail:'Description (opens right of the diagram when the node is clicked)', fDetailFmt:'Description format', detailFmt:{text:'Text',html:'HTML'},
+    fDetail:'Description (opens right of the diagram when the node is clicked)', fDetailEdge:'Description (opens right of the diagram when the edge is clicked)', fDetailFmt:'Description format', detailFmt:{text:'Text',html:'HTML',code:'Code'},
     actShowDetail:'Show description',
     detailPhText:'e.g. role, owner, runbook. Line breaks are kept; http(s):// URLs become links that open in a new tab',
     detailPhHtml:'e.g. <h3>Role</h3><ul><li>…</li></ul>',
+    detailPhCode:'e.g. {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"}]}',
     detailHintText:'Text is shown as plain text (never read as HTML).',
+    detailHintCode:'JSON is shown indented and colored (Allow and Deny of Effect too); anything else is shown as plain monospace text. Never read as HTML.',
     detailHintHtml:'HTML is shown only inside a closed frame (sandboxed iframe): network access is blocked and links open in a new tab. Scripts stay stopped until the viewer allows them with the button in the description panel.',
     detailClose:'Close description (Esc)',
     foldDetail:'Fold the description panel', unfoldDetail:'Show the description panel', waitDetail:' (a description is waiting)',
-    lockDetail:'Lock the description panel: clicking a node does not show it (use the grip)',
+    lockDetail:'Lock the description panel: clicking a node or an edge does not show it (use the grip)',
     foldEdit:'Fold the edit panel', unfoldEdit:'Show the edit panel', waitEdit:' (something is selected)',
     lockEdit:'Lock the edit panel: selecting does not show it (use the grip)',
-    detailEmptyTitle:'Description', detailEmpty:'Click a node with a description to read it here.', detailEmptySteps:'Click a node with a description, or go to a step, to read it here.',
+    detailEmptyTitle:'Description', detailEmpty:'Click a node or an edge with a description to read it here.', detailEmptySteps:'Click a node or an edge with a description, or go to a step, to read it here.',
     detailFrameTitle:n=>`Description of ${n} (HTML)`,
     detailFrameNote:'Shown only inside a closed frame: scripts and network access are blocked. Links open in a new tab (no referrer is sent).',
     detailFrameNoteRun:'Scripts run only inside this frame. The description itself cannot load anything from the network (fetch, images, …), but read the warning above. Links open in a new tab.',
@@ -909,6 +966,8 @@ const I18N={
     diffEmptyGroup:'(empty)', diffSep:', ',
     diffHasDetail:'has a description', diffDetailAdd:'description added', diffDetailDel:'description removed', diffDetailChg:'description changed',
     diffDetailFmt:(a,b)=>`Description format ${a} → ${b}`,
+    diffBadges:s=>`badges: ${s}`, diffBadgesChg:(a,b)=>`Badges ${a||'none'} → ${b||'none'}`,
+    diffIconAdd:'icon added', diffIconDel:'icon removed', diffIconChg:'icon changed',
     diffSecSteps:'Steps', diffStepTitle:(a,b)=>`Title "${a}" → "${b}"`, diffStepText:'text changed',
     diffStepNodesDel:s=>`nodes removed: ${s}`, diffStepNodesAdd:s=>`nodes added: ${s}`,
     diffStepEdgesDel:s=>`edges removed: ${s}`, diffStepEdgesAdd:s=>`edges added: ${s}`, diffStepOrder:'step order changed',
@@ -925,8 +984,19 @@ const I18N={
     errDupId:(w,id)=>`Duplicate ${w} id "${id}"`,
     errKindUnknown:(id,k,ks)=>`Node "${id}": kind "${k}" is not defined in "kinds" (available: ${ks})`,
     errGroupUnknown:(id,g)=>`Node "${id}": group "${g}" is not defined in "groups"`,
-    errDetailType:id=>`Node "${id}": "detail" (description) must be a string`,
-    errDetailFormat:(id,v)=>`Node "${id}": "detailFormat" must be "text" or "html" (got ${v})`,
+    errDetailType:(w,id)=>`${w} "${id}": "detail" (description) must be a string`,
+    errDetailFormat:(w,id,v)=>`${w} "${id}": "detailFormat" must be "text", "html" or "code" (got ${v})`,
+    errEdgeKindsObj:'"edgeKinds" must be an object {"<kind>": { … }}',
+    errEdgeKindObj:k=>`Edge kind "${k}" must be an object { … }`,
+    errEdgeKindColor:(k,f,v)=>`Edge kind "${k}": invalid CSS color "${v}" in "${f}"`,
+    errEdgeKindLine:(k,v)=>`Edge kind "${k}": "line" must be "solid", "dashed" or "dotted" (got ${v})`,
+    errEdgeKindWidth:(k,v)=>`Edge kind "${k}": "width" must be a number from 0.5 to 6 (got ${v})`,
+    errEdgeKindMark:(k,s,v)=>`Edge kind "${k}": "${s}" must be one of ${EDGE_MARKS.map(m=>'"'+m+'"').join(', ')} (got ${v})`,
+    errEdgeKindUnknown:(id,k,ks)=>`Edge "${id}": kind "${k}" is not defined in "edgeKinds" (available: ${ks||'none'})`,
+    errBadges:id=>`Node "${id}": "badges" must be an array of strings or {"text", "color"} (text not empty)`,
+    errBadgeColor:(id,c)=>`Node "${id}": invalid CSS color "${c}" in a badge`,
+    errIcon:(w,id)=>`${w} "${id}": "icon" must be SVG markup starting with <svg> or a data:image/… URI (no URLs of other sites)`,
+    errLegend:v=>`"legend" must be true or false (got ${v})`,
     errEdgeNode:(eid,a,b,id)=>`Edge "${eid}" (${a} → ${b}): "${id}" is not defined in "nodes"`,
     errLayout:v=>`"layout" must be "lr", "tb", "tree" or "keep" (got ${v})`,
     errRootsArr:'"roots" must be an array of node ids',
@@ -945,7 +1015,7 @@ const I18N={
     errLayerPosVal:(w,id,l,k)=>`${w} "${id}": layerPos "${l}" must be ${k==='e'?'{"pts": [{"x", "y"}, …]}':k==='g'?'numbers {"x", "y", "w", "h"} (w and h optional, greater than 0)':'numbers {"x", "y"}'}`,
     whatSteps:'steps',
     whatLayers:'layers', whatGroups:'groups', whatNodes:'nodes', whatEdges:'edges',
-    whatNode:'Node', whatEdge:'Edge', whatGroup:'Group'
+    whatNode:'Node', whatEdge:'Edge', whatGroup:'Group', whatKind:'Kind'
   }
 };
 function detectLang(){
@@ -1096,13 +1166,81 @@ function readData(){
   STANDALONE=false;
   try{return JSON.parse(t)}catch(e){throw [T('errParse',e.message)]}
 }
-function makeKinds(raw){
+// errs (optional) gets the errors of the kinds' icons; the other fields fall back to defaults as before.
+function makeKinds(raw,errs){
   const custom=!!(raw&&typeof raw==='object'&&Object.keys(raw).length);
   const src=custom?raw:DEFAULT_KINDS, out={};
   Object.entries(src).forEach(([k,v])=>{v=v||{};out[k]={name:custom?String(v.name??k):(I18N[LANG].kinds[k]||k),custom,v:'--k-'+k.replace(/[^A-Za-z0-9_-]/g,'_'),
-    color:okColor(v.color)?v.color:'#eef2f7',dark:okColor(v.dark)?v.dark:okColor(v.color)?v.color:'#2a3340',round:!!v.round}});
+    color:okColor(v.color)?v.color:'#eef2f7',dark:okColor(v.dark)?v.dark:okColor(v.color)?v.color:'#2a3340',round:!!v.round};
+    if(v.icon!=null&&v.icon!==''){if(okIcon(v.icon))out[k].icon=v.icon;else if(errs)errs.push(T('errIcon',T('whatKind'),k))}});
   return out;
 }
+// ---- Icons (kinds[].icon, nodes[].icon) ----
+// An icon is SVG markup or a data:image/… URI, written in the diagram. It is only ever drawn as an image (<image href="data:…">):
+// an image cannot run scripts and loads nothing from the network, so the diagram's markup never becomes part of this page.
+// No other URL is accepted. iconHref() gives the data: URI that is drawn (SVG markup gets its namespace if it lacks one).
+// SVG markup: an optional XML declaration and comments, then <svg …> … </svg>. The head and the end are checked apart, each
+// in one pass (a comment cannot run past its own "-->"), so that no text makes the check slow.
+const ICON_SVG_HEAD=/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<svg[\s>]/i, ICON_SVG_END=/<\/svg>\s*$/i;
+const ICON_DATA=/^\s*data:image\/(?:svg\+xml|png|jpeg|gif|webp)(?:;[^,]*)?,/i;
+const isSvgIcon=v=>ICON_SVG_HEAD.test(v)&&ICON_SVG_END.test(v);
+const okIcon=v=>typeof v==='string'&&(isSvgIcon(v)||ICON_DATA.test(v));
+const iconMemo=new Map();
+function iconHref(v){
+  if(!okIcon(v))return null;
+  let h=iconMemo.get(v);if(h)return h;
+  if(ICON_DATA.test(v))h=v.trim();
+  else{const s=v.trim().replace(/<svg(?=[\s>])([^>]*)>/i,(m,a)=>/\sxmlns\s*=/.test(a)?m:`<svg xmlns="http://www.w3.org/2000/svg"${a}>`);
+    h='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
+  if(iconMemo.size>200)iconMemo.clear();
+  iconMemo.set(v,h);return h;
+}
+// The icon a node shows: its own, else its kind's (none for a kind without one).
+function nodeIconHref(n){return iconHref(n.icon)||iconHref((KINDS[n.kind]||{}).icon)}
+// ---- Edge kinds ("edgeKinds", edges[].kind) ----
+// A kind gives an edge its color (and a "dark" one for the dark theme), line (solid, dashed or dotted), width and the marks at
+// its two ends: "end" at the node it points to (default "arrow"), "start" at the node it comes from (default "none"). There
+// are no built-in kinds: an edge without one is drawn as before.
+const EDGE_LINES=['solid','dashed','dotted'], EDGE_MARKS=['arrow','open','cross','circle','diamond','bar','none'];
+function makeEdgeKinds(raw,errs){
+  const out={},err=(...a)=>{if(errs)errs.push(T(...a))};
+  if(raw==null)return out;
+  if(typeof raw!=='object'||Array.isArray(raw)){err('errEdgeKindsObj');return out}
+  Object.entries(raw).forEach(([k,v])=>{
+    if(!v||typeof v!=='object'||Array.isArray(v)){err('errEdgeKindObj',k);return}
+    const r={name:String(v.name??k),color:null,dark:null,line:'solid',width:1.5,start:'none',end:'arrow'};
+    ['color','dark'].forEach(f=>{if(v[f]==null||v[f]==='')return;if(okColor(v[f]))r[f]=String(v[f]);else err('errEdgeKindColor',k,f,String(v[f]))});
+    if(v.line!=null){if(EDGE_LINES.includes(v.line))r.line=v.line;else err('errEdgeKindLine',k,JSON.stringify(v.line))}
+    if(v.width!=null){if(isNum(v.width)&&v.width>=0.5&&v.width<=6)r.width=v.width;else err('errEdgeKindWidth',k,JSON.stringify(v.width))}
+    ['start','end'].forEach(s=>{if(v[s]==null)return;if(EDGE_MARKS.includes(v[s]))r[s]=v[s];else err('errEdgeKindMark',k,s,JSON.stringify(v[s]))});
+    out[k]=r;
+  });
+  return out;
+}
+const edgeKindOf=e=>e&&e.kind&&EDGE_KINDS[e.kind]||null;
+// Whether the edge has a mark at its start (an arrow at both ends, …): auto-routing then keeps a straight run there too.
+const startMarked=e=>{const k=edgeKindOf(e);return !!k&&k.start!=='none'};
+// The label of an edge on screen (and as auto-routing places it): its text, with 💬 for a note and 📄 for a description.
+// Images draw the text alone.
+const screenLabel=e=>(e.label||'')+(e.note?' 💬':'')+(hasDetail(e)?' 📄':'');
+// ---- Badges (nodes[].badges): small colored tags along the bottom of a box ----
+const BADGE_COLOR='#475569';
+// Badges as written: strings and {text, color}; only the text (not empty) and a valid color are kept. null when none.
+function normBadges(raw,id,errs){
+  if(raw==null)return null;
+  if(!Array.isArray(raw)){errs.push(T('errBadges',id));return null}
+  const out=[];
+  for(const b of raw){
+    if(typeof b==='string'){if(b.trim())out.push(b);else{errs.push(T('errBadges',id));return null}continue}
+    if(!b||typeof b!=='object'||Array.isArray(b)||typeof b.text!=='string'||!b.text.trim()){errs.push(T('errBadges',id));return null}
+    const r={text:b.text};
+    if(b.color!=null&&b.color!==''){if(okColor(b.color))r.color=String(b.color);else errs.push(T('errBadgeColor',id,String(b.color)))}
+    out.push(r);
+  }
+  return out.length?out:null;
+}
+const badgeText=b=>typeof b==='string'?b:b.text;
+const badgeColor=b=>typeof b==='string'?BADGE_COLOR:b.color||BADGE_COLOR;
 function kindsCss(kinds){
   const decl=dark=>Object.values(kinds).map(k=>`${k.v}:${dark?k.dark:k.color}`).join(';');
   return `:root{${decl(false)}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${decl(true)}}}:root[data-theme="dark"]{${decl(true)}}`;
@@ -1116,12 +1254,13 @@ function normItemLayers(raw,what,id,lIds,errs){
     else out.push(s)});
   return out.length?out:null;
 }
-// Keeps only non-default values (a non-empty `detail`, `detailFormat: "html"`), so a diagram without descriptions
-// normalizes exactly as before and its fingerprint (the saved-edits base) does not change.
-function normDetail(n,r,id,errs){
-  if(n.detail!=null){if(typeof n.detail!=='string')errs.push(T('errDetailType',id));else if(n.detail)r.detail=n.detail}
+// Keeps only non-default values (a non-empty `detail`, `detailFormat` "html" or "code"), so a diagram without descriptions
+// normalizes exactly as before and its fingerprint (the saved-edits base) does not change. Nodes and edges alike (what).
+const DETAIL_FORMATS=['text','html','code'];
+function normDetail(n,r,id,errs,what=T('whatNode')){
+  if(n.detail!=null){if(typeof n.detail!=='string')errs.push(T('errDetailType',what,id));else if(n.detail)r.detail=n.detail}
   const f=n.detailFormat;
-  if(f!=null&&f!==''&&f!=='text'){if(f==='html')r.detailFormat='html';else errs.push(T('errDetailFormat',id,JSON.stringify(f)))}
+  if(f!=null&&f!==''&&f!=='text'){if(f==='html'||f==='code')r.detailFormat=f;else errs.push(T('errDetailFormat',what,id,JSON.stringify(f)))}
 }
 // Per-layer positions (optional on nodes, groups and edges): layerPos maps a layer id to where the item sits while that
 // layer is shown alone — { x, y } for a node, { x, y, w, h } for a group (w / h left out: the group's own size) and
@@ -1168,8 +1307,10 @@ function normSteps(raw,nIds,eIds,errs){
   });
   return out.length?out:null;
 }
-function normalize(d,kinds){
-  const errs=[];
+// kinds: the node kinds (makeKinds); opt.edgeKinds: the edge kinds (makeEdgeKinds; default EDGE_KINDS, those of the diagram
+// on screen); opt.errs: errors found before (in the definitions of the kinds), listed first.
+function normalize(d,kinds,opt={}){
+  const ek=opt.edgeKinds||EDGE_KINDS, errs=opt.errs?[...opt.errs]:[];
   if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
   if(!Array.isArray(d.nodes))throw [T('errNoNodes')];
   if(d.layers!=null&&!Array.isArray(d.layers))errs.push(T('errLayersArr'));
@@ -1191,12 +1332,15 @@ function normalize(d,kinds){
     x:n.x,y:n.y,w:isNum(n.w)?n.w:W,h:isNum(n.h)?n.h:H,group:n.group==null?null:String(n.group),
     status:isStatus(n.status)?n.status:'keep',note:String(n.note??'')};
     const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;
-    const lp=normLayerPos(n.layerPos,T('whatNode'),id,lIds,errs,'n');if(lp)r.layerPos=lp;normDetail(n,r,id,errs);return r});
+    const lp=normLayerPos(n.layerPos,T('whatNode'),id,lIds,errs,'n');if(lp)r.layerPos=lp;normDetail(n,r,id,errs);
+    if(n.icon!=null&&n.icon!==''){if(okIcon(n.icon))r.icon=n.icon;else errs.push(T('errIcon',T('whatNode'),id))}
+    const bs=normBadges(n.badges,id,errs);if(bs)r.badges=bs;return r});
   const edges=(d.edges||[]).map((e,i)=>{const o=Array.isArray(e)?{from:e[0],to:e[1],label:e[2],dashed:e[3]}:(e||{});
     const r={id:String(o.id??'e'+i),from:String(o.from??''),to:String(o.to??''),label:String(o.label??''),dashed:!!o.dashed,status:isStatus(o.status)?o.status:'keep',note:String(o.note??'')};
+    if(o.kind!=null&&o.kind!==''){const k=String(o.kind);if(Object.prototype.hasOwnProperty.call(ek,k))r.kind=k;else errs.push(T('errEdgeKindUnknown',r.id,k,Object.keys(ek).join(', ')))}
     if(Array.isArray(o.pts)&&o.pts.every(p=>p&&isNum(p.x)&&isNum(p.y)))r.pts=o.pts.map(p=>({x:p.x,y:p.y}));
     const ls=normItemLayers(o.layers,T('whatEdge'),r.id,lIds,errs);if(ls)r.layers=ls;
-    const lp=normLayerPos(o.layerPos,T('whatEdge'),r.id,lIds,errs,'e');if(lp)r.layerPos=lp;return r});
+    const lp=normLayerPos(o.layerPos,T('whatEdge'),r.id,lIds,errs,'e');if(lp)r.layerPos=lp;normDetail(o,r,r.id,errs,T('whatEdge'));return r});
   dup(groups,T('whatGroups'));dup(nodes,T('whatNodes'));dup(edges,T('whatEdges'));
   const gIds=new Set(groups.map(g=>g.id)),nIds=new Set(nodes.map(n=>n.id));
   nodes.forEach(n=>{if(!kinds[n.kind])errs.push(T('errKindUnknown',n.id,n.kind,Object.keys(kinds).join(', ')));
@@ -1211,6 +1355,7 @@ function normalize(d,kinds){
   const dir=d.direction??(layout==='tb'||layout==='tree'?'tb':'lr');
   if(dir!=='lr'&&dir!=='tb')errs.push(T('errDirection',JSON.stringify(dir)));
   if(d.frame!=null&&!okFrame(d.frame))errs.push(T('errFrame',JSON.stringify(d.frame)));
+  if(d.legend!=null&&typeof d.legend!=='boolean')errs.push(T('errLegend',JSON.stringify(d.legend)));
   if(errs.length)throw errs;
   const st=layers.length?{groups,nodes,edges,layers}:{groups,nodes,edges};
   if(steps)st.steps=steps;
@@ -1403,20 +1548,25 @@ function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
 function rootsOf(d){return Array.isArray(d.roots)?[...new Set(d.roots.map(String))]:null}
 // S: the diagram being edited, its items at the positions of the view on screen (see "Per-layer positions"); MAT: what
 // takes them back out to the shared positions and layerPos (null while the view draws the shared positions).
-let DATA, KINDS, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
+let DATA, KINDS, EDGE_KINDS={}, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
 const kindsStyleEl=document.createElement('style');
 kindsStyleEl.id='kinds-style';
 document.head.appendChild(kindsStyleEl);
+// The diagram's meta data (not part of the edited state): id, title, source, roots, frame and legend (true / false, or null
+// when the JSON leaves it out).
+function metaOf(d){return {id:d.id==null?'':String(d.id),title:d.title==null?'':String(d.title),source:d.source??null,roots:rootsOf(d),
+  frame:d.frame==null?null:{x:d.frame.x,y:d.frame.y,w:d.frame.w,h:d.frame.h},legend:typeof d.legend==='boolean'?d.legend:null}}
 
 try{
   DATA=readData();
-  KINDS=makeKinds(DATA.kinds);
-  INITIAL=normalize(DATA,KINDS);
+  const errs=[];
+  KINDS=makeKinds(DATA.kinds,errs);
+  EDGE_KINDS=makeEdgeKinds(DATA.edgeKinds,errs);
+  INITIAL=normalize(DATA,KINDS,{errs});
   if(STANDALONE&&SAMPLES[0].autoRoute)autoRouteEdges(INITIAL);
 }catch(e){showLoadError(e);throw new Error('Failed to load diagram JSON')}
 
-META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,roots:rootsOf(DATA),
-  frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
+META=metaOf(DATA);
 kindsStyleEl.textContent=kindsCss(KINDS);
 KEY=storageKeyFor(META);
 VIEW_KEY=KEY+':view';
@@ -1517,6 +1667,23 @@ function textExtent(s,font){
   if(txtCache.size>2000)txtCache.clear();
   txtCache.set(k,m);return m;
 }
+// The ink for text on fill color c (a badge): dark or white, whichever contrasts more (WCAG); white where c cannot be read.
+const inkMemo=new Map();
+function inkOn(c){
+  let v=inkMemo.get(c);if(v)return v;
+  let rgb=null;
+  try{
+    if(txtCtx===null){const cv=document.createElement('canvas');txtCtx=(cv.getContext&&cv.getContext('2d'))||false}
+    if(txtCtx){txtCtx.fillStyle='#000000';txtCtx.fillStyle=c;const s=String(txtCtx.fillStyle);let m;
+      if((m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(s)))rgb=[m[1],m[2],m[3]].map(h=>parseInt(h,16));
+      else if((m=/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(s)))rgb=[+m[1],+m[2],+m[3]]}
+  }catch(e){}
+  const lin=x=>{x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)};
+  const L=rgb?0.2126*lin(rgb[0])+0.7152*lin(rgb[1])+0.0722*lin(rgb[2]):0;
+  v=(L+0.05)/0.0736>=1.05/(L+0.05)?'#1e293b':'#ffffff';
+  if(inkMemo.size>200)inkMemo.clear();
+  inkMemo.set(c,v);return v;
+}
 // The line without repeated points and without bends that do not bend (a straight line stored with a bend in its
 // middle is one run, not two).
 function straightPoly(poly){
@@ -1590,12 +1757,14 @@ function placeLabel(poly,ext,own,env){
   poly.forEach(p=>{Z.x0=Math.min(Z.x0,p.x-E);Z.y0=Math.min(Z.y0,p.y-E);Z.x1=Math.max(Z.x1,p.x+E);Z.y1=Math.max(Z.y1,p.y+E)});
   const near=R=>R&&rectHit(Z,R), hard=env.hard.filter(near), soft=env.soft.filter(near), segs=env.segs.filter(near);
   const heads=env.heads.map((H,j)=>j===own||near(H)?H:null);
+  // The marks at the start of lines that have one (edge kinds with a "start" mark): kept clear of like arrowheads.
+  const tails=env.tails.map((H,j)=>H&&(j===own||near(H))?H:null);
   const boxAt=(x,y)=>({x0:x-ext.l,y0:y-ext.a,x1:x+ext.r,y1:y+ext.d});
   const done=(x,y)=>{x=Math.round(x*10)/10;y=Math.round(y*10)/10;return{x,y,box:boxAt(x,y)}};
   // The usual spot, when nothing is in the way there (with env.slide, nor another line, arrowhead or group frame).
   const clear=B=>{const Bi={x0:B.x0+1,y0:B.y0+1,x1:B.x1-1,y1:B.y1-1};
     return !hard.some(R=>rectHit(B,R))&&(!env.slide||!segs.some(g=>g.i!==own&&segInBox(g.a,g.b,Bi))
-      &&!heads.some((H,j)=>j!==own&&H&&rectHit(B,H))&&!env.frames.some(R=>rectHit(B,R)))};
+      &&!heads.some((H,j)=>j!==own&&H&&rectHit(B,H))&&!tails.some((H,j)=>j!==own&&H&&rectHit(B,H))&&!env.frames.some(R=>rectHit(B,R)))};
   if(!base||!base.steep){const p=edgeLabelPos(poly);if(clear(boxAt(p.x,p.y)))return done(p.x,p.y)}
   const lanes=[];
   runs.forEach((r,rank)=>{
@@ -1610,7 +1779,7 @@ function placeLabel(poly,ext,own,env){
     // vertical line almost never).
     lanes.push({r,rank,side:2,cover:r.steep?400:200,x0:r.a.x-(ext.r-ext.l)/2,y0:r.a.y+(ext.a-ext.d)/2,ux,uy,lo:eu,hi:r.len-eu,mid:r.len/2,along:2*eu});
   });
-  const blockers=heads[own]?[...hard,heads[own]]:hard;
+  const blockers=[...hard];if(heads[own])blockers.push(heads[own]);if(tails[own])blockers.push(tails[own]);
   let best=null;
   lanes.forEach(L=>{
     let lo=L.lo,hi=L.hi;if(lo>hi)lo=hi=L.mid;
@@ -1623,7 +1792,7 @@ function placeLabel(poly,ext,own,env){
     // env.slide (direction "tb"): also the stretches of the lane that keep clear of the other lines, arrowheads and group
     // frames, so that a label beside a vertical line can move along it away from the lines next to it.
     if(env.slide){const fb=[...forb],add=R=>{const iv=sOpen(L.x0,L.y0,L.ux,L.uy,R.x0-ext.r+1,R.x1+ext.l-1,R.y0-ext.d+1,R.y1+ext.a-1);if(iv)fb.push(iv)};
-      segs.forEach(g=>{if(g.i!==own||g.k!==L.r.k)add(g)});heads.forEach((H,j)=>{if(j!==own&&H)add(H)});env.frames.forEach(add);
+      segs.forEach(g=>{if(g.i!==own||g.k!==L.r.k)add(g)});heads.forEach((H,j)=>{if(j!==own&&H)add(H)});tails.forEach((H,j)=>{if(j!==own&&H)add(H)});env.frames.forEach(add);
       free.push(...freeOf(fb))}
     free.forEach(([f0,f1])=>{
       const air=Math.min(4,(f1-f0)/2), s=Math.max(f0+(f0>lo+1e-6?air:0),Math.min(f1-(f1<hi-1e-6?air:0),L.mid));
@@ -1632,6 +1801,7 @@ function placeLabel(poly,ext,own,env){
       const o=outside(B,env.area);if(o>0)c+=300+o*3;
       segs.forEach(g=>{if((g.i!==own||g.k!==L.r.k)&&segInBox(g.a,g.b,Bi))c+=g.i===own?250:120});
       heads.forEach((H,j)=>{if(j!==own&&H&&rectHit(B,H))c+=250});
+      tails.forEach((H,j)=>{if(j!==own&&H&&rectHit(B,H))c+=250});
       soft.forEach(R=>{if(rectHit(B,R))c+=30});
       if(env.slide)env.frames.forEach(R=>{if(rectHit(B,R))c+=30});
       if(!best||c<best.c)best={c,x,y};
@@ -1642,6 +1812,7 @@ function placeLabel(poly,ext,own,env){
   const tryAt=(x,y,c)=>{const B=boxAt(x,y),o=outside(B,env.area);
     hard.forEach(R=>{if(rectHit(B,R))c+=(R.n?10000:3000)+rectArea(B,R)*(R.n?50:10)});
     if(heads[own]&&rectHit(B,heads[own]))c+=500;
+    if(tails[own]&&rectHit(B,tails[own]))c+=500;
     if(o>0)c+=300+o*3;
     if(!best||c<best.c)best={c,x,y}};
   const p=edgeLabelPos(poly);tryAt(p.x,p.y,base&&base.steep?200:0);
@@ -1654,7 +1825,7 @@ function placeLabel(poly,ext,own,env){
 // slide (direction "tb", where labels mostly stand beside vertical lines close to other lines): a label may also move
 // along its line to a stretch clear of the other lines, arrowheads and group frames.
 function edgeLabelPositions(items,nodes,groups,slide){
-  const hard=nodes.map(n=>({x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h,n:1})), soft=[], segs=[], heads=[];
+  const hard=nodes.map(n=>({x0:n.x,y0:n.y,x1:n.x+n.w,y1:n.y+n.h,n:1})), soft=[], segs=[], heads=[], tails=[];
   const area={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity}, grow=(x0,y0,x1,y1)=>{area.x0=Math.min(area.x0,x0-30);area.y0=Math.min(area.y0,y0-30);area.x1=Math.max(area.x1,x1+30);area.y1=Math.max(area.y1,y1+30)};
   nodes.forEach(n=>grow(n.x,n.y,n.x+n.w,n.y+n.h));
   (groups||[]).forEach(g=>{
@@ -1665,10 +1836,10 @@ function edgeLabelPositions(items,nodes,groups,slide){
   const polys=items.map(it=>straightPoly(it.poly));
   polys.forEach((poly,i)=>{for(let k=0;k<poly.length-1;k++){const a=poly[k],b=poly[k+1];
     segs.push({i,k,a,b,x0:Math.min(a.x,b.x),y0:Math.min(a.y,b.y),x1:Math.max(a.x,b.x),y1:Math.max(a.y,b.y)})}
-    poly.forEach(p=>grow(p.x,p.y,p.x,p.y));heads.push(arrowBox(poly))});
+    poly.forEach(p=>grow(p.x,p.y,p.x,p.y));heads.push(arrowBox(poly));tails.push(items[i].tail?arrowBox([...poly].reverse()):null)});
   const frames=slide?(groups||[]).flatMap(g=>[{x0:g.x,y0:g.y,x1:g.x+g.w,y1:g.y},{x0:g.x,y0:g.y+g.h,x1:g.x+g.w,y1:g.y+g.h},
     {x0:g.x,y0:g.y,x1:g.x,y1:g.y+g.h},{x0:g.x+g.w,y0:g.y,x1:g.x+g.w,y1:g.y+g.h}]):[];
-  const env={hard,soft,segs,heads,frames,slide:!!slide,area:isFinite(area.x0)?area:null}, out=items.map(()=>null), lens=polys.map(polyLen);
+  const env={hard,soft,segs,heads,tails,frames,slide:!!slide,area:isFinite(area.x0)?area:null}, out=items.map(()=>null), lens=polys.map(polyLen);
   items.map((it,i)=>i).filter(i=>items[i].lbl).sort((p,q)=>lens[p]-lens[q]||p-q).forEach(i=>{
     const spot=placeLabel(polys[i],textExtent(items[i].lbl,LBL_FONT),i,env);
     hard.push({...spot.box,n:0});
@@ -1688,7 +1859,7 @@ function autoRouteEdges(st){
   const nodes=st.nodes||[], edges=st.edges||[];
   if(!edges.length||!nodes.length)return st;
   let best=routeEdges(st,null);
-  if(edges.some(e=>e.label||e.note)){
+  if(edges.some(e=>e.label||e.note||hasDetail(e))){
     let cur=labelsOnBoxes(st,best), tries=Math.max(2,Math.min(LBL_TRIES,Math.floor(240/edges.length)));
     const sides=new Map(), nb=new Map(nodes.map(n=>[n.id,n]));
     const across=[['T','T'],['B','B'],['R','R'],['L','L']], along=[['R','R'],['L','L'],['T','T'],['B','B']];
@@ -1715,7 +1886,7 @@ function polyLen(poly){let s=0;for(let i=0;i<poly.length-1;i++)s+=Math.hypot(pol
 function labelsOnBoxes(st,r){
   const nodeMap=new Map(st.nodes.map(n=>[n.id,n])), items=[], owners=[], edges=new Set();
   st.edges.forEach(e=>{const a=nodeMap.get(e.from),b=nodeMap.get(e.to);if(!a||!b)return;
-    items.push({poly:r.polys.get(e)||edgePoly(e,a,b,null),lbl:(e.label||'')+(e.note?' 💬':'')});owners.push(e)});
+    items.push({poly:r.polys.get(e)||edgePoly(e,a,b,null),lbl:screenLabel(e),tail:startMarked(e)});owners.push(e)});
   let count=0;
   edgeLabelPositions(items,st.nodes,st.groups||[],st.direction==='tb').forEach((p,i)=>{
     if(!p)return;
@@ -1920,7 +2091,11 @@ function routeEdges(st,sides){
     return{x:pin.x,y:Math.round(n.y+n.h+d)};
   }
   valid.forEach(item=>{
-    item.stubA=stubOf(item.a,item.sideA,item.pinA,false);
+    // A line with a mark at its start (an edge kind with "start") keeps the same run out of the box there as at its
+    // arrowhead end, so that the mark does not cover a short run that bends right away.
+    item.tail=startMarked(item.e);
+    item.stubA=stubOf(item.a,item.sideA,item.pinA,item.tail);
+    item.runA=Math.abs(item.stubA.x-item.pinA.x)+Math.abs(item.stubA.y-item.pinA.y);
     item.stubB=stubOf(item.b,item.sideB,item.pinB,true);
     item.runB=Math.abs(item.stubB.x-item.pinB.x)+Math.abs(item.stubB.y-item.pinB.y);
     // The shortest run the last bend may leave: ARROW_MIN, or where the room is short of it, the stub without an arrowhead.
@@ -2224,12 +2399,21 @@ function routeEdges(st,sides){
           const need=Math.min(item.runB||0,Math.abs(d));
           return{sign:Math.sign(d),lim:d>0?P-need:P+need};
         };
+        // The same for the segment that starts at the first bend of a line with a mark at its start (item.tail).
+        const tailLim=(i,coord)=>{
+          if(!item.tail)return null;
+          const start=p[0], first=p[1];
+          if(i!==1||(isV?first.y!==start.y:first.x!==start.x))return null;
+          const P=isV?start.x:start.y, d=P-coord;if(!d)return null;
+          const need=Math.min(item.runA||0,Math.abs(d));
+          return{sign:Math.sign(d),lim:d>0?P-need:P+need};
+        };
         for(let i=1;i<=p.length-3;i++){
           const a=p[i], b=p[i+1];
           if(isV&&a.x===b.x&&a.y!==b.y){
-            segs.push({ei,i,coord:a.x,lo:Math.min(a.y,b.y),hi:Math.max(a.y,b.y),p,head:headLim(i,a.x)});
+            segs.push({ei,i,coord:a.x,lo:Math.min(a.y,b.y),hi:Math.max(a.y,b.y),p,head:headLim(i,a.x),tail:tailLim(i,a.x)});
           }else if(!isV&&a.y===b.y&&a.x!==b.x){
-            segs.push({ei,i,coord:a.y,lo:Math.min(a.x,b.x),hi:Math.max(a.x,b.x),p,head:headLim(i,a.y)});
+            segs.push({ei,i,coord:a.y,lo:Math.min(a.x,b.x),hi:Math.max(a.x,b.x),p,head:headLim(i,a.y),tail:tailLim(i,a.y)});
           }
         }
       });
@@ -2281,7 +2465,7 @@ function routeEdges(st,sides){
         if(start+span>maxFree)start=maxFree-span;
         // Runs to arrowheads keep their length: the bus shifts away from those boxes, or stays as it is when it cannot.
         let sLo=-Infinity, sHi=Infinity;
-        grp.forEach((s,k)=>{if(!s.head)return;if(s.head.sign>0)sHi=Math.min(sHi,s.head.lim-gap*k);else sLo=Math.max(sLo,s.head.lim-gap*k)});
+        grp.forEach((s,k)=>{[s.head,s.tail].forEach(h=>{if(!h)return;if(h.sign>0)sHi=Math.min(sHi,h.lim-gap*k);else sLo=Math.max(sLo,h.lim-gap*k)})});
         if(sLo>-Infinity||sHi<Infinity){
           const lo=Math.max(sLo,minFree), hi=Math.min(sHi,maxFree-span);
           if(lo>hi)continue;
@@ -2446,6 +2630,67 @@ function layoutView(st,lv,how){
   return st;
 }
 
+// ---- Drawing an edge of a kind, a node's icon and badges (the editor and exported images alike) ----
+// The look of edge e of kind k. c: sel (selected), rel (an edge of a selected node), cur (in the current step), layer (the
+// layer's color, if any), pal (the colors of the theme: accent, rel, new, change, remove, edge, dark). The color goes by
+// selection, then status, then the kind and then the layer; the width is the kind's, at least what a selection, a status
+// or the step mark asks for; a removed edge keeps the dashes of "remove". The marks at both ends are drawn in px
+// (markerUnits userSpaceOnUse), never longer than LBL_HEAD, the arrowhead that auto-routing leaves room for.
+const markSize=w=>Math.min(LBL_HEAD,Math.max(12,Math.round(8*w)));
+function edgeKindLook(e,k,c){
+  const p=c.pal,st={new:p.new,change:p.change,remove:p.remove}[e.status],kc=p.dark?k.dark||k.color:k.color;
+  const color=c.sel?p.accent:c.rel?p.rel:st||kc||c.layer||p.edge;
+  let w=k.width;
+  if(c.sel)w=Math.max(w,2.5);else if(c.rel)w=Math.max(w,2.4);else if(e.status==='new'||e.status==='change')w=Math.max(w,2.2);
+  if(c.cur&&!c.sel&&!c.rel)w=Math.max(w,2.4);
+  const r1=v=>Math.round(v*10)/10, line=e.status==='remove'?'remove':e.dashed?'dashed':k.line;
+  // A dotted line is drawn as round dots as wide as the line: at least 2px, so that they still read.
+  if(line==='dotted')w=Math.max(w,2);
+  const dash=line==='remove'?'3 4':line==='dashed'?`${r1(w*4)} ${r1(w*8/3)}`:line==='dotted'?`0 ${r1(w*2.5)}`:'';
+  return {color,width:w,dash,cap:line==='dotted'?'round':'',start:k.start,end:k.end,size:markSize(w)};
+}
+// The marks at the ends of an edge of a kind, in a 10×10 box whose point (rx, 5) sits on the end of the line and that points
+// along it (orient auto-start-reverse turns the one at the start around). The legend draws the same shapes.
+const MARKS={
+  arrow:{rx:9,fill:'M0,0 L10,5 L0,10 z'},
+  open:{rx:9,stroke:'M1,1 L9,5 L1,9',sw:1.6},
+  cross:{rx:10,stroke:'M2,2 L8,8 M8,2 L2,8',sw:1.8},
+  circle:{rx:8.6,circle:3.6},
+  diamond:{rx:10,fill:'M0,5 L5,1.5 L10,5 L5,8.5 z'},
+  bar:{rx:10,stroke:'M8,0.5 L8,9.5',sw:2}
+};
+// [tag, attributes] of the shape of mark m in color col.
+function markShape(m,col){
+  const s=MARKS[m];
+  if(s.fill)return ['path',{d:s.fill,fill:col}];
+  if(s.circle)return ['circle',{cx:5,cy:5,r:s.circle,fill:col}];
+  return ['path',{d:s.stroke,fill:'none',stroke:col,'stroke-width':s.sw,'stroke-linecap':'round','stroke-linejoin':'round'}];
+}
+const markerAttrs=(id,m,size)=>({id,viewBox:'0 0 10 10',refX:MARKS[m].rx,refY:5,markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'});
+// Badges: 14px tags of 10px bold text, 4px apart, in rows from the bottom of the box.
+const BADGE_FONT='700 10px '+IMG_FONT, BADGE_H=14, BADGE_GAP=4, BADGE_PAD=5, BADGE_ROW=17;
+// Where the parts of node n go: its icon (href: the icon to draw, or null), the middle of its text (tx, ty), the left of
+// its note and description marks (markX) and its badges. A node without an icon and badges keeps the old places: the text
+// in the middle of the box and the marks at its top left. An icon sits at the left of the box, as high as the box allows
+// (28px at most), and the text, the marks and the badges move right of it. Badges go along the bottom of the box (right of
+// the layer dots), centered, in as many rows as they need (the first row on top, the last along the bottom), and the text
+// moves up above them.
+function nodeParts(n,href){
+  const P={icon:null,tx:n.x+n.w/2,ty:n.y+n.h/2,markX:n.x+6,badges:[]};
+  let x0=n.x+6;const x1=n.x+n.w-6;
+  if(href){const s=Math.max(12,Math.min(28,n.h-20));P.icon={x:n.x+8,y:n.y+(n.h-s)/2,s,href};x0=n.x+s+14;P.markX=n.x+s+12;P.tx=(x0+x1)/2}
+  const bs=n.badges||[];
+  if(bs.length){
+    const bx0=n.layers&&n.layers.length?Math.max(x0,n.x+12+10*n.layers.length):x0, room=Math.max(20,x1-bx0);
+    const pills=bs.map(b=>{const t=badgeText(b),m=textExtent(t,BADGE_FONT);return{t,fill:badgeColor(b),w:Math.ceil(m.l+m.r-2*LBL_PAD)+2*BADGE_PAD}});
+    const rows=[[]];let used=0;
+    pills.forEach(p=>{const r=rows[rows.length-1];if(r.length&&used+BADGE_GAP+p.w>room){rows.push([p]);used=p.w}else{used+=(r.length?BADGE_GAP:0)+p.w;r.push(p)}});
+    rows.forEach((r,i)=>{const w=r.reduce((s,p)=>s+p.w,0)+BADGE_GAP*(r.length-1);let x=bx0+Math.max(0,(x1-bx0-w)/2);const y=n.y+n.h-4-BADGE_H-(rows.length-1-i)*BADGE_ROW;
+      r.forEach(p=>{P.badges.push({...p,x,y,ink:inkOn(p.fill)});x+=p.w+BADGE_GAP})});
+    P.ty=n.y+(n.h-rows.length*BADGE_ROW-2)/2;
+  }
+  return P;
+}
 function render(){
   syncPos();
   cv.innerHTML='';
@@ -2458,6 +2703,11 @@ function render(){
   const layerMarker=col=>{if(!col)return null;if(!lMark.has(col)){const id='arrL'+lMark.size;lMark.set(col,id);
     const m=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},defs);
     el('path',{d:'M0,0 L10,5 L0,10 z',fill:col},m)}return lMark.get(col)};
+  // The marks of edges of a kind: one marker per mark, color and size.
+  const kMark=new Map();
+  const kindMarker=(m,col,size)=>{const key=m+'\n'+col+'\n'+size;if(!kMark.has(key)){const id='arrK'+kMark.size;kMark.set(key,id);
+    const [t,a]=markShape(m,col);el(t,a,el('marker',markerAttrs(id,m,size),defs))}return kMark.get(key)};
+  const pal={accent:cssv('--accent'),rel:cssv('--rel'),new:cssv('--s-new'),change:cssv('--s-change'),remove:cssv('--s-remove'),edge:cssv('--edge'),dark:isDarkTheme()};
   const lMap=new Map((S.layers||[]).map(l=>[l.id,l]));
   const gL=el('g',{},cv), eL=el('g',{},cv), nL=el('g',{},cv), handles=[], SN=selNodes();
   // Steps work on what the layers show: what a layer dims or hides stays as it is.
@@ -2476,8 +2726,8 @@ function render(){
     const ev=vis.edges.get(e.id)||'normal';if(ev==='hide')return;
     const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;
     const dragEnd=drag&&drag.kind==='end'&&drag.o===e?drag:null;
-    const poly=edgePoly(e,a,b,dragEnd), lbl=(e.label||'')+(e.note?' 💬':'');
-    eItems.push({e,poly,lbl,ev});
+    const poly=edgePoly(e,a,b,dragEnd), lbl=screenLabel(e);
+    eItems.push({e,poly,lbl,ev,tail:startMarked(e)});
   });
   const visNodes=S.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
   const eLblPos=edgeLabelPositions(eItems,visNodes,S.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'),S.direction==='tb');
@@ -2487,12 +2737,22 @@ function render(){
     const p1=poly[0], p2=poly[poly.length-1];
     // A selected edge, and the edges of selected nodes, are not faded by the steps.
     const es=sf&&ev!=='dim'?sf.e.get(e.id)||'dim':'', sv=es==='dim'&&(isSel||isRel)?'':es;
-    const G=el('g',{class:`edge st-${e.status}`+(e.dashed?' dash':'')+(isSel?' sel':'')+(isRel?' rel':'')+(ev==='dim'?' lv-dim':'')+(sv?' sv-'+sv:''),'data-e':e.id},eL);
+    const k=edgeKindOf(e);
+    const G=el('g',{class:`edge st-${e.status}`+(e.dashed?' dash':'')+(k?' ek':'')+(hasDetail(e)?' has-detail':'')+(isSel?' sel':'')+(isRel?' rel':'')+(ev==='dim'?' lv-dim':'')+(sv?' sv-'+sv:''),'data-e':e.id},eL);
     const d='M'+poly.map(q=>`${q.x},${q.y}`).join(' L');
     if(sv==='cur')el('path',{class:'sv-hl',d},G);
     const lCol=!isSel&&!isRel?layerColorOf(S,e,vis.lv):null;
-    const mk=isSel?'arrSel':isRel?'arrRel':{new:'arrNew',change:'arrChg',remove:'arrRm'}[e.status]||(lCol?layerMarker(lCol):'arr');
-    const lp={class:'ln',d,'marker-end':`url(#${mk})`};if(lCol)lp.style=`stroke:${lCol}`;
+    let lp;
+    if(k){
+      // An edge of a kind: its look goes inline (over the class rules), with markers of its own marks.
+      const L=edgeKindLook(e,k,{sel:isSel,rel:isRel,cur:sv==='cur',layer:lCol,pal});
+      lp={class:'ln',d,style:`stroke:${L.color};stroke-width:${L.width}px`+(L.dash?`;stroke-dasharray:${L.dash}`:';stroke-dasharray:none')+(L.cap?`;stroke-linecap:${L.cap}`:'')};
+      if(L.start!=='none')lp['marker-start']=`url(#${kindMarker(L.start,L.color,L.size)})`;
+      if(L.end!=='none')lp['marker-end']=`url(#${kindMarker(L.end,L.color,L.size)})`;
+    }else{
+      const mk=isSel?'arrSel':isRel?'arrRel':{new:'arrNew',change:'arrChg',remove:'arrRm'}[e.status]||(lCol?layerMarker(lCol):'arr');
+      lp={class:'ln',d,'marker-end':`url(#${mk})`};if(lCol)lp.style=`stroke:${lCol}`;
+    }
     el('path',lp,G); el('path',{class:'hit',d},G);
     if(lbl){const pos=eLblPos[idx],t=el('text',{x:pos.x,y:pos.y,'text-anchor':'middle'},G);t.textContent=lbl}
     if(isSel)handles.push([e.id,p1,p2,e.pts||[]]);
@@ -2515,21 +2775,26 @@ function render(){
     if(sv==='cur')el('rect',{class:'sv-hl',x:n.x-6,y:n.y-6,width:n.w+12,height:n.h+12,rx:rx+6},G);
     if(nv==='context')el('rect',{class:'ctx-halo',x:n.x-3,y:n.y-3,width:n.w+6,height:n.h+6,rx:rx+2},G);
     el('rect',{class:'body',x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:cssv((KINDS[n.kind]||Object.values(KINDS)[0]).v)},G);
-    const lines=(n.sub||'').split('\n').filter(Boolean), total=1+lines.length, cy=n.y+n.h/2-(total-1)*8;
-    const t=el('text',{x:n.x+n.w/2,y:cy+4,'text-anchor':'middle','font-weight':700},G);t.textContent=n.label;
-    lines.forEach((l,i)=>{const s=el('text',{class:'sub',x:n.x+n.w/2,y:cy+4+16*(i+1),'text-anchor':'middle'},G);s.textContent=l});
+    const P=nodeParts(n,nodeIconHref(n));
+    // An icon is drawn as an image only (see iconHref): it never becomes part of this page.
+    if(P.icon)el('image',{class:'nicon',href:P.icon.href,x:P.icon.x,y:P.icon.y,width:P.icon.s,height:P.icon.s,preserveAspectRatio:'xMidYMid meet'},G);
+    const lines=(n.sub||'').split('\n').filter(Boolean), total=1+lines.length, cy=P.ty-(total-1)*8;
+    const t=el('text',{x:P.tx,y:cy+4,'text-anchor':'middle','font-weight':700},G);t.textContent=n.label;
+    lines.forEach((l,i)=>{const s=el('text',{class:'sub',x:P.tx,y:cy+4+16*(i+1),'text-anchor':'middle'},G);s.textContent=l});
+    P.badges.forEach(b=>{el('rect',{class:'bdg',x:b.x,y:b.y,width:b.w,height:BADGE_H,rx:BADGE_H/2,style:`fill:${b.fill}`},G);
+      const bt=el('text',{class:'bdg',x:b.x+b.w/2,y:b.y+10,'text-anchor':'middle',style:`fill:${b.ink};font-size:10px;font-weight:700`},G);bt.textContent=b.t});
     const badge={new:[bdMap.new,'--s-new'],change:[bdMap.change,'--s-change'],remove:[bdMap.remove,'--s-remove']}[n.status];
     if(badge){el('circle',{cx:n.x+n.w-2,cy:n.y+2,r:9,fill:cssv(badge[1])},G);const b=el('text',{class:'badge',x:n.x+n.w-2,y:n.y+6,'text-anchor':'middle'},G);b.textContent=badge[0]}
-    if(n.note){const m=el('text',{x:n.x+6,y:n.y+14,'font-size':11},G);m.textContent='💬'}
+    if(n.note){const m=el('text',{x:P.markX,y:n.y+14,'font-size':11},G);m.textContent='💬'}
     // The description mark: a page (📄) drawn as SVG, so it looks the same on every OS and follows the theme.
-    if(hasDetail(n)){const x=n.x+(n.note?22:6),y=n.y+4,m=el('g',{class:'dmark'},G);
+    if(hasDetail(n)){const x=P.markX+(n.note?16:0),y=n.y+4,m=el('g',{class:'dmark'},G);
       el('path',{d:`M${x} ${y}h7l3 3v9h-10z`},m);el('path',{class:'dm-ink',d:`M${x+7} ${y}v3h3M${x+2} ${y+6.5}h6M${x+2} ${y+9}h6`},m)}
     if(n.layers&&n.layers.length){n.layers.forEach((lid,i)=>{const l=lMap.get(lid);
       el('circle',{cx:n.x+10+i*10,cy:n.y+n.h-9,r:3.5,fill:(l&&l.color)||cssv('--muted'),stroke:cssv('--panel'),'stroke-width':1,'pointer-events':'none'},G)})}
     if(nv==='context'){el('rect',{class:'ctx-tag',x:n.x+n.w-31,y:n.y+n.h-11,width:28,height:14,rx:4},G);
       const ct=el('text',{class:'ctx-tag-t',x:n.x+n.w-17,y:n.y+n.h-1,'text-anchor':'middle'},G);ct.textContent=ctxTxt}
   });
-  applyView(); save();
+  applyView(); save(); renderLegend();
   const hintText=connectMode?(connectSrc?T('hintConnectDst'):T('hintConnectSrc')):T('hintIdle');
   if(hint.textContent!==hintText)hint.textContent=hintText;
   hint.classList.toggle('connect',connectMode); hint.classList.toggle('idle',!connectMode);
@@ -2539,22 +2804,41 @@ function render(){
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function optStatus(cur){return Object.entries(statusMap()).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${esc(v)}</option>`).join('')}
 function optKinds(cur){return Object.entries(KINDS).map(([k,v])=>`<option value="${esc(k)}"${k===cur?' selected':''}>${esc(kindName(k,v))}</option>`).join('')}
-function detailEditorHtml(o){
-  const html=o.detailFormat==='html', fm=T('detailFmt');
-  return `<label>${esc(T('fDetail'))}</label>
-    <div class="dfmt"><select data-f="detailFormat" aria-label="${esc(T('fDetailFmt'))}"><option value="text"${html?'':' selected'}>${esc(fm.text)}</option><option value="html"${html?' selected':''}>${esc(fm.html)}</option></select><button data-act="showDetail"${hasDetail(o)?'':' disabled'}>${esc(T('actShowDetail'))}</button></div>
-    <textarea data-f="detail" class="detail-src${html?' mono':''}" spellcheck="false" aria-label="${esc(T('fDetail'))}" placeholder="${esc(T(html?'detailPhHtml':'detailPhText'))}">${esc(o.detail||'')}</textarea>
-    <div class="detail-hint">${esc(T(html?'detailHintHtml':'detailHintText'))}</div>`;
+// The description editor of a node or an edge (edge: o is an edge): the format, the text and what the format does.
+const fmtOf=o=>o.detailFormat==='html'||o.detailFormat==='code'?o.detailFormat:'text';
+const fmtKey=(o,base)=>base+{text:'Text',html:'Html',code:'Code'}[fmtOf(o)];
+function detailEditorHtml(o,edge){
+  const f=fmtOf(o), fm=T('detailFmt'), lbl=T(edge?'fDetailEdge':'fDetail');
+  return `<label>${esc(lbl)}</label>
+    <div class="dfmt"><select data-f="detailFormat" aria-label="${esc(T('fDetailFmt'))}">${DETAIL_FORMATS.map(v=>`<option value="${v}"${v===f?' selected':''}>${esc(fm[v])}</option>`).join('')}</select><button data-act="showDetail"${hasDetail(o)?'':' disabled'}>${esc(T('actShowDetail'))}</button></div>
+    <textarea data-f="detail" class="detail-src${f!=='text'?' mono':''}" spellcheck="false" aria-label="${esc(lbl)}" placeholder="${esc(T(fmtKey(o,'detailPh')))}">${esc(o.detail||'')}</textarea>
+    <div class="detail-hint">${esc(T(fmtKey(o,'detailHint')))}</div>`;
 }
-// Keeps the editor in step with the node without re-rendering the panel (which would drop the focus).
+// Keeps the editor in step with the node or edge without re-rendering the panel (which would drop the focus).
 function syncDetailEditor(o){
-  const html=o.detailFormat==='html', ta=panel.querySelector('textarea[data-f="detail"]'), b=panel.querySelector('[data-act="showDetail"]'), h=panel.querySelector('.detail-hint');
-  if(ta){ta.classList.toggle('mono',html);ta.placeholder=T(html?'detailPhHtml':'detailPhText')}
-  if(h)h.textContent=T(html?'detailHintHtml':'detailHintText');
+  const ta=panel.querySelector('textarea[data-f="detail"]'), b=panel.querySelector('[data-act="showDetail"]'), h=panel.querySelector('.detail-hint');
+  if(ta){ta.classList.toggle('mono',fmtOf(o)!=='text');ta.placeholder=T(fmtKey(o,'detailPh'))}
+  if(h)h.textContent=T(fmtKey(o,'detailHint'));
   if(b)b.disabled=!hasDetail(o);
 }
-// Only non-default values stay on the node (same shape as normDetail), so a cleared description leaves no trace.
-function tidyDetail(o){if(!o.detail)delete o.detail;if(o.detailFormat!=='html')delete o.detailFormat}
+// Only non-default values stay on the node or edge (same shape as normDetail), so a cleared description leaves no trace.
+function tidyDetail(o){if(!o.detail)delete o.detail;if(o.detailFormat!=='html'&&o.detailFormat!=='code')delete o.detailFormat}
+// The kind of an edge: a select of the diagram's edge kinds (only when it has some), "(none)" first.
+function edgeKindHtml(o){
+  const ks=Object.entries(EDGE_KINDS);if(!ks.length)return '';
+  return `<label>${esc(T('fEdgeKind'))}</label><select data-f="kind"><option value=""${o.kind?'':' selected'}>${esc(T('edgeKindNone'))}</option>`
+    +ks.map(([k,v])=>`<option value="${esc(k)}"${k===o.kind?' selected':''}>${esc(v.name)}</option>`).join('')+'</select>';
+}
+// The badges of a node as one line of text ("encrypted, public"): what the side panel edits.
+const BADGE_SPLIT=/\s*[,、，]\s*/;
+function badgesHtml(o){return `<label>${esc(T('fBadges'))}</label><input type="text" data-f="badges" value="${esc((o.badges||[]).map(badgeText).join(', '))}">
+    <div class="detail-hint">${esc(T('badgesHint'))}</div>`}
+// The badges from that line: a text that the node had keeps its badge (and color), a new one is a plain string. null: none.
+function parseBadges(txt,old){
+  const was=new Map((old||[]).map(b=>[badgeText(b).trim(),b])), out=[];
+  String(txt).split(BADGE_SPLIT).map(s=>s.trim()).filter(Boolean).forEach(t=>{out.push(was.has(t)?clone(was.get(t)):t)});
+  return out.length?out:null;
+}
 const layerLabelOf=id=>(S.layers||[]).find(l=>l.id===id)?.label||id;
 // In a single-layer view: says that the item sits apart from its shared position there, with a button to put it back.
 function posItemHtml(k,o){return posApart(k,o)?`<div class="lp-own"><span>${esc(T('posItemOwn',layerLabelOf(MAT.P)))}</span><button data-act="posReset">${esc(T('actPosItemReset'))}</button></div>`:''}
@@ -2576,6 +2860,7 @@ function renderPanel(){
     <label>${esc(T('fSub'))}</label><textarea data-f="sub">${esc(o.sub)}</textarea>
     <label>${esc(T('fKind'))}</label><select data-f="kind">${optKinds(o.kind)}</select>
     <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
+    ${badgesHtml(o)}
     ${layerCheckHtml(o.layers)}${posItemHtml('n',o)}
     <label>${esc(T('fNoteNode'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
     ${detailEditorHtml(o)}
@@ -2584,10 +2869,12 @@ function renderPanel(){
     const a=nodeById(o.from),b=nodeById(o.to);
     panel.innerHTML=`<h2>${esc(T('edgeTitle',a?.label||'',b?.label||''))}</h2>
     <label>${esc(T('fEdgeLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
+    ${edgeKindHtml(o)}
     <label>${esc(T('fStatus'))}</label><select data-f="status">${optStatus(o.status)}</select>
     <label><input type="checkbox" data-f="dashed"${o.dashed?' checked':''}> ${esc(T('fDashed'))}</label>
     ${layerCheckHtml(o.layers)}${posItemHtml('e',o)}
     <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>
+    ${detailEditorHtml(o,true)}
     <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('edgeHint'))}</div>
     ${(o.pts&&o.pts.length)?`<div class="row"><button data-act="straight">${esc(T('actStraight'))}</button></div>`:''}
     <div class="row"><button data-act="rev">${esc(T('actRev'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
@@ -2602,8 +2889,10 @@ function renderPanel(){
 function legend(){
   const ctxNote=S.layers&&S.layers.length?`<br><span class="sw" style="border:2px dashed var(--ctx);background:var(--ctx-bg)"></span>${esc(T('legendCtx'))}`:'';
   const stepNote=stepsOf(S).length?`<br><span class="sw" style="border:2px solid var(--step);background:var(--step-hl)"></span>${esc(T('legendStep'))}`:'';
-  const st=statusMap();
-  return `<div class="legend">${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}
+  const st=statusMap(), p=legendPal();
+  // The edge kinds of the diagram, each as a short line drawn like the edges of that kind.
+  const ekNote=Object.values(EDGE_KINDS).map(k=>`<br><svg class="sw-line" width="${LG_SW}" height="16" viewBox="0 0 ${LG_SW} 16" aria-hidden="true">${legendSwatch({t:'e',kind:k},0,0,p)}</svg>${esc(k.name)}`).join('');
+  return `<div class="legend">${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}${ekNote}
   <br><span class="sw" style="border:2px solid var(--s-new)"></span>${esc(st.new)} <span class="sw" style="border:2px solid var(--s-change)"></span>${esc(st.change)} <span class="sw" style="border:2px dashed var(--s-remove)"></span>${esc(st.remove)}${ctxNote}${stepNote}
   </div>`;
 }
@@ -2631,7 +2920,7 @@ function applyChromeLang(){
     ['bDup','bDup','bDupTip'],['bDel','bDel','bDelTip'],['bUndo','bUndo','bUndoTip'],
     ['bFit','bFit','bFitTip'],['bLR','bLR','bLRTip'],['bTB','bTB','bTBTip'],['bTree','bTree','bTreeTip'],['bRoute','bRoute','bRouteTip'],
     ['bAutoRoute','bAutoRoute','bAutoRouteTip'],['bDiff','bDiff','bDiffTip'],['bImg','bImg','bImgTip'],
-    ['bJson','bJson','bJsonTip'],['bLoad','bLoad','bLoadTip'],['bReset','bReset','bResetTip']
+    ['bJson','bJson','bJsonTip'],['bLoad','bLoad','bLoadTip'],['bReset','bReset','bResetTip'],['bLegend','bLegend','bLegendTip']
   ];
   btns.forEach(([id,tk,tip])=>{const b=document.getElementById(id);b.textContent=T(tk);b.title=T(tip)});
   document.getElementById('langCode').textContent=LANG.toUpperCase();
@@ -2663,6 +2952,8 @@ function applyChromeLang(){
   document.getElementById('imgTitle').textContent=T('imgTitle');
   document.getElementById('imgPreview').alt=T('imgPreviewAlt');
   document.getElementById('imgScaleLabel').textContent=T('imgScaleLabel');
+  document.getElementById('imgLegendLabel').textContent=T('imgLegend');
+  legendClose.title=T('legendClose');legendClose.setAttribute('aria-label',T('legendClose'));
   [...document.getElementById('imgScale').options].forEach(o=>{o.textContent=T('imgScaleOpt',o.value)});
   document.getElementById('imgSvg').textContent=T('imgSvg');
   document.getElementById('imgPng').textContent=T('imgPng');
@@ -2698,21 +2989,32 @@ function setLang(next){
 function renderAll(){clampStep();render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
 
 let fieldSnap=null;
-panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(canonical()):null});
+panel.addEventListener('focusin',e=>{fieldSnap=e.target.dataset.f?JSON.stringify(canonical()):null;
+  if(e.target.dataset.f==='badges'){const o=find(sel);badgesAtFocus=o&&o.badges?clone(o.badges):null}});
 function pushFieldSnap(){if(fieldSnap){hist.push(fieldSnap);if(hist.length>200)hist.shift();fieldSnap=null}}
+// Writes field f of o from its input t. Badges come as one line of text, matched against the badges the node had when the
+// field got the focus (so that a badge typed away and back keeps its color); an edge kind of "" (none) leaves no key.
+let badgesAtFocus=null;
+function setField(o,f,t){
+  if(f==='badges'){const b=parseBadges(t.value,badgesAtFocus||o.badges);if(b)o.badges=b;else delete o.badges;return}
+  o[f]=t.type==='checkbox'?t.checked:t.value;
+  if(f==='kind'&&sel&&sel.t==='e'&&!o.kind)delete o.kind;
+}
 function afterField(f,o){
   if(f==='detail'||f==='detailFormat'){tidyDetail(o);syncDetailEditor(o)}
+  // A mark at the start of a line changes its route (see startMarked).
+  if(f==='kind'&&sel&&sel.t==='e'&&autoRoute)routeView(S,curLv());
   render();
   if(f==='label'||f==='detail'||f==='detailFormat')renderDetail();
 }
-panel.addEventListener('input',e=>{const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;afterField(f,o)});
+panel.addEventListener('input',e=>{const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();setField(o,f,e.target);afterField(f,o)});
 panel.addEventListener('change',e=>{const b=e.target.dataset.bulk;
   if(b){if(!e.target.value)return;push();multi.forEach(id=>{const n=nodeById(id);if(n)n[b]=e.target.value});render();return}
   if(e.target.dataset.layer){toggleItemLayer(find(sel),e.target.dataset.layer,e.target.checked);return}
   if(e.target.dataset.bulkLayer){toggleBulkLayer(e.target.dataset.bulkLayer);return}
-  const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;afterField(f,o)});
+  const f=e.target.dataset.f,o=find(sel);if(!f||!o)return;pushFieldSnap();setField(o,f,e.target);afterField(f,o)});
 panel.addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;const o=find(sel);
-  if(a==='showDetail'&&o){if(fold.detail.fold){fold.detail.fold=false;saveFold();renderStepBar()}openDetail(o.id)}
+  if(a==='showDetail'&&o){if(fold.detail.fold){fold.detail.fold=false;saveFold();renderStepBar()}openDetail(o.id,sel.t)}
   if(a==='del')delSel();
   if(a==='rev'){push();[o.from,o.to]=[o.to,o.from];if(autoRoute)routeView(S,curLv());renderAll()}
   if(a==='dup')duplicate();
@@ -2785,7 +3087,11 @@ cv.addEventListener('pointerdown',ev=>{
     const mv=selNodes();
     drag={kind:'node',items:[...mv].map(i=>{const n=nodeById(i);return{n,dx:p.x-n.x,dy:p.y-n.y,ox:n.x,oy:n.y}}),bends:bendsOf(mv),moved:false,clickId:wasIn?id:null,anchor:id};
     renderAll();return}
-  if(eg){const vis=computeVisibility(S,S.layers.length?layerView:null), ev2=vis.edges.get(eg.dataset.e);if(ev2==='dim'||ev2==='hide')return;sel={t:'e',id:eg.dataset.e};renderAll();return}
+  if(eg){const vis=computeVisibility(S,S.layers.length?layerView:null), ev2=vis.edges.get(eg.dataset.e);if(ev2==='dim'||ev2==='hide')return;sel={t:'e',id:eg.dataset.e};
+    // A press on an edge with a description (its line or its 📄 label) also opens the description, as a click on a node does
+    // (a folded panel comes out unless it is locked). The canvas does not move (what was under the pointer stays there), so
+    // that a double-click on the edge still adds a bend where it was pressed.
+    renderAll();clickDetail(eg.dataset.e,'e');return}
   if(rz){const g=S.groups.find(x=>x.id===rz);push();drag={kind:'rz',o:g,sx:p.x,sy:p.y,w:g.w,h:g.h,moved:false};return}
   if(gg){const g=S.groups.find(x=>x.id===gg.dataset.g);sel={t:'g',id:g.id};push();
     const inside=S.nodes.filter(n=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;return cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h}).map(n=>({n,ox:n.x-g.x,oy:n.y-g.y}));
@@ -2883,7 +3189,10 @@ function diffText(){
   const lName=(st,ls)=>ls&&ls.length?ls.map(id=>(st.layers||[]).find(l=>l.id===id)?.label||id).join(', '):T('diffBaseLayer');
   const sameL=(a,b)=>{const x=a||[],y=b||[];return x.length===y.length&&x.every((v,i)=>v===y[i])};
   // Descriptions can be long (or HTML), so the diff names the change instead of quoting the body.
-  const fmtName=f=>T('detailFmt')[f==='html'?'html':'text'];
+  const fmtName=f=>T('detailFmt')[f==='html'||f==='code'?f:'text'];
+  const ekName=k=>k?EDGE_KINDS[k]?.name??k:T('edgeKindNone');
+  const bdTxt=bs=>(bs||[]).map(badgeText).join(sep);
+  const iconChange=(o,n)=>{const a=o.icon||'',b=n.icon||'';return a===b?'':T(!a?'diffIconAdd':!b?'diffIconDel':'diffIconChg')};
   const detailChange=(o,n)=>{const a=hasDetail(o),b=hasDetail(n);
     if(!a||!b)return a===b?'':T(a?'diffDetailDel':'diffDetailAdd');
     if(o.detail!==n.detail)return T('diffDetailChg');
@@ -2895,7 +3204,7 @@ function diffText(){
       const o=iL[l.id],d=[];if(o.label!==l.label)d.push(T('diffNameChg',o.label,l.label));
       if((o.color||'')!==(l.color||''))d.push(T('diffColorChg',o.color,l.color));return `- ${o.label} (${l.id}): ${d.join(sep)}`})];
   sec(T('diffSecLayers'),ls);
-  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${hasDetail(n)?sep+T('diffHasDetail'):''}${note(n)}`));
+  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${hasDetail(n)?sep+T('diffHasDetail'):''}${n.badges?sep+T('diffBadges',bdTxt(n.badges)):''}${note(n)}`));
   sec(T('diffSecDelN'),I.nodes.filter(n=>!cN[n.id]).map(n=>`- ${n.label}`));
   sec(T('diffSecMarkN'),S.nodes.filter(n=>iN[n.id]&&n.status!=='keep').map(n=>`- [${statusName(n.status)}] **${n.label}**${note(n)}`));
   const ch=[];S.nodes.filter(n=>iN[n.id]).forEach(n=>{const o=iN[n.id],d=[];
@@ -2907,17 +3216,21 @@ function diffText(){
       if(a!==b&&(a!==g0||b!==g1))d.push(T('diffPlaceIn',v.label,a,b))});
     if(!sameL(o.layers,n.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,n.layers)));
     const dc=detailChange(o,n);if(dc)d.push(dc);
+    if(JSON.stringify(o.badges||[])!==JSON.stringify(n.badges||[]))d.push(T('diffBadgesChg',bdTxt(o.badges),bdTxt(n.badges)));
+    const ic=iconChange(o,n);if(ic)d.push(ic);
     if(d.length)ch.push(`- **${n.label}**: ${d.join(sep)}${n.status==='keep'?note(n):''}`);
     else if(n.status==='keep'&&n.note)ch.push(`- **${n.label}**${note(n)}`)});
   sec(T('diffSecChgN'),ch);
   const iE={},cE={};I.edges.forEach(e=>iE[e.id]=e);S.edges.forEach(e=>cE[e.id]=e);
   const es=(st,e)=>`${nm(st,e.from)} → ${nm(st,e.to)}${e.label?` (${e.label})`:''}`;
-  sec(T('diffSecAddE'),S.edges.filter(e=>!iE[e.id]).map(e=>`- ${es(S,e)}${e.dashed?T('diffDashed'):''}${e.layers&&e.layers.length?` [${T('diffLayer')}${lName(S,e.layers)}]`:''}${note(e)}`));
+  sec(T('diffSecAddE'),S.edges.filter(e=>!iE[e.id]).map(e=>`- ${es(S,e)}${e.dashed?T('diffDashed'):''}${e.kind?` [${T('diffKind')}${ekName(e.kind)}]`:''}${e.layers&&e.layers.length?` [${T('diffLayer')}${lName(S,e.layers)}]`:''}${hasDetail(e)?` [${T('diffHasDetail')}]`:''}${note(e)}`));
   sec(T('diffSecDelE'),I.edges.filter(e=>!cE[e.id]).map(e=>`- ${es(I,e)}`));
   const ec=[];S.edges.filter(e=>iE[e.id]).forEach(e=>{const o=iE[e.id],d=[];
     if(o.from!==e.from||o.to!==e.to)d.push(T('diffEndChg',es(I,o),es(S,e)));if(o.label!==e.label)d.push(T('diffLabelChg',o.label,e.label));
+    if((o.kind||'')!==(e.kind||''))d.push(T('diffKindChg',ekName(o.kind),ekName(e.kind)));
     if(o.dashed!==e.dashed)d.push(e.dashed?T('diffToDash'):T('diffToSolid'));if(e.status!=='keep')d.push(T('diffStatus',statusName(e.status)));
     if(!sameL(o.layers,e.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,e.layers)));
+    const dc=detailChange(o,e);if(dc)d.push(dc);
     if(d.length||e.note)ec.push(`- ${es(S,e)}: ${d.join(sep)}${note(e)}`)});
   sec(T('diffSecChgE'),ec);
   const iG=Object.fromEntries(I.groups.map(g=>[g.id,g])),cG=Object.fromEntries(S.groups.map(g=>[g.id,g]));
@@ -2957,7 +3270,9 @@ function sourceText(){const s=META.source;if(typeof s==='string')return s;if(!s|
 // The diagram JSON of Export JSON: this editor's "editor" first (never the one read), then the diagram as it is now.
 function exportData(){const C=canonical(),o={editor:{...EDITOR},id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
   if(META.frame)o.frame=META.frame;
+  if(typeof META.legend==='boolean')o.legend=META.legend;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
+  if(DATA.edgeKinds&&typeof DATA.edgeKinds==='object'&&!Array.isArray(DATA.edgeKinds)&&Object.keys(DATA.edgeKinds).length)o.edgeKinds=DATA.edgeKinds;
   if(C.layers&&C.layers.length)o.layers=C.layers;
   const r={...o,layout:'keep'},ids=new Set(C.nodes.map(n=>n.id)),roots=(META.roots||[]).filter(id=>ids.has(id));
   if(C.direction==='tb')r.direction='tb';
@@ -2980,21 +3295,22 @@ function loadDocument(rawData,opt={}){
     renderAll();fit();
     return;
   }
-  const newKinds=makeKinds(rawData.kinds);
-  const newInitial=normalize(rawData,newKinds);
-  if(opt.autoRoute)autoRouteEdges(newInitial);
+  const errs=[],newKinds=makeKinds(rawData.kinds,errs),newEdgeKinds=makeEdgeKinds(rawData.edgeKinds,errs);
+  const newInitial=normalize(rawData,newKinds,{edgeKinds:newEdgeKinds,errs});
+  // Auto-routing reads the edge kinds (marks at the start of a line), so they take over first; on failure the old stay.
+  const prevEdgeKinds=EDGE_KINDS;EDGE_KINDS=newEdgeKinds;
+  try{if(opt.autoRoute)autoRouteEdges(newInitial)}catch(e){EDGE_KINDS=prevEdgeKinds;throw e}
   DATA=rawData;
   KINDS=newKinds;
   INITIAL=newInitial;
-  META={id:DATA.id==null?'':String(DATA.id),title:DATA.title==null?'':String(DATA.title),source:DATA.source??null,roots:rootsOf(DATA),
-    frame:DATA.frame==null?null:{x:DATA.frame.x,y:DATA.frame.y,w:DATA.frame.w,h:DATA.frame.h}};
+  META=metaOf(DATA);
   kindsStyleEl.textContent=kindsCss(KINDS);
   KEY=storageKeyFor(META);
   VIEW_KEY=KEY+':view';
   BASE=fingerprint(JSON.stringify(INITIAL));
   hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
   layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
-  stepView={cur:0,mode:'cum',text:true};urlStep=null;detailPinned=false;
+  stepView={cur:0,mode:'cum',text:true};urlStep=null;detailPinned=false;legendView=null;
   if(opt.restoreSaved){
     loadSavedState();
     loadLayerView();
@@ -3041,7 +3357,7 @@ function drawnOf(st,lv){
 }
 // The boxes of the edge labels of st as an exported image under the layer view lv draws them.
 function edgeLabelBoxes(st,lv){
-  const d=drawnOf(st,lv), items=d.edges.map(e=>({poly:edgePoly(e,d.nb.get(e.from),d.nb.get(e.to),null),lbl:e.label||''}));
+  const d=drawnOf(st,lv), items=d.edges.map(e=>({poly:edgePoly(e,d.nb.get(e.from),d.nb.get(e.to),null),lbl:e.label||'',tail:startMarked(e)}));
   return edgeLabelPositions(items,d.nodes,d.groups,st.direction==='tb').filter(Boolean).map(p=>p.box);
 }
 // Grows box b ({x0,y0,x1,y1}) so that every edge label of st that view lv draws keeps `air` px inside it.
@@ -3061,17 +3377,82 @@ function contentBox(st,lv){
 }
 const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff',
   step:'#ca8a04',stepHl:'#facc15'};
-// opt: the layer view (null: everything); sv: the step view, drawn as on screen (the current step's mark, the rest faded).
-function imageSvg(st,fr,opt,sv){
-  const C=LIGHT,xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const tag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xe(v)}"`).join('')}`+(body==null?'/>':`>${body}</${t}>`);
+// ---- Legend: what the kinds of boxes and lines (and colored layers and status marks) of the drawing mean ----
+// On screen in the bottom-right corner of the canvas; in images (Export Image, export.sh --legend) below the drawing,
+// at its right. Shown by default when the JSON says "legend": true, or, without "legend", when the diagram uses edge
+// kinds (whose colors and marks need a key); every diagram without them looks and exports as before.
+let legendView=null; // the viewer's choice for this diagram (saved with the layer view), or null: the diagram's default
+const usesKinds=st=>st.edges.some(e=>!!edgeKindOf(e));
+const legendDefaultOf=st=>typeof META.legend==='boolean'?META.legend:usesKinds(st);
+const legendOn=()=>legendView===null?legendDefaultOf(S):legendView;
+// The items of the legend of st under view lv, in this order: node kinds, edge kinds, colored layers and status marks, each
+// only when something that the view draws has it. Names in language lang.
+function legendItems(st,lv,lang=LANG){
+  const d=drawnOf(st,lv),L=I18N[lang],out=[],all=[...d.nodes,...d.edges];
+  const nk=new Set(d.nodes.map(n=>n.kind)),ek=new Set(d.edges.map(e=>e.kind).filter(Boolean));
+  Object.entries(KINDS).forEach(([k,v])=>{if(nk.has(k))out.push({t:'n',k,name:v.custom?v.name:(L.kinds[k]||v.name||k),kind:v})});
+  Object.entries(EDGE_KINDS).forEach(([k,v])=>{if(ek.has(k))out.push({t:'e',k,name:v.name,kind:v})});
+  (st.layers||[]).forEach(l=>{if(l.color&&all.some(o=>(o.layers||[]).includes(l.id)))out.push({t:'l',k:l.id,name:l.label,color:l.color})});
+  ['new','change','remove'].forEach(s=>{if(all.some(o=>o.status===s))out.push({t:'s',k:s,name:L.status[s]})});
+  return out;
+}
+const LEGEND_LIGHT={text:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',bg:'#ffffff',line:'#cbd5e1',new:'#16a34a',change:'#ea580c',remove:'#dc2626',dark:false};
+const legendPal=()=>({text:cssv('--ink'),muted:cssv('--muted'),edge:cssv('--edge'),groupline:cssv('--groupline'),bg:cssv('--panel'),line:cssv('--line'),
+  new:cssv('--s-new'),change:cssv('--s-change'),remove:cssv('--s-remove'),dark:isDarkTheme()});
+const LG_SW=36, LG_ROW=18, LG_PAD=10, LG_GAP=16, LG_FONT='11px '+IMG_FONT;
+const xmlEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const svgTag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xmlEsc(v)}"`).join('')}`+(body==null?'/>':`>${body}</${t}>`);
+// The sample of a legend item (LG_SW × 14) at (x, y) in palette p: a box of the kind (with its icon), a line of the kind
+// (with its marks), a layer dot or a status border.
+function legendSwatch(it,x,y,p){
+  if(it.t==='n'){const k=it.kind,href=iconHref(k.icon);
+    return svgTag('rect',{x:x+4,y:y+1,width:28,height:14,rx:k.round?7:3,fill:p.dark?k.dark:k.color,stroke:p.groupline,'stroke-width':1})
+      +(href?svgTag('image',{href,x:x+11,y:y+2,width:12,height:12,preserveAspectRatio:'xMidYMid meet'}):'')}
+  if(it.t==='e'){const k=it.kind,L=edgeKindLook({status:'keep'},k,{pal:{edge:p.edge,dark:p.dark}}),s=Math.min(12,L.size),cy=y+8;
+    const a={x1:x+1,y1:cy,x2:x+LG_SW-1,y2:cy,stroke:L.color,'stroke-width':L.width};if(L.dash)a['stroke-dasharray']=L.dash;if(L.cap)a['stroke-linecap']=L.cap;
+    const mark=(m,px,dir)=>{if(m==='none')return '';const [t,sa]=markShape(m,L.color);
+      return `<g transform="translate(${px},${cy}) scale(${dir*s/10},${s/10}) translate(${-MARKS[m].rx},-5)">${svgTag(t,sa)}</g>`};
+    return svgTag('line',a)+mark(L.start,x+1,-1)+mark(L.end,x+LG_SW-1,1)}
+  if(it.t==='l')return svgTag('circle',{cx:x+LG_SW/2,cy:y+8,r:4.5,fill:it.color});
+  const col=p[it.k];
+  return svgTag('rect',{x:x+4,y:y+1,width:28,height:14,rx:3,fill:'none',stroke:col,'stroke-width':2,...(it.k==='remove'?{'stroke-dasharray':'4 3'}:{})});
+}
+// The legend as SVG elements from (0, 0): {w, h, body}. Items go down columns, as many columns as fit in maxW. opt.title: a
+// title row; opt.bg: a background with a border (images; the box on screen has its own).
+function legendSvg(items,p,maxW,opt={}){
+  const tw=items.map(it=>{const m=textExtent(it.name,LG_FONT);return LG_SW+6+Math.ceil(m.l+m.r-2*LBL_PAD)});
+  const colW=Math.max(...tw), n=items.length;
+  let cols=Math.max(1,Math.min(n,Math.floor((maxW-2*LG_PAD+LG_GAP)/(colW+LG_GAP))));
+  const rows=Math.ceil(n/cols);cols=Math.ceil(n/rows);
+  const top=opt.title?LG_PAD+20:LG_PAD-2, w=2*LG_PAD+cols*colW+(cols-1)*LG_GAP, h=top+rows*LG_ROW+LG_PAD-4;
+  let body=opt.bg?svgTag('rect',{x:0.5,y:0.5,width:w-1,height:h-1,rx:8,fill:p.bg,stroke:p.line}):'';
+  if(opt.title)body+=svgTag('text',{x:LG_PAD,y:LG_PAD+12,fill:p.muted,'font-size':12,'font-weight':700},xmlEsc(opt.title));
+  items.forEach((it,i)=>{const c=Math.floor(i/rows),r=i%rows,x=LG_PAD+c*(colW+LG_GAP),y=top+r*LG_ROW;
+    body+=legendSwatch(it,x,y,p)+svgTag('text',{x:x+LG_SW+6,y:y+12,fill:p.text,'font-size':11},xmlEsc(it.name))});
+  return {w,h,body};
+}
+// The legend of an image of st (frame fr, view opt) and the frame of the image with it: the legend goes below fr, at its
+// right, and the image grows to hold it. null when there is nothing to list.
+function imageLegend(st,fr,opt){
+  const lang=(opt&&(opt.lang==='ja'||opt.lang==='en'))?opt.lang:LANG, items=legendItems(st,opt,lang);if(!items.length)return null;
+  const L=legendSvg(items,LEGEND_LIGHT,Math.max(240,fr.w-20),{title:I18N[lang].legendTitle,bg:true});
+  const w=Math.max(fr.w,L.w+20);
+  return {L,fr:{x:fr.x,y:fr.y,w,h:fr.h+L.h+10},x:fr.x+w-L.w-10,y:fr.y+fr.h};
+}
+// The frame of the whole image: fr, or fr with the legend below it.
+function imageFrame(st,fr,opt,legend){const b=legend?imageLegend(st,fr,opt):null;return b?b.fr:fr}
+// opt: the layer view (null: everything); sv: the step view, drawn as on screen (the current step's mark, the rest faded);
+// legend: draw the legend below the drawing (the image then grows by it: see imageFrame).
+function imageSvg(st,fr,opt,sv,legend){
+  const C=LIGHT,xe=xmlEsc,tag=svgTag;
   const stColor=s=>({new:C.new,change:C.change,remove:C.remove})[s];
   const imgLang=(opt&&(opt.lang==='ja'||opt.lang==='en'))?opt.lang:LANG;
   const bdMap=I18N[imgLang].badge, ctxTxt=I18N[imgLang].ctxTag;
   const vis=computeVisibility(st,normalizeVisOpt(st,opt)), sf=stepFocus(st,sv);
   const lMap=new Map((st.layers||[]).map(l=>[l.id,l]));
   const nb=id=>st.nodes.find(n=>n.id===id), o=[];
-  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${fr.w}" height="${fr.h}" viewBox="${fr.x} ${fr.y} ${fr.w} ${fr.h}" font-family="${xe(IMG_FONT)}" font-size="13">`);
+  const LG=legend?imageLegend(st,fr,opt):null, of=LG?LG.fr:fr;
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${of.w}" height="${of.h}" viewBox="${of.x} ${of.y} ${of.w} ${of.h}" font-family="${xe(IMG_FONT)}" font-size="13">`);
   const mk={keep:'a-keep',new:'a-new',change:'a-change',remove:'a-remove'};
   const lColors=new Map();
   st.edges.forEach(e=>{if((vis.edges.get(e.id)||'normal')==='hide')return;
@@ -3080,8 +3461,18 @@ function imageSvg(st,fr,opt,sv){
     tag('path',{d:'M0,0 L10,5 L0,10 z',fill:stColor(s)||C.edge}))),
     ...[...lColors.entries()].map(([col,id])=>tag('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'},
     tag('path',{d:'M0,0 L10,5 L0,10 z',fill:col})))];
+  // Edges of a kind: their looks and the markers of their marks (after the others, so that a diagram without kinds draws
+  // the same image as before).
+  const pal={new:C.new,change:C.change,remove:C.remove,edge:C.edge,dark:false},looks=new Map(),kMarks=new Map();
+  const kindMark=(m,col,size)=>{const key=m+'\n'+col+'\n'+size;if(!kMarks.has(key)){const id='a-k'+kMarks.size;kMarks.set(key,id);
+    const [t,a]=markShape(m,col);mks.push(tag('marker',markerAttrs(id,m,size),tag(t,a)))}return kMarks.get(key)};
+  st.edges.forEach(e=>{const ev=vis.edges.get(e.id)||'normal',k=edgeKindOf(e);if(ev==='hide'||!k)return;
+    const es=sf&&ev!=='dim'?sf.e.get(e.id)||'dim':'',L=edgeKindLook(e,k,{cur:es==='cur',layer:layerColorOf(st,e,vis.lv),pal});
+    if(L.start!=='none')L.mStart=kindMark(L.start,L.color,L.size);
+    if(L.end!=='none')L.mEnd=kindMark(L.end,L.color,L.size);
+    looks.set(e,L)});
   o.push('<defs>'+mks.join('')+'</defs>');
-  o.push(tag('rect',{x:fr.x,y:fr.y,width:fr.w,height:fr.h,fill:'#ffffff'}));
+  o.push(tag('rect',{x:of.x,y:of.y,width:of.w,height:of.h,fill:'#ffffff'}));
   st.groups.forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
     const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:sf&&sf.g.get(g.id)==='dim'?{class:'grp sv-dim',opacity:0.4}:{class:'grp'};
     o.push(tag('g',ga,
@@ -3091,17 +3482,24 @@ function imageSvg(st,fr,opt,sv){
   const imgEdges=[];
   st.edges.forEach(e=>{const ev=vis.edges.get(e.id)||'normal';if(ev==='hide')return;
     const a=nb(e.from),b=nb(e.to);if(!a||!b)return;
-    imgEdges.push({e,poly:edgePoly(e,a,b,null),lbl:e.label||'',ev})});
+    imgEdges.push({e,poly:edgePoly(e,a,b,null),lbl:e.label||'',ev,tail:startMarked(e)})});
   const imgVisNodes=st.nodes.filter(n=>(vis.nodes.get(n.id)||'normal')!=='hide');
   const imgLblPos=edgeLabelPositions(imgEdges,imgVisNodes,st.groups.filter(g=>(vis.groups.get(g.id)||'normal')!=='hide'),st.direction==='tb');
-  imgEdges.forEach(({e,poly,lbl,ev},idx)=>{const s=e.status,lCol=layerColorOf(st,e,vis.lv);
-    const stroke=stColor(s)||lCol||C.edge;
-    const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;
-    const la={d:'M'+poly.map(q=>`${q.x},${q.y}`).join(' L'),fill:'none',stroke,'stroke-width':s==='new'||s==='change'?2.2:1.5,'marker-end':`url(#${mId})`};
-    if(s==='remove'){la['stroke-dasharray']='3 4';la.opacity=0.7}else if(e.dashed)la['stroke-dasharray']='6 4';
+  imgEdges.forEach(({e,poly,lbl,ev},idx)=>{const s=e.status,lCol=layerColorOf(st,e,vis.lv),L=looks.get(e);
     const es=sf&&ev!=='dim'?sf.e.get(e.id)||'dim':'';
+    let la;
+    if(L){
+      la={d:'M'+poly.map(q=>`${q.x},${q.y}`).join(' L'),fill:'none',stroke:L.color,'stroke-width':L.width};
+      if(L.dash)la['stroke-dasharray']=L.dash;if(L.cap)la['stroke-linecap']=L.cap;if(s==='remove')la.opacity=0.7;
+      if(L.mStart)la['marker-start']=`url(#${L.mStart})`;if(L.mEnd)la['marker-end']=`url(#${L.mEnd})`;
+    }else{
+      const stroke=stColor(s)||lCol||C.edge;
+      const mId=stColor(s)?mk[s]:lCol?lColors.get(lCol):mk.keep;
+      la={d:'M'+poly.map(q=>`${q.x},${q.y}`).join(' L'),fill:'none',stroke,'stroke-width':s==='new'||s==='change'?2.2:1.5,'marker-end':`url(#${mId})`};
+      if(s==='remove'){la['stroke-dasharray']='3 4';la.opacity=0.7}else if(e.dashed)la['stroke-dasharray']='6 4';
+    }
     let body=es==='cur'?tag('path',{class:'sv-hl',d:la.d,fill:'none',stroke:C.stepHl,'stroke-opacity':0.42,'stroke-width':10,'stroke-linecap':'round','stroke-linejoin':'round'}):'';
-    if(es==='cur')la['stroke-width']=2.4;
+    if(es==='cur'&&!L)la['stroke-width']=2.4;
     body+=tag('path',la);
     if(lbl){const pos=imgLblPos[idx];body+=tag('text',{x:pos.x,y:pos.y,'text-anchor':'middle',fill:es==='cur'?C.ink:C.muted,'font-size':11,stroke:'#ffffff','stroke-width':4,'paint-order':'stroke'},xe(lbl))}
     const ea=ev==='dim'?{class:'edge lv-dim','data-e':e.id,opacity:0.12}:es==='dim'?{class:'edge sv-dim','data-e':e.id,opacity:0.2}:{class:'edge'+(es?' sv-'+es:''),'data-e':e.id};
@@ -3114,9 +3512,13 @@ function imageSvg(st,fr,opt,sv){
     const ra={x:n.x,y:n.y,width:n.w,height:n.h,rx,fill:k.color,stroke:stColor(s)||(nv==='context'?C.ctx:C.groupline),'stroke-width':s!=='keep'?2.5:nv==='context'?1.8:1.2};
     if(s==='remove')ra['stroke-dasharray']='6 4';else if(nv==='context')ra['stroke-dasharray']='4 3';
     body+=tag('rect',ra);
-    const lines=(n.sub||'').split('\n').filter(Boolean),cy=n.y+n.h/2-lines.length*8;
-    body+=tag('text',{x:n.x+n.w/2,y:cy+4,'text-anchor':'middle','font-weight':700,fill:C.ink},xe(n.label));
-    lines.forEach((l,i)=>{body+=tag('text',{x:n.x+n.w/2,y:cy+4+16*(i+1),'text-anchor':'middle',fill:C.muted,'font-size':11},xe(l))});
+    const P=nodeParts(n,nodeIconHref(n));
+    if(P.icon)body+=tag('image',{href:P.icon.href,x:P.icon.x,y:P.icon.y,width:P.icon.s,height:P.icon.s,preserveAspectRatio:'xMidYMid meet'});
+    const lines=(n.sub||'').split('\n').filter(Boolean),cy=P.ty-lines.length*8;
+    body+=tag('text',{x:P.tx,y:cy+4,'text-anchor':'middle','font-weight':700,fill:C.ink},xe(n.label));
+    lines.forEach((l,i)=>{body+=tag('text',{x:P.tx,y:cy+4+16*(i+1),'text-anchor':'middle',fill:C.muted,'font-size':11},xe(l))});
+    P.badges.forEach(b=>{body+=tag('rect',{class:'bdg',x:b.x,y:b.y,width:b.w,height:BADGE_H,rx:BADGE_H/2,fill:b.fill})
+      +tag('text',{class:'bdg',x:b.x+b.w/2,y:b.y+10,'text-anchor':'middle',fill:b.ink,'font-size':10,'font-weight':700},xe(b.t))});
     const badge=bdMap[s];
     if(badge)body+=tag('circle',{cx:n.x+n.w-2,cy:n.y+2,r:9,fill:stColor(s)})+tag('text',{x:n.x+n.w-2,y:n.y+6,'text-anchor':'middle',fill:'#ffffff','font-size':10,'font-weight':700},xe(badge));
     if(n.layers&&n.layers.length){n.layers.forEach((lid,i)=>{const l=lMap.get(lid);
@@ -3126,6 +3528,7 @@ function imageSvg(st,fr,opt,sv){
     const na={class:'node'+(nv==='dim'?' lv-dim':nv==='context'?' lv-context':'')+(ns?' sv-'+ns:''),'data-n':n.id};
     if(nv==='dim')na.opacity=0.12;else if(ns==='dim')na.opacity=0.2;else if(s==='remove')na.opacity=0.5;else if(nv==='context')na.opacity=0.88;
     o.push(tag('g',na,body))});
+  if(LG)o.push(`<g class="legend" transform="translate(${LG.x},${LG.y})" font-size="11">${LG.L.body}</g>`);
   o.push('</svg>');
   return o.join('\n')+'\n';
 }
@@ -3174,11 +3577,14 @@ function prettyJson(o){return '{\n'+Object.entries(o).map(([k,v])=>'  '+JSON.str
   (Array.isArray(v)&&v.length?'[\n'+v.map(e=>'    '+JSON.stringify(e)).join(',\n')+'\n  ]':JSON.stringify(v))).join(',\n')+'\n}\n'}
 const imgModal=document.getElementById('imgModal');let imgCur=null;
 function fileBase(){return (META.id||META.title||'diagram').replace(/[\\/:*?"<>|\s]+/g,'_')}
-function openImage(){syncPos();const lv=curLv(),fr=META.frame||contentBox(S,lv),svg=imageSvg(S,fr,lv,stepView);imgCur={fr,svg};
+// The legend checkbox starts as the legend on screen each time the dialog opens (and keeps the viewer's choice while open).
+function openImage(){syncPos();const lgBox=document.getElementById('imgLegend');if(imgModal.style.display!=='flex')lgBox.checked=legendOn();
+  const lv=curLv(),fr=META.frame||contentBox(S,lv),lg=lgBox.checked,svg=imageSvg(S,fr,lv,stepView,lg),of=imageFrame(S,fr,lv,lg);imgCur={fr:of,svg};
   document.getElementById('imgPreview').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const f=`x ${fr.x}, y ${fr.y}, ${fr.w} × ${fr.h}`, lNote=layerSummaryText(), sNote=stepSummaryText();
-  document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(lNote?' '+lNote:'')+(sNote?' '+sNote:'');
+  document.getElementById('imgInfo').textContent=(META.frame?T('imgInfoFrame',f):T('imgInfoAuto',f))+T('imgInfoTail')+(of.h>fr.h?T('imgInfoLegend',of.h-fr.h):'')+(lNote?' '+lNote:'')+(sNote?' '+sNote:'');
   imgModal.style.display='flex'}
+document.getElementById('imgLegend').addEventListener('change',openImage);
 function closeImage(){imgModal.style.display='none'}
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
@@ -3568,11 +3974,34 @@ function loadLayerView(){
       layerView.hiddenMode=raw.hiddenMode==='hide'?'hide':'dim';
       layerView.barOpen=typeof raw.barOpen==='boolean'?raw.barOpen:null;
       stepView.mode=raw.stepMode==='cur'?'cur':'cum';
+      legendView=typeof raw.legend==='boolean'?raw.legend:null;
     }}catch(e){}
   syncLayerView();
 }
-// The view of this diagram in this browser: the layer filter and how steps are highlighted (not the current step).
-function saveLayerView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({all:layerView.all,active:[...layerView.active],showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen,stepMode:stepView.mode}))}catch(e){}}
+// The view of this diagram in this browser: the layer filter, how steps are highlighted (not the current step) and whether
+// the legend is shown (only once the viewer chose).
+function saveLayerView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({all:layerView.all,active:[...layerView.active],showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen,stepMode:stepView.mode,
+  ...(legendView===null?{}:{legend:legendView})}))}catch(e){}}
+// The legend box over the canvas (and the state of its toolbar button), redrawn only when what it lists changes.
+const legendBox=document.getElementById('legendBox'), legendClose=document.getElementById('legendClose'), bLegend=document.getElementById('bLegend');
+// The key of what the box shows: the items (by kind, name and color), the colors of the theme, the language and the kinds
+// themselves (by identity: they change only when another diagram opens), so that a drag does not redraw it.
+let legendKey='',legendKinds=null;
+function renderLegend(){
+  const on=legendOn(), items=on?legendItems(S,curLv()):[];
+  bLegend.classList.toggle('on',on);bLegend.setAttribute('aria-pressed',String(on));
+  legendBox.hidden=!items.length;
+  if(!items.length){legendKey='';return}
+  const p=legendPal(), key=JSON.stringify([items.map(it=>[it.t,it.k,it.name,it.color||'']),p,LANG]);
+  if(key===legendKey&&legendKinds&&legendKinds[0]===KINDS&&legendKinds[1]===EDGE_KINDS)return;
+  legendKey=key;legendKinds=[KINDS,EDGE_KINDS];
+  document.getElementById('legendTitle').textContent=T('legendTitle');
+  const L=legendSvg(items,p,300);
+  document.getElementById('legendBody').innerHTML=`<svg xmlns="${NS}" width="${L.w}" height="${L.h}" viewBox="0 0 ${L.w} ${L.h}" font-family="${xmlEsc(IMG_FONT)}" font-size="11" aria-hidden="true">${L.body}</svg>`;
+}
+function setLegend(on){legendView=on;saveLayerView();renderLegend()}
+bLegend.addEventListener('click',()=>setLegend(!legendOn()));
+legendClose.addEventListener('click',()=>setLegend(false));
 function syncLayerView(){
   const ids=new Set((S.layers||[]).map(l=>l.id));
   layerView.active=new Set([...layerView.active].filter(id=>ids.has(id)));
@@ -3959,7 +4388,16 @@ stepBar.addEventListener('keydown',ev=>{if(ev.key===' '&&ev.target.tagName==='BU
 const appEl=document.getElementById('app'), detailPanel=document.getElementById('detailPanel'), detailBody=document.getElementById('detailBody'),
   detailNote=document.getElementById('detailNote'), detailClose=document.getElementById('detailClose'),
   detailScriptsBar=document.getElementById('detailScripts'), detailRun=document.getElementById('detailRun');
+// detailFor: the item whose description the panel shows, {t: 'n' (node) or 'e' (edge), id}, or null.
 let detailFor=null, detailKey='', detailRunOn=false, detailRunReady=0, detailPinned=false;
+const itemOf=(t,id)=>t==='e'?S.edges.find(e=>e.id===id)||null:nodeById(id)||null;
+const detailItem=()=>detailFor?itemOf(detailFor.t,detailFor.id):null;
+// The title of the description of item o: a node's name, or an edge's two ends (and its label).
+function detailTitleOf(t,o){
+  if(t!=='e')return o.label;
+  const a=nodeById(o.from),b=nodeById(o.to);
+  return `${a?a.label:o.from} → ${b?b.label:o.to}`+(o.label?` (${o.label})`:'');
+}
 const DETAIL_RUN_DELAY=700; // ms after the frame (and with it the button) was (re)built before Run scripts takes a press
 // Sandbox tokens of the description frame while its scripts are stopped (links may open a normal new tab) and after the
 // viewer allowed them. Neither ever has allow-same-origin: with scripts it would let the HTML reach into this page.
@@ -4099,7 +4537,7 @@ function allowScripts(html,on){
 function pruneScriptPermissions(){
   const d=diagramName(META),list=scriptPermissions();
   if(!list.some(p=>p[0]===d))return;
-  const used=new Set(S.nodes.filter(n=>n.detailFormat==='html'&&hasDetail(n)).map(n=>detailHash(n.detail)));
+  const used=new Set([...S.nodes,...S.edges].filter(n=>n.detailFormat==='html'&&hasDetail(n)).map(n=>detailHash(n.detail)));
   const keep=list.filter(p=>p[0]!==d||used.has(p[1]));
   if(keep.length<list.length)saveScriptPermissions(keep);
 }
@@ -4110,7 +4548,7 @@ function detailHash(s){
   let h=detailHashMemo.get(s);
   if(h)detailHashMemo.delete(s);else h=sha256Hex(s);
   detailHashMemo.set(s,h);
-  for(const k of detailHashMemo.keys()){if(detailHashMemo.size<=2*S.nodes.length+64)break;detailHashMemo.delete(k)}
+  for(const k of detailHashMemo.keys()){if(detailHashMemo.size<=2*(S.nodes.length+S.edges.length)+64)break;detailHashMemo.delete(k)}
   return h;
 }
 // SHA-256 of a string's UTF-16 code units (little-endian) as hex, so that any change to the text changes it (UTF-8 would
@@ -4173,12 +4611,40 @@ function detailTextEl(s){
   d.append(s.slice(at));
   return d;
 }
-// What the panel holds: a node description, else the step text, else (only after the grip showed an empty panel) a short
-// hint. A folded panel keeps what it holds, ready for the grip, but takes no room.
+// Code ("code"): monospace text. A body that reads as JSON is shown indented by 2, with its keys, strings, numbers and
+// literals in colors of their own, and "Allow" / "Deny" after an "Effect" key (an IAM policy statement) in the colors of
+// allowing and denying; any other body is shown as it is. The indenting goes by the body's own tokens, so numbers, escapes
+// and repeated keys stay as written (JSON.parse only decides whether it is JSON). Built with text nodes only: nothing is
+// read as HTML.
+const CODE_TOKEN=/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}[\],:]/g;
+function detailCodeEl(s){
+  const pre=document.createElement('pre');pre.className='dp-code';
+  let ok=true;try{JSON.parse(s)}catch(e){ok=false}
+  if(!ok){pre.classList.add('dp-raw');pre.textContent=s;return pre}
+  const tk=s.match(CODE_TOKEN)||[],span=(c,t)=>{const e=document.createElement('span');e.className=c;e.textContent=t;pre.append(e)};
+  let depth=0,key='';
+  const nl=()=>pre.append('\n'+'  '.repeat(depth));
+  for(let i=0;i<tk.length;i++){
+    const t=tk[i],c=t[0];
+    if(c==='{'||c==='['){
+      if(tk[i+1]===(c==='{'?'}':']')){pre.append(c+tk[i+1]);i++;key='';continue}
+      pre.append(c);depth++;nl();continue}
+    if(c==='}'||c===']'){depth--;nl();pre.append(c);key='';continue}
+    if(c===','){pre.append(',');nl();continue}
+    if(c===':'){pre.append(': ');continue}
+    if(c==='"'){
+      if(tk[i+1]===':'){span('ck',t);key=t;continue}
+      span('cs'+(key==='"Effect"'&&t==='"Allow"'?' c-allow':key==='"Effect"'&&t==='"Deny"'?' c-deny':''),t);key='';continue}
+    span(c==='t'||c==='f'||c==='n'?'cl':'cn',t);key='';
+  }
+  return pre;
+}
+// What the panel holds: the description of a node or an edge, else the step text, else (only after the grip showed an
+// empty panel) a short hint. A folded panel keeps what it holds, ready for the grip, but takes no room.
 function renderDetail(){
-  const n=detailFor==null?null:nodeById(detailFor), wasOpen=!detailPanel.hidden;
+  const n=detailItem(), wasOpen=!detailPanel.hidden;
   let kind=null;
-  if(hasDetail(n)){renderNodeDetail(n);kind='node'}
+  if(hasDetail(n)){renderItemDetail(n);kind='item'}
   else{detailFor=null;kind=renderStepText()?'step':detailPinned?(renderDetailEmpty(),'empty'):null}
   if(!kind&&detailKey){detailPanel.classList.remove('dp-step');detailBody.textContent='';detailKey='';detailScriptsBar.hidden=true}
   const open=!!kind&&!fold.detail.fold;
@@ -4190,19 +4656,20 @@ function renderDetail(){
   }
   renderGrips();
 }
-function renderNodeDetail(n){
+function renderItemDetail(n){
   detailPanel.classList.remove('dp-step');
-  const html=n.detailFormat==='html', title=document.getElementById('detailTitle');
-  title.textContent=n.label;title.title=n.label;
-  document.getElementById('detailFmt').textContent=T('detailFmt')[html?'html':'text'];
+  const fmt=fmtOf(n), html=fmt==='html', name=detailTitleOf(detailFor.t,n), title=document.getElementById('detailTitle');
+  title.textContent=name;title.title=name;
+  document.getElementById('detailFmt').textContent=T('detailFmt')[fmt];
   detailClose.title=T('detailClose');detailClose.setAttribute('aria-label',T('detailClose'));
   // Does the HTML have scripts, and did the viewer allow them? The frame is rebuilt when the answer changes.
   const has=html&&detailHasScripts(n.detail), on=has&&scriptsAllowed(n.detail);
-  const key=[n.id,html,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
+  const key=[detailFor.t,n.id,fmt,n.detail,LANG,html&&isDarkTheme(),on].join('\u0000');
   if(key!==detailKey){
     detailKey=key;detailBody.textContent='';detailBody.scrollTop=0;detailRunReady=performance.now()+DETAIL_RUN_DELAY;
     const f=html?makeDetailFrame(n.detail):null;
     if(f)detailBody.append(f);
+    else if(fmt==='code')detailBody.append(detailCodeEl(n.detail));
     else{
       if(html){const w=document.createElement('div');w.className='dp-warn';w.textContent=T('detailFailed');detailBody.append(w)}
       detailBody.append(detailTextEl(n.detail));
@@ -4210,7 +4677,7 @@ function renderNodeDetail(n){
     detailBody.classList.toggle('dp-html',!!f);
   }
   const f=document.getElementById('detailFrame');
-  if(f)f.title=T('detailFrameTitle',n.label);
+  if(f)f.title=T('detailFrameTitle',name);
   detailScriptsBar.hidden=!(f&&has);detailRunOn=!!(f&&on);
   if(f&&has){
     detailScriptsBar.classList.toggle('on',on);
@@ -4234,7 +4701,7 @@ function renderDetailEmpty(){
   detailScriptsBar.hidden=true;detailRunOn=false;detailNote.hidden=true;detailNote.textContent='';
   detailPanel.classList.remove('dp-step');
 }
-// While no node description is open, the panel shows the current step's title and text (plain text, as a "text"
+// While no node or edge description is open, the panel shows the current step's title and text (plain text, as a "text"
 // description), unless the viewer closed it. Under the text, how many of the step's nodes and edges the layer filter
 // dims or hides. Returns whether it shows the step.
 function renderStepText(){
@@ -4267,7 +4734,7 @@ function wholeInView(){
 // It does what the button shows (another tab may have changed the stored permissions since). Stop always works; Run
 // takes only a deliberate press: not a later click of a double-click, not one right after the button appeared.
 detailRun.addEventListener('click',ev=>{
-  const n=detailFor==null?null:nodeById(detailFor);
+  const n=detailItem();
   if(!hasDetail(n)||n.detailFormat!=='html'||!detailHasScripts(n.detail))return;
   if(detailRunOn)allowScripts(n.detail,false);
   else if(ev.detail<=1&&performance.now()>=detailRunReady)allowScripts(n.detail,true);
@@ -4293,29 +4760,31 @@ function revealNode(n){
   if(n.y<y+m)y=n.y-m;
   if(x!==view.x||y!==view.y){view.x=x;view.y=y;applyView()}
 }
-// Opens the description of node `id`, or closes the panel if that node has none.
-function openDetail(id){const n=nodeById(id);detailFor=hasDetail(n)?id:null;renderDetail();if(detailFor&&!detailPanel.hidden)revealNode(n)}
-// A click on node `id`. A panel that is folded or closed comes out for a description unless it is locked: then the grip
-// shows a dot and opens the description when pressed. A panel that is out shows what the click asks for, as before.
-function clickDetail(id){
-  if(detailPanel.hidden&&hasDetail(nodeById(id))){
+// Opens the description of node `id` (t 'n') or edge `id` (t 'e'), or closes the panel if it has none. A node whose
+// description opens in a panel that is out pans into view.
+function openDetail(id,t='n'){const o=itemOf(t,id);detailFor=hasDetail(o)?{t,id}:null;renderDetail();if(detailFor&&t==='n'&&!detailPanel.hidden)revealNode(o)}
+// A click on node `id` (t 'n') or edge `id` (t 'e'). A panel that is folded or closed comes out for a description unless
+// it is locked: then the grip shows a dot and opens the description when pressed. A panel that is out shows what the click
+// asks for, as before.
+function clickDetail(id,t='n'){
+  if(detailPanel.hidden&&hasDetail(itemOf(t,id))){
     if(fold.detail.lock){renderGrips();return}
     if(fold.detail.fold){fold.detail.fold=false;saveFold();renderStepBar()}
   }
-  openDetail(id);
+  openDetail(id,t);
 }
-// The description grip: folds the panel (it keeps what it holds), or brings it back with the selected node's
-// description, else what it held, else the step text, else an empty panel that says what will show up in it.
+// The description grip: folds the panel (it keeps what it holds), or brings it back with the description of the selected
+// node or edge, else what it held, else the step text, else an empty panel that says what will show up in it.
 function toggleDetailFold(){
   if(!detailPanel.hidden){fold.detail.fold=true;detailPinned=false;saveFold();renderDetail();renderStepBar();return}
   fold.detail.fold=false;saveFold();
-  if(sel&&sel.t==='n'&&hasDetail(nodeById(sel.id)))detailFor=sel.id;
+  if(sel&&(sel.t==='n'||sel.t==='e')&&hasDetail(itemOf(sel.t,sel.id)))detailFor={t:sel.t,id:sel.id};
   if(detailFor==null&&!stepTextOn()&&stepView.cur&&stepsOf(S)[stepView.cur-1])stepView.text=true;
   if(detailFor==null&&!stepTextOn())detailPinned=true;
   renderDetail();renderStepBar();
-  if(detailFor!=null)revealNode(nodeById(detailFor));else if(stepTextOn())revealStep();
+  if(detailFor!=null){if(detailFor.t==='n')revealNode(nodeById(detailFor.id))}else if(stepTextOn())revealStep();
 }
-// Closes what the panel shows: a node description (the step text, if any, comes back in its place) or the step text.
+// Closes what the panel shows: a node or edge description (the step text, if any, comes back in its place) or the step text.
 function closeDetail(){
   if(detailFor!=null)detailFor=null;else if(stepTextOn())stepView.text=false;
   const stays=stepTextOn();
@@ -4326,11 +4795,11 @@ function closeDetail(){
   }
   renderDetail();renderStepBar();
 }
-// Runs after every change: the panel stays only while its node is the single selection and still has a description.
-// While a node is pressed or dragged the decision waits for the release (a click opens it, a drag does not).
+// Runs after every change: the panel stays only while its node or edge is the single selection and still has a
+// description. While a node is pressed or dragged the decision waits for the release (a click opens it, a drag does not).
 function syncDetail(){
   if(drag&&drag.kind==='node')return;
-  if(detailFor!=null&&!(sel&&sel.t==='n'&&sel.id===detailFor))detailFor=null;
+  if(detailFor!=null&&!(sel&&sel.t===detailFor.t&&sel.id===detailFor.id))detailFor=null;
   renderDetail();
 }
 detailClose.addEventListener('click',()=>closeDetail());
@@ -4341,7 +4810,7 @@ const gripDetail=document.getElementById('gripDetail'), gripEdit=document.getEle
 // (side panel). The grip then shows a dot.
 function detailWaiting(){
   if(!detailPanel.hidden)return false;
-  return detailFor!=null||stepTextOn()||!!(sel&&sel.t==='n'&&hasDetail(nodeById(sel.id)));
+  return detailFor!=null||stepTextOn()||!!(sel&&(sel.t==='n'||sel.t==='e')&&hasDetail(itemOf(sel.t,sel.id)));
 }
 function syncGrip(g,p,shown,waiting){
   const tab=g.querySelector('.fg-tab'),lock=g.querySelector('.fg-lock'),P=p==='detail'?'Detail':'Edit';
@@ -4350,10 +4819,11 @@ function syncGrip(g,p,shown,waiting){
   g.classList.toggle('waiting',!!waiting);
   for(const b of p==='detail'?[lock,detailLock]:[lock]){b.setAttribute('aria-pressed',String(fold[p].lock));b.title=T('lock'+P);b.setAttribute('aria-label',T('lock'+P))}
 }
-// The description grip is there only for a diagram with a description or steps; the side panel's grip always is.
+// The description grip is there only for a diagram with a description (of a node or an edge) or steps; the side panel's
+// grip always is.
 function renderGrips(){
   if(!gripsReady)return;
-  gripDetail.hidden=!(S.nodes.some(hasDetail)||stepsOf(S).length>0);
+  gripDetail.hidden=!(S.nodes.some(hasDetail)||S.edges.some(hasDetail)||stepsOf(S).length>0);
   syncGrip(gripDetail,'detail',!detailPanel.hidden,detailWaiting());
   syncGrip(gripEdit,'edit',!fold.edit.fold,fold.edit.fold&&!!sel);
 }
@@ -4585,11 +5055,13 @@ let hashLoad=openFromHash();
 <script>
 // Headless export entrypoint for scripts/export.sh and scripts/export.ps1:
 //   file://…/<diagram>.html#pjp-export;scale=2[;frame=x,y,w,h][;layers=a,b][;base=0|1][;hidden=dim|hide][;lang=ja|en]
-//     [;route[;write]][;measure]
+//     [;legend=0|1][;route[;write]][;measure]
 // Also accepts #arch-export with identical parameters. The diagram is drawn as the view draws it in the editor (the
 // positions of a layer shown alone, groups fitted with hide); route runs Auto-route in that view first, and write hands
 // back the diagram JSON with the routed bends ("json", with "changed" naming what changed) for the script to save. A JSON
-// handed back (also the frame of --align) starts with "editor", as Export JSON does.
+// handed back (also the frame of --align) starts with "editor", as Export JSON does. legend draws the legend below the
+// drawing (1) or not (0); without it, as the diagram says ("legend", or else whether it uses edge kinds). "frame" is the
+// frame of the drawing, "size" the size of the PNG (with the legend, if any).
 (()=>{
   const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
   const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});
@@ -4614,6 +5086,8 @@ let hashLoad=openFromHash();
       visOpt={all:false,active,showBase,hiddenMode,lang:expLang};
     }
     if(opt.write&&!opt.route)throw new Error('write needs route (export.sh --write-json needs --route)');
+    if(opt.legend!==undefined&&opt.legend!=='0'&&opt.legend!=='1')throw new Error('legend must be 0 or 1: '+opt.legend);
+    const withLegend=opt.legend===undefined?legendDefaultOf(INITIAL):opt.legend==='1';
     // The diagram in the positions of the view (a layer's own when it is shown alone), routed there with route.
     const st=clone(INITIAL),mat=materializePos(st,visOpt);
     if(opt.route)routeView(st,visOpt);
@@ -4632,7 +5106,7 @@ let hashLoad=openFromHash();
       lines.push('json '+(what.length?b64(prettyJson(out)):'-'),'changed '+(what.join(', ')||'-'));
     }
     const scale=opt.scale==null?2:Number(opt.scale);if(!(scale>0&&scale<=8))throw new Error('Invalid scale: '+opt.scale);
-    const svg=imageSvg(st,fr,visOpt),z=pngSize(fr,scale);
+    const svg=imageSvg(st,fr,visOpt,null,withLegend),z=pngSize(imageFrame(st,fr,visOpt,withLegend),scale);
     lines.push(`frame ${fr.x} ${fr.y} ${fr.w} ${fr.h}`,`size ${z.w} ${z.h}`,'svg '+b64(svg));
     svgToCanvas(svg,z.w,z.h).then(c=>{lines.push('png '+c.toDataURL('image/png').split(',')[1]);done()},e=>fail(e.message));
   }catch(e){fail(String(e&&e.message||e))}
