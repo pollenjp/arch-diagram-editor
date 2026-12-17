@@ -144,10 +144,10 @@ inject "${work}/standalone.html" standalone "${examples_js}"
 run_page standalone "${work}/standalone.html" "?lang=en"
 
 # 8. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
-#    remembered expanded toolbar, LANG menu, LOCAL ONLY tooltip, canvas hint, full-width canvas
+#    remembered expanded toolbar, ?theme= overriding localStorage, THEME & LANG menus, LOCAL ONLY tooltip, canvas hint, full-width canvas
 cp "${repo_dir}/index.html" "${work}/header.html"
-inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open')"
-run_page header "${work}/header.html" "?lang=ja" 500,812
+inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open');localStorage.setItem('arch-diagram-editor:theme','light')"
+run_page header "${work}/header.html" "?lang=ja&theme=dark" 500,812
 
 # 9. Diagram passed in the URL fragment (#load= gzip/plain/broken, saved edits of the same id, #file= bar, built HTML).
 #    window.alert is replaced in <head> so that error messages can be checked without a dialog.
@@ -582,16 +582,16 @@ else
   echo "# pwsh not available; skipping export.ps1 parity checks"
 fi
 
-# 11. Compare page written by export.sh --compare: the LANG menu works like the editor's (keyboard, Esc, outside press).
-#    compare: wide window, opened without ?lang= and with Japanese saved in localStorage (the detection must pick it up).
-#    comparePhone: 500px window (narrow-screen layout), pinned to 375px and 320px like the header suite.
+# 11. Compare page written by export.sh --compare: the theme and LANG menus work like the editor's (keyboard, Esc, outside press).
+#    compare: wide window, opened without ?lang= or ?theme= and with Japanese and dark saved in localStorage (the detection must pick them up).
+#    comparePhone: 500px window (narrow-screen layout), opened with ?lang=ja&theme=light and pinned to 375px and 320px like the header suite.
 if [[ -f ${exp}/sh/out/compare.html ]]; then
   cp "${exp}/sh/out/compare.html" "${work}/compare.html"
-  inject "${work}/compare.html" compare "localStorage.setItem('arch-diagram-editor:lang','ja')"
+  inject "${work}/compare.html" compare "localStorage.setItem('arch-diagram-editor:lang','ja');localStorage.setItem('arch-diagram-editor:theme','dark')"
   run_page compare "${work}/compare.html"
   cp "${exp}/sh/out/compare.html" "${work}/compare-phone.html"
   inject "${work}/compare-phone.html" comparePhone
-  run_page comparePhone "${work}/compare-phone.html" "?lang=ja" 500,812
+  run_page comparePhone "${work}/compare-phone.html" "?lang=ja&theme=light" 500,812
 else
   echo "## compare"
   echo "not ok - compare: export.sh did not write compare.html"

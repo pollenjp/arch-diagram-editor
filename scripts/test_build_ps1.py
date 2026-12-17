@@ -87,6 +87,18 @@ class BuildPs1EncodingTest(unittest.TestCase):
                 self.assertIn('target="_blank"', attrs)
                 self.assertIn('rel="noopener noreferrer"', attrs)
 
+    def test_theme_menu_present_in_editor_and_compare(self):
+        for rel in ("index.html", "assets/compare.html"):
+            with self.subTest(file=rel):
+                text = (ROOT / rel).read_text(encoding="utf-8")
+                self.assertIn('id="bThemeMenu"', text)
+                self.assertIn('id="themeMenu"', text)
+                self.assertIn("arch-diagram-editor:theme", text)
+                for mode in ("system", "light", "dark"):
+                    self.assertIn(f'data-theme="{mode}"', text)
+                self.assertIn(':root:not([data-theme="light"])', text)
+                self.assertIn(':root[data-theme="dark"]', text)
+
 
 if __name__ == "__main__":
     unittest.main()
