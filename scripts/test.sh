@@ -4,9 +4,10 @@
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
 #   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, fold, foldSaved, foldSteps, foldPhone, steps, stepsHash,
-#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, compare, comparePhone)
+#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
+# - Icons: no network traffic from an icon that reaches for other hosts (Chromium NetLog)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json,
 #   also of a tree laid out top to bottom, and the "editor" first in what they write back)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling, the samples a built HTML carries)
@@ -314,6 +315,30 @@ run_page samplesBuilt "${work}/samples-built.html" "?lang=ja"
 inject "${work}/layouts.html" layouts
 run_page layouts "${work}/layouts.html" "?lang=ja"
 
+# 9h. Edge kinds, edge descriptions, badges, icons, the "code" format and the legend (scripts/fixtures/expressive.json, also
+#     as window.__expressive to reload it). Runs with a NetLog: one node's icon reaches for *.probe.invalid hosts in every
+#     way an SVG can (CSS @import, url() fills and fonts, <image>, <use>, <foreignObject>, <script>), which an icon drawn as
+#     an image never loads; the page's own control request (expressive-control.invalid) shows that the log records traffic.
+expressive_js=$(<"${fixtures}/expressive.json")
+expressive_log=${work}/expressive.netlog.json
+"${build}" "${fixtures}/expressive.json" "${work}/expressive.html" >/dev/null
+inject "${work}/expressive.html" expressive "window.__expressive=${expressive_js//</\\u003c};"
+run_page expressive "${work}/expressive.html" "?lang=ja" 1400,900 --log-net-log="${expressive_log}"
+echo "## expressive-netlog"
+if [[ -f ${expressive_log} ]] && grep -qF expressive-control.invalid "${expressive_log}"; then
+  echo "ok - NetLog records the control request to expressive-control.invalid"
+else
+  echo "not ok - NetLog does not record the control request to expressive-control.invalid (${expressive_log})"
+  failed=$((failed + 1))
+fi
+icon_leaks=$(grep -oE '[a-z0-9-]+\.probe\.invalid' "${expressive_log}" 2>/dev/null | sort -u | tr '\n' ' ' || true)
+if [[ -f ${expressive_log} && -z ${icon_leaks} ]]; then
+  echo "ok - No request, DNS lookup or preconnect to any *.probe.invalid host from an icon"
+else
+  echo "not ok - An icon reached: ${icon_leaks:-(no NetLog)}"
+  failed=$((failed + 1))
+fi
+
 # 10. Headless export CLI tests
 echo "## export"
 check() {
@@ -421,6 +446,39 @@ hide_is_smaller() {
     && (($(cut -d' ' -f3 <<<"${hide_box}") * $(cut -d' ' -f4 <<<"${hide_box}") < $(cut -d' ' -f3 <<<"${dim_box}") * $(cut -d' ' -f4 <<<"${dim_box}")))
 }
 check "--hidden hide: the image covers only what it draws (smaller than --hidden dim)" hide_is_smaller
+
+# The legend: below the drawing by default for a diagram that uses edge kinds (expressive.json), --no-legend leaves it out
+# (an image as tall as the drawing), --legend puts it under a diagram without them; a diagram without edge kinds and
+# without the flags gets none, as before.
+expressive_json=${fixtures}/expressive.json
+check "export.sh draws the legend of a diagram with edge kinds by default" \
+  "${repo_dir}/scripts/export.sh" --out "${exp}/legend-on" "${expressive_json}"
+check "export.sh --no-legend runs" "${repo_dir}/scripts/export.sh" --no-legend --out "${exp}/legend-off" "${expressive_json}"
+check "export.sh --legend runs on a diagram without edge kinds" "${repo_dir}/scripts/export.sh" --legend --out "${exp}/legend-forced" "${repo_dir}/examples/webapp.json"
+has_legend() { grep -qF '<g class="legend"' "$1"; }
+no_legend() { ! grep -qF 'class="legend"' "$1"; }
+legend_taller() {
+  local on off
+  on=$(png_wh "${exp}/legend-on/expressive.png")
+  off=$(png_wh "${exp}/legend-off/expressive.png")
+  [[ ${on:0:8} == "${off:0:8}" || $((16#${on:0:8})) -gt $((16#${off:0:8})) ]] && (($((16#${on:8:8})) > $((16#${off:8:8}))))
+}
+both_legends_stop() {
+  ! "${repo_dir}/scripts/export.sh" --legend --no-legend --out "${exp}/legend-both" "${expressive_json}" 2>"${exp}/legend-both.err" \
+    && grep -qF -- '--legend and --no-legend cannot be used together' "${exp}/legend-both.err"
+}
+check "The image of a diagram with edge kinds has the legend" has_legend "${exp}/legend-on/expressive.svg"
+check "--no-legend leaves it out" no_legend "${exp}/legend-off/expressive.svg"
+check "The legend makes the image taller (and not narrower)" legend_taller
+check "--legend puts it under a diagram without edge kinds" has_legend "${exp}/legend-forced/webapp.svg"
+check "A diagram without edge kinds exports without a legend, as before" no_legend "${exp}/lr/webapp.svg"
+check "--legend and --no-legend together stop" both_legends_stop
+# Images to compare (--align, --compare, --gif) keep the size of their frame: no legend unless --legend asks for it.
+mkdir -p "${exp}/legend-align"
+cp "${expressive_json}" "${exp}/legend-align/a.json"
+cp "${expressive_json}" "${exp}/legend-align/b.json"
+check "export.sh --align runs on diagrams with edge kinds" "${repo_dir}/scripts/export.sh" --align --out "${exp}/legend-align/out" "${exp}/legend-align/a.json" "${exp}/legend-align/b.json"
+check "--align leaves the legend out by default" no_legend "${exp}/legend-align/out/a.svg"
 
 # --route / --write-json: an lr diagram gets its routed bends and positions (layout keep), once; a second run writes
 # nothing. The layer of webapp-layer-pos.json with its own positions gets layerPos.jobs.pts and keeps the shared pts.
@@ -556,6 +614,18 @@ if have pwsh; then
     check "export.ps1 matches export.sh layer output (webapp-layers.${ext})" \
       cmp -s "${exp}/sh/layers-dim/webapp-layers.${ext}" "${exp}/ps1/layers-dim/webapp-layers.${ext}"
   done
+  check "export.ps1 -Legend runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/ps1/legend-on" -Legend -Browser "${browser}" "${expressive_json}"
+  check "export.ps1 -NoLegend runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
+    -Out "${exp}/ps1/legend-off" -NoLegend -Browser "${browser}" "${expressive_json}"
+  for f in legend-on/expressive.svg legend-on/expressive.png legend-off/expressive.svg legend-off/expressive.png; do
+    check "export.ps1 matches export.sh with the legend flags (${f})" cmp -s "${exp}/${f}" "${exp}/ps1/${f}"
+  done
+  ps1_both_legends_stop() {
+    ! pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" -Out "${exp}/ps1/legend-both" -Legend -NoLegend -Browser "${browser}" \
+      "${expressive_json}" 2>"${exp}/ps1/legend-both.err" && grep -qF -- '-Legend and -NoLegend cannot be used together' "${exp}/ps1/legend-both.err"
+  }
+  check "export.ps1 -Legend -NoLegend stops" ps1_both_legends_stop
   check "export.ps1 -Route -WriteJson runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
     -Out "${exp}/route-ps1/out1" -Route -WriteJson -Browser "${browser}" "${exp}/route-ps1/webapp.json"
   check "export.ps1 -Route -WriteJson writes the same JSON as export.sh" cmp -s "${exp}/route/webapp.first.json" "${exp}/route-ps1/webapp.json"

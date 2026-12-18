@@ -1,0 +1,194 @@
+{
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
+  "id": "expressive-test",
+  "title": "線の種類・札・アイコンの試験",
+  "kinds": {
+    "user": {
+      "name": "利用者",
+      "color": "#ffffff",
+      "dark": "#1e2734"
+    },
+    "svc": {
+      "name": "サービス",
+      "color": "#e0eaff",
+      "dark": "#1e3157",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='3' fill='#2563eb'/></svg>"
+    },
+    "store": {
+      "name": "保管",
+      "color": "#fbf3dc",
+      "dark": "#3f3418",
+      "round": true,
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGM41cUCRwzEcQA7shWBDQxYZgAAAABJRU5ErkJggg=="
+    }
+  },
+  "edgeKinds": {
+    "allow": {
+      "name": "許可",
+      "color": "#047857",
+      "dark": "#34d399",
+      "width": 2
+    },
+    "deny": {
+      "name": "拒否",
+      "color": "#be123c",
+      "dark": "#fb7185",
+      "line": "dashed",
+      "end": "cross"
+    },
+    "trust": {
+      "name": "信頼 (AssumeRole)",
+      "color": "#7c3aed",
+      "line": "dashed",
+      "end": "open"
+    },
+    "attach": {
+      "name": "付与",
+      "color": "#64748b",
+      "line": "dotted",
+      "end": "circle"
+    },
+    "sync": {
+      "name": "複製",
+      "color": "#0e7490",
+      "start": "arrow",
+      "end": "arrow"
+    },
+    "unused": {
+      "name": "使わない種類"
+    }
+  },
+  "layers": [
+    {
+      "id": "iam",
+      "label": "権限",
+      "color": "#9333ea"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-app",
+      "label": "アプリ"
+    },
+    {
+      "id": "g-data",
+      "label": "データ"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "user",
+      "label": "利用者",
+      "kind": "user",
+      "h": 44
+    },
+    {
+      "id": "app",
+      "label": "app",
+      "sub": "API",
+      "kind": "svc",
+      "group": "g-app",
+      "badges": [
+        "MFA",
+        {
+          "text": "公開",
+          "color": "#dc2626"
+        },
+        {
+          "text": "暗号化",
+          "color": "#fde68a"
+        }
+      ]
+    },
+    {
+      "id": "role",
+      "label": "app-role",
+      "sub": "IAM ロール",
+      "kind": "svc",
+      "group": "g-app",
+      "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='6' r='3' fill='#7c3aed'/><rect x='3' y='10' width='10' height='4' rx='2' fill='#7c3aed'/></svg>",
+      "detailFormat": "code",
+      "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"ReadData\", \"Effect\": \"Allow\", \"Action\": [\"s3:GetObject\"], \"Resource\": \"arn:aws:s3:::example-data/*\"}, {\"Sid\": \"NoDelete\", \"Effect\": \"Deny\", \"Action\": \"s3:DeleteObject\", \"Resource\": \"*\"}]}"
+    },
+    {
+      "id": "bucket",
+      "label": "bucket",
+      "sub": "example-data",
+      "kind": "store",
+      "group": "g-data",
+      "badges": [
+        "SSE-KMS"
+      ]
+    },
+    {
+      "id": "replica",
+      "label": "replica",
+      "kind": "store",
+      "group": "g-data",
+      "detailFormat": "code",
+      "detail": "Version: 2012-10-17\n# not JSON"
+    },
+    {
+      "id": "probe",
+      "label": "外を読まないアイコン",
+      "kind": "svc",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 16 16\"><style>@import url(https://icon-css.probe.invalid/x.css);@font-face{font-family:p;src:url(https://icon-font.probe.invalid/f.woff2)}rect{fill:url(https://icon-fill.probe.invalid/p.svg#g)}</style><image href=\"https://icon-img.probe.invalid/a.png\" width=\"16\" height=\"16\"/><image xlink:href=\"https://icon-xlink.probe.invalid/b.png\" width=\"16\" height=\"16\"/><use href=\"https://icon-use.probe.invalid/s.svg#x\"/><foreignObject width=\"16\" height=\"16\"><img xmlns=\"http://www.w3.org/1999/xhtml\" src=\"https://icon-fo.probe.invalid/c.png\"/></foreignObject><script>fetch(\"https://icon-script.probe.invalid/\");new Image().src=\"https://icon-script-img.probe.invalid/d.png\"</script><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#0e7490\"/></svg>",
+      "group": "g-data"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-call",
+      "from": "user",
+      "to": "app",
+      "label": "HTTPS"
+    },
+    {
+      "id": "e-trust",
+      "from": "app",
+      "to": "role",
+      "kind": "trust",
+      "label": "AssumeRole",
+      "detailFormat": "code",
+      "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"ecs-tasks.amazonaws.com\"}, \"Action\": \"sts:AssumeRole\"}]}"
+    },
+    {
+      "id": "e-allow",
+      "from": "role",
+      "to": "bucket",
+      "kind": "allow",
+      "label": "s3:GetObject",
+      "layers": [
+        "iam"
+      ],
+      "detail": "読み取りだけ許す。\nhttps://docs.example.com/policy"
+    },
+    {
+      "id": "e-deny",
+      "from": "user",
+      "to": "bucket",
+      "kind": "deny",
+      "label": "削除を拒否",
+      "detailFormat": "html",
+      "detail": "<p>バケットポリシーで <b>明示的に拒否</b> する。</p>"
+    },
+    {
+      "id": "e-sync",
+      "from": "bucket",
+      "to": "replica",
+      "kind": "sync",
+      "label": "複製"
+    },
+    {
+      "id": "e-attach",
+      "from": "role",
+      "to": "app",
+      "kind": "attach",
+      "dashed": true
+    }
+  ]
+}

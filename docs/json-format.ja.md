@@ -54,8 +54,10 @@ English: [json-format.md](json-format.md)
 | `id` | 推奨 | ブラウザの `localStorage` 保存キー (`arch-diagram-editor:<id>`)。省略時は `title`、それも無ければ `default`。 |
 | `title` | 推奨 | ページタイトル・ヘッダー・「変更点を出す」の見出しに表示。 |
 | `source` | 任意 | 元の図の出どころ。文字列または `{ "repo", "commit", "files", "note" }`。 |
-| `kinds` | 任意 | ノードの種類。指定すると既定の 8 種を丸ごと置き換える ([種類](#種類-kinds))。 |
+| `kinds` | 任意 | ノードの種類。指定すると既定の 8 種を丸ごと置き換え、種類ごとにアイコンも持てる ([種類](#種類-kinds))。 |
+| `edgeKinds` | 任意 | 線の種類。色・線種・太さ・両端の印を持つ ([線の種類](#線の種類-edgekinds))。 |
 | `layers` | 任意 | レイヤー定義の配列 `[{ "id", "label", "color"? }]` ([レイヤー](#レイヤー-layers))。 |
+| `legend` | 任意 | `true` か `false`。凡例 (箱・線の種類の意味) を画面と書き出した画像に出すか。省略時は、線の種類を使う図だけ出す ([凡例](#凡例-legend))。 |
 | `frame` | 任意 | 画像書き出し範囲 `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`) で、省略時は描く中身 (箱・グループ・関節。「完全に隠す」で隠した物は数えない) の外接矩形 + 余白 30px を、線のラベルが切れる所だけ広げたもの。 |
 | `layout` | 任意 | `"lr"` (グループを列にして左→右)・`"tb"` (グループを行にして上→下)・`"tree"` (線を根から下へたどる)・`"keep"` (指定座標のまま) のどれか ([自動配置](#自動配置-layout))。省略時は全要素に `x`/`y` があれば `"keep"`、無ければ `"lr"`。 |
 | `roots` | 任意 | `"tree"` で根にするノードの `id` の配列。木はこの順に左から並ぶ ([自動配置](#自動配置-layout))。 |
@@ -170,7 +172,9 @@ English: [json-format.md](json-format.md)
 | `layerPos` | レイヤーを 1 つだけ見るときの座標 `{ "<レイヤーの id>": { "x", "y" } }` ([レイヤーごとの配置](#レイヤーごとの配置-layerpos))。 |
 | `note` | メモ (意図・理由など)。 |
 | `detail` | 説明。箱を押したときに図の右の欄に開く ([説明](#説明-detail))。空または省略は説明なし。 |
-| `detailFormat` | `detail` の出し方: `"text"` (既定) または `"html"`。 |
+| `detailFormat` | `detail` の出し方: `"text"` (既定)・`"html"`・`"code"` のどれか。 |
+| `icon` | 箱の左に出すアイコン。SVG のマークアップか `data:image/…` の URI ([アイコン](#アイコン-icon))。省略時は種類のアイコン。 |
+| `badges` | 箱の下端に並べる色つきの小さな札。文字列か `{ "text", "color" }` の配列 ([札](#札-badges))。 |
 
 ## エッジ (`edges`)
 
@@ -186,6 +190,7 @@ English: [json-format.md](json-format.md)
   "status": "keep",
   "layers": ["flow"],
   "note": "",
+  "detail": "POST /v1/posts",
   "pts": [{ "x": 360, "y": 140 }, { "x": 420, "y": 140 }]
 }
 ```
@@ -194,32 +199,97 @@ English: [json-format.md](json-format.md)
 - `id`: 省略時は `e<番号>`。変更点 Markdown の対応付けと、`steps` から線を指すのに使う。
 - `label`: 線の横に出す字で、置き場所はエディタと画像の書き出しが箱・ほかのラベル・グループの題を避けて決める (置き場所は保存しない)。
 - `dashed`: `true` で破線 (間接・任意の流れ)。
+- `kind`: `edgeKinds` のキー。線の色・線種・太さ・両端の印を決める ([線の種類](#線の種類-edgekinds))。省略すると前と同じ見た目。
+- `detail` / `detailFormat`: 説明。線を押すと、箱と同じく図の右に開く ([説明](#説明-detail))。
 - `pts`: 中間の関節座標 `[{ "x", "y" }, ...]`。
 - `layerPos`: レイヤーを 1 つだけ見るときの関節 `{ "<レイヤーの id>": { "pts": [{ "x", "y" }, ...] } }` (`[]` は関節なし。[レイヤーごとの配置](#レイヤーごとの配置-layerpos))。
 
+## 線の種類 (`edgeKinds`)
+
+`edgeKinds` で、線が何を表すか (アクセスの許可と拒否・信頼 (AssumeRole)・ポリシーの付与・双方向のつながり) を描き分ける。線は `kind` で種類を 1 つ選ぶ。
+
+```json
+"edgeKinds": {
+  "allow": { "name": "許可", "color": "#047857", "dark": "#34d399", "width": 2 },
+  "deny": { "name": "拒否", "color": "#be123c", "dark": "#fb7185", "line": "dashed", "end": "cross" },
+  "trust": { "name": "信頼 (AssumeRole)", "color": "#7c3aed", "line": "dashed", "end": "open" },
+  "attach": { "name": "ポリシーの付与", "color": "#64748b", "line": "dotted", "end": "circle" },
+  "peer": { "name": "双方向", "start": "arrow", "end": "arrow" }
+},
+"edges": [
+  { "id": "e-read", "from": "role", "to": "bucket", "kind": "allow", "label": "s3:GetObject" }
+]
+```
+
+| 欄 | 中身 |
+| --- | --- |
+| `name` | 凡例と横の欄に出す名前 (省略時はキー)。 |
+| `color` | 線と印の CSS 色 (省略時は種類の無い線の色)。 |
+| `dark` | 暗いテーマの色 (省略時は `color`)。書き出す画像はいつも `color`。 |
+| `line` | `"solid"` (既定)・`"dashed"`・`"dotted"` のどれか。 |
+| `width` | 線の太さ `0.5` 〜 `6` (既定 `1.5`)。 |
+| `start` | 線の元 (`from`) の箱の側の印 (既定 `"none"`)。 |
+| `end` | 線の先 (`to`) の箱の側の印 (既定 `"arrow"`)。 |
+
+- **印**
+  - `"arrow"`: 塗った矢じり。
+  - `"open"`: 開いた矢じり。
+  - `"cross"`: ✕ (拒否・遮断など)。
+  - `"circle"`: 丸。
+  - `"diamond"`: 塗ったひし形。
+  - `"bar"`: 線を横切る棒。
+  - `"none"`: 印なし。
+- **既定の種類は無い**
+  - `edgeKinds` の無い図に線の種類は無く、`kind` の無い線は前と同じに描く (`dashed` もそのまま効く)。
+  - `edgeKinds` に無い `kind` は誤り。
+- **種類のある線の描き方**
+  - 色は種類の色で、線のレイヤーの色より先に効く。
+  - 選んだ線・選んだ箱の線・変更の印 (`"new"`・`"change"`・`"remove"`) は、今までの色になり、種類の印は残る。
+  - 線に `"dashed": true` があれば、種類の `line` によらず破線で描く。
+  - 点線は、読めるように 2px 以上の丸い点で描く。
+  - 印の長さは太さの 8 倍で、12px から 18px まで (自動配線が場所を空ける一番長い矢じり)。
+- **配線を整える**
+  - `start` の印のある線は、矢じりの側と同じく、元の箱からもまっすぐ出てから曲がる (印が曲がり角に乗らない)。
+  - 線のラベルもその印を避ける。
+  - `start` の印の無い種類の線は、前と同じ経路になる。
+- **編集と書き出し**
+  - 線を選ぶと、横の欄で図の `edgeKinds` から種類を選べる (**(なし)** で外す)。種類そのものは JSON に書く。
+  - 「JSON を出す」は `edgeKinds` を読んだまま書き、線の `kind` も書く。「画像を出す」は種類どおりに描き、「変更点を出す」は種類の付与と変更を書く。
+
 ## 説明 (`detail`)
 
-箱には `detail` で長めの説明を持たせられる。テキスト (既定) か HTML で書く:
+箱と線には `detail` で長めの説明を持たせられる。テキスト (既定)・HTML・コードで書く:
 
 ```json
 "nodes": [
   { "id": "api", "label": "api", "kind": "service",
     "detail": "/v1/* を受け持つ。\n手順書: https://example.com/runbooks/api" },
   { "id": "db", "label": "database", "kind": "db", "detailFormat": "html",
-    "detail": "<h3>表</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" }
+    "detail": "<h3>表</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" },
+  { "id": "role", "label": "app-role", "kind": "service", "detailFormat": "code",
+    "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"*\"}]}" }
+],
+"edges": [
+  { "from": "api", "to": "db", "label": "SQL", "detail": "集計には読み取り専用の複製を使う。" }
 ]
 ```
 
 - **開き方と閉じ方**
-  - 説明のある箱は、左上に 📄 の印が付く。
+  - 説明のある箱は左上に、説明のある線はラベルの後ろに 📄 の印が付く。
   - 印の付いた箱を (動かさずに) 押すと、図の右の欄に説明が開く。
+  - 印の付いた線 (線そのものかラベル) を押しても、同じく開く。
   - ✕・`Esc`・図の空いた所を押す・ほかを選ぶと閉じる。
   - HTML の説明の中にフォーカスがあると `Esc` は枠の中に届くので、枠の外を押すか ✕ で閉じる。
   - 幅 760px 以下では、欄は列を足さずに図の上に重ねて開く。
-  - 箱を選んだときの右の編集欄で説明 (形式と本文) を書け、**「説明の欄で見る」** で開ける。
+  - 箱か線を選んだときの右の編集欄で説明 (形式と本文) を書け、**「説明の欄で見る」** で開ける。
 - **`"text"`**
   - 文字のまま出す (改行と空白は残し、HTML としては読まない)。
   - `http://`・`https://` の URL は、新しいタブで開く (referrer を送らない) リンクにする。
+- **`"code"`**
+  - 等幅の文字で出す (HTML としては読まない)。
+  - JSON として読めれば、2 字下げで整形し、キー・文字列・数・`true` / `false` / `null` を色分けする。
+  - `"Effect"` のキーの `"Allow"` と `"Deny"` (IAM のポリシーの文) は、許可と拒否の色にする。
+  - ほか (YAML・シェルのコマンド・コメント入りの JSON など) は、書いたまま出す。
 - **`"html"`**
   - HTML は閉じた枠 (`<iframe sandbox srcdoc>`) の中だけに出し、エディタのページには入れない。
   - 枠の sandbox に許すのは、リンクが新しいタブを開くための `allow-popups` と `allow-popups-to-escape-sandbox` だけ: スクリプトも、エディタへの手出し (`allow-same-origin`) も、フォーム・ダイアログ・ダウンロードも、エディタの画面を移すことも無し。
@@ -241,7 +311,7 @@ English: [json-format.md](json-format.md)
   - 許可はこのブラウザ (`localStorage`) に、図の名前と説明の本文そのもの (SHA-256 のハッシュ) の組で覚える。
   - 図の名前は `id`、無ければ `title` で、JSON が決める (どちらも無い図は 1 つの名前を共有する)。
   - **「スクリプトを止める」** で許可を取り消す (同じ説明を開いているほかのタブでも止まる)。
-  - 本文を変える (1 文字でも)・形式を変える・箱を消すと許可は消え、元に戻す (Ctrl+Z) でも戻らない。
+  - 本文を変える (1 文字でも)・形式を変える・箱や線を消すと許可は消え、元に戻す (Ctrl+Z) でも戻らない。
   - 図の JSON では許可できない: `"allowScripts": true` のような欄は形式に無く、読むときに捨て、「JSON を出す」にも許可は入らない。
   - スクリプトを動かしている間も、説明そのものは CSP で外から何も読めず (`fetch`・`XMLHttpRequest`・WebSocket・画像・フォント・スクリプト・スタイルシート・worker・フォームの送信)、動くのは inline のスクリプトだけ (`src` も `eval` も無し)。
   - そのときも `<script src>`・import map・speculation rules・`<noscript>` は抜き、`javascript:` のリンクは動かず (sandbox の枠では無視される)、フォームは送られず、`alert()`・`confirm()`・`prompt()` も出ないので、ボタンのクリックと `input` のイベントで書く。
@@ -255,9 +325,79 @@ English: [json-format.md](json-format.md)
   - スクリプトは、信頼できる説明でだけ動かす。
   - 「画像を出す」と「変更点を出す」ではスクリプトを動かさない (画像には説明を入れず、変更点は説明を変えたことだけを書く)。
 - **書き出し**
-  - 「JSON を出す」と「JSON を読む」は `detail` と `detailFormat` を残す (既定の `"text"` は省く)。
+  - 「JSON を出す」と「JSON を読む」は、箱と線の `detail` と `detailFormat` を残す (既定の `"text"` は省く)。
   - 「画像を出す」(SVG / PNG) には、説明も 📄 の印も入れない。
   - 「変更点を出す」は、説明を足した・消した・変えた (形式を変えた) ことだけを書き、本文は出さない。
+
+## 札 (`badges`)
+
+`badges` で、箱にひと目で見せたいこと (暗号化・公開・MFA など) を色つきの小さな札で書く。
+
+```json
+"nodes": [
+  { "id": "bucket", "label": "bucket", "kind": "db",
+    "badges": ["SSE-KMS", { "text": "公開", "color": "#dc2626" }, { "text": "バージョニング", "color": "#fde68a" }] }
+]
+```
+
+- **値**
+  - 札は文字列か、CSS 色を付けた `{ "text", "color" }` (色の既定は `#475569`)。
+  - 文字の無い札は誤り。
+- **描き方**
+  - 札は箱の中の下端に、書いた順に左から並べ、まん中に寄せる (レイヤーの点の右)。
+  - 1 行に入りきらない札は上の行へ折り返し、箱の文字は札の上へ寄る。
+  - 札の文字は、札の色と見分けやすい方の白か黒にする。
+- **編集と書き出し**
+  - 箱の横の欄で、札を `,` か `、` で区切った 1 行で書ける。前からある札は色を残し、新しい札は既定の色になる。
+  - 「JSON を出す」「画像を出す」「変更点を出す」も札を残す・描く・書く。
+
+## アイコン (`icon`)
+
+`icon` で、箱の左に小さな絵を出す。`kinds` の種類に付ける (その種類の箱はみな出す) か、箱に付ける (種類のものより先に効く)。
+
+```json
+"kinds": {
+  "store": { "name": "保管", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
+},
+"nodes": [
+  { "id": "role", "label": "app-role", "kind": "service", "icon": "data:image/png;base64,iVBORw0KGgo…" }
+]
+```
+
+- **値**
+  - `<svg` で始まり (前に XML 宣言とコメントがあってもよい) `</svg>` で終わる SVG のマークアップ。
+  - または画像の `data:` の URI: `data:image/svg+xml`・`png`・`jpeg`・`gif`・`webp`。
+  - ほかは誤りで、ほかのサイトの URL や相対パスも使えない: エディタはアイコンをどこからも読みに行かない。
+- **描き方**
+  - アイコンは画像 (`<image href="data:…">`) としてだけ描き、マークアップをエディタのページに入れない。
+  - 画像なので、スクリプトは動かず、外から何も読まない (SVG のアイコンが指すほかの画像・フォント・スタイルシートも取りに行かない)。
+  - 箱の左に縦のまん中で最大 28px (低い箱では小さく) で描き、文字・札・📄 💬 の印はその右へ寄る。
+  - `xmlns` の無い SVG には足してから、画像として描く。
+- **編集と書き出し**
+  - アイコンは JSON に書く (エディタでは編集しない)。
+  - 「JSON を出す」は残し、「画像を出す」は描き (PNG も)、「変更点を出す」は箱のアイコンを足した・外した・変えたことを書く。
+  - エディタも見本も、どの会社のアイコンも持たない。使ってよい条件のアイコンを使うか、自分で描く。
+
+## 凡例 (`legend`)
+
+凡例は、図の箱・線の種類が何を表すかを並べる。
+
+- **並べるもの**
+  - 見え方が描いているものの、箱の種類・線の種類・色のあるレイヤー・変更の印 (新・変・消) を、この順に並べる。
+  - 誰も使わない種類と、レイヤーの絞り込みで隠したものは並べない。
+- **出るとき**
+  - `"legend": true` なら既定で出し、`"legend": false` なら既定で隠す。
+  - `legend` を省くと、線の種類を使う図だけ出す (色と印は凡例が無いと読めない)。線の種類を使わない図は、画面も書き出しも前と同じ。
+- **画面**
+  - 凡例はキャンバスの右下に重ねて出す。
+  - ツールバーの **「凡例」**(と凡例の ✕) で出し入れでき、このブラウザが図ごとに覚える。
+- **画像**
+  - 凡例は図の下に右寄せで足し、画像はその分だけ広がる。`frame` は図の枠のまま。
+  - 「画像を出す」の **「凡例を入れる」** は、画面の凡例と同じ状態で始まる。
+  - `scripts/export.sh --legend` と `--no-legend` (`export.ps1 -Legend` と `-NoLegend`) で入れる・入れないを決める。どちらも無ければ図のとおり。
+  - 見比べる画像 (`--align`・`--compare`・`--gif`。`-Align`・`-Compare`) には、`--legend` が無ければ入れない。画像を枠の大きさのままにするため (`--align` は図だけを測る)。
+- **JSON を出す**
+  - JSON に `legend` があれば書く。
 
 ## レイヤー (`layers`)
 
@@ -394,11 +534,11 @@ English: [json-format.md](json-format.md)
 ```json
 "kinds": {
   "svc": { "name": "サービス", "color": "#e0eaff", "dark": "#1e3157" },
-  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
+  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
 }
 ```
 
-`kinds` 省略時の既定 8 種: `actor`・`entry`・`service`・`job`・`db` (`round: true`)・`ai`・`unused`・`ext`。
+`kinds` 省略時の既定 8 種: `actor`・`entry`・`service`・`job`・`db` (`round: true`)・`ai`・`unused`・`ext`。種類の `icon` は、その種類の箱にみな出る ([アイコン](#アイコン-icon))。
 
 ## 書き出し枠 (`frame`) と位置揃え
 
@@ -414,7 +554,11 @@ English: [json-format.md](json-format.md)
 - `layers`・`groups`・`nodes`・`edges` それぞれで `id` が空でなく重複しないこと
 - `kind`・`group`・`from`/`to`・`layers` の参照先がすべて定義済みであること
 - レイヤーの `color` が安全な CSS 色であること
-- ノードの `detail` が文字列で、`detailFormat` が `"text"` または `"html"` であること
+- ノードと線の `detail` が文字列で、`detailFormat` が `"text"`・`"html"`・`"code"` のどれかであること
+- `edgeKinds` がオブジェクトのオブジェクトで、色が CSS 色、`line` が `"solid"`・`"dashed"`・`"dotted"`、`width` が 0.5 〜 6、`start` / `end` が決まった印で、線の `kind` がそのキーであること
+- ノードの `badges` が、空でない文字列か、色の正しい `{ "text", "color" }` の配列であること
+- ノードと種類の `icon` が SVG のマークアップか `data:image/…` の URI であること
+- `legend` が `true` か `false` であること
 - `steps` がオブジェクトの配列で、`id` が空でなく重複せず、`title` と `text` が文字列で、`nodes`・`edges` が配列で定義済みの箱と線の `id` を指すこと
 - `layerPos` がオブジェクトで、キーが定義済みのレイヤーの `id` で、箱は `x`・`y`、グループは `x`・`y` (と `w`・`h` は 0 より大きい) の数、線は `pts` が `{ "x", "y" }` の配列であること
 - `layout` が `"lr"`・`"tb"`・`"tree"`・`"keep"` のどれかであり、`"keep"` 時に全座標が揃っていること

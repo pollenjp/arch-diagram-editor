@@ -54,8 +54,10 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | `id` | Recommended | Browser `localStorage` key suffix (`arch-diagram-editor:<id>`). Falls back to `title`, then `default`. |
 | `title` | Recommended | Displayed in page title, header, and Export Diff heading. |
 | `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
-| `kinds` | Optional | Replaces the 8 built-in node kinds (see [Kinds](#kinds)). |
+| `kinds` | Optional | Replaces the 8 built-in node kinds, each of which may carry an icon (see [Kinds](#kinds)). |
+| `edgeKinds` | Optional | Kinds of edges, each with a color, a line, a width and the marks at both ends (see [Edge kinds](#edge-kinds-edgekinds)). |
 | `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
+| `legend` | Optional | `true` or `false`: whether the legend (what the kinds of boxes and lines mean) shows on screen and in exported images. Without it, it shows when the diagram uses edge kinds (see [Legend](#legend-legend)). |
 | `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points that are drawn (not what "Hide" hides) with 30px padding, widened where an edge label would be cut. |
 | `layout` | Optional | `"lr"` (groups as columns, left to right), `"tb"` (groups as rows, top to bottom), `"tree"` (the edges followed from the roots downward) or `"keep"` (use explicit coordinates); see [Layouts](#layouts). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
 | `roots` | Optional | Node `id`s that `"tree"` starts from, in the order the trees stand (see [Layouts](#layouts)). |
@@ -170,7 +172,9 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | `layerPos` | Coordinates for when a layer is shown alone, `{ "<layer id>": { "x", "y" } }` (see [Per-layer positions](#per-layer-positions-layerpos)). |
 | `note` | Optional rationale or memo. |
 | `detail` | Optional description, opened in a panel right of the diagram when the node is clicked (see [Descriptions](#descriptions)). Empty or missing means no description. |
-| `detailFormat` | How `detail` is shown: `"text"` (default) or `"html"`. |
+| `detailFormat` | How `detail` is shown: `"text"` (default), `"html"` or `"code"`. |
+| `icon` | An icon drawn at the left of the box: SVG markup or a `data:image/…` URI (see [Icons](#icons-icon)). Defaults to the icon of the node's kind. |
+| `badges` | Small colored tags along the bottom of the box: strings or `{ "text", "color" }` (see [Badges](#badges-badges)). |
 
 ## Edges
 
@@ -186,6 +190,7 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
   "status": "keep",
   "layers": ["flow"],
   "note": "",
+  "detail": "POST /v1/posts",
   "pts": [{ "x": 360, "y": 140 }, { "x": 420, "y": 140 }]
 }
 ```
@@ -194,32 +199,97 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 - `id`: Defaults to `e<index>`. Used by Export Diff to match edges, and by `steps` to refer to them.
 - `label`: Text drawn beside the line, at a place the editor and the image export pick clear of boxes, other labels and group titles (the place is not stored).
 - `dashed`: Renders as a dashed line for indirect or optional flows.
+- `kind`: Key in `edgeKinds`: the edge's color, line, width and end marks (see [Edge kinds](#edge-kinds-edgekinds)). Without it the edge is drawn as before.
+- `detail` / `detailFormat`: A description, opened right of the diagram when the edge is clicked, as for nodes (see [Descriptions](#descriptions)).
 - `pts`: Optional array of intermediate bend points `[{ "x", "y" }, ...]`.
 - `layerPos`: Bend points for when a layer is shown alone, `{ "<layer id>": { "pts": [{ "x", "y" }, ...] } }` (`[]` for none; see [Per-layer positions](#per-layer-positions-layerpos)).
 
+## Edge kinds (`edgeKinds`)
+
+`edgeKinds` lets lines say what they are: allowed and denied access, a trust (AssumeRole), a policy attached, a two-way link. Each edge picks one with `kind`.
+
+```json
+"edgeKinds": {
+  "allow": { "name": "Allow", "color": "#047857", "dark": "#34d399", "width": 2 },
+  "deny": { "name": "Deny", "color": "#be123c", "dark": "#fb7185", "line": "dashed", "end": "cross" },
+  "trust": { "name": "Trust (AssumeRole)", "color": "#7c3aed", "line": "dashed", "end": "open" },
+  "attach": { "name": "Attached policy", "color": "#64748b", "line": "dotted", "end": "circle" },
+  "peer": { "name": "Two-way", "start": "arrow", "end": "arrow" }
+},
+"edges": [
+  { "id": "e-read", "from": "role", "to": "bucket", "kind": "allow", "label": "s3:GetObject" }
+]
+```
+
+| Field | Description |
+| --- | --- |
+| `name` | Shown in the legend and the side panel (defaults to the key). |
+| `color` | CSS color of the line and its marks (defaults to the color of plain lines). |
+| `dark` | Color in the dark theme (defaults to `color`). Exported images always use `color`. |
+| `line` | `"solid"` (default), `"dashed"` or `"dotted"`. |
+| `width` | Line width from `0.5` to `6` (default `1.5`). |
+| `start` | Mark at the node the edge comes from (default `"none"`). |
+| `end` | Mark at the node the edge points to (default `"arrow"`). |
+
+- **Marks**
+  - `"arrow"`: a filled arrowhead.
+  - `"open"`: an open arrowhead.
+  - `"cross"`: a cross (✕), for something denied or blocked.
+  - `"circle"`: a dot.
+  - `"diamond"`: a filled diamond.
+  - `"bar"`: a bar across the line.
+  - `"none"`: no mark.
+- **No built-in kinds**
+  - A diagram without `edgeKinds` has no edge kinds, and an edge without `kind` is drawn as before (`dashed` still works).
+  - An edge whose `kind` is not in `edgeKinds` fails validation.
+- **How an edge of a kind is drawn**
+  - Its color is the kind's, ahead of the color of its layer.
+  - A selected edge, an edge of a selected node and a status mark (`"new"`, `"change"`, `"remove"`) still take their own colors, and keep the kind's marks.
+  - `"dashed": true` on the edge draws it dashed whatever the kind's `line`.
+  - A dotted line is drawn as round dots at least 2px wide, so that they still read.
+  - The marks are as long as eight times the width, from 12px up to 18px (the longest arrowhead that auto-routing leaves room for).
+- **Auto-route**
+  - A line with a `start` mark keeps a straight run out of the node it comes from, as at its arrowhead end, so that the mark does not sit on a bend.
+  - Edge labels keep clear of that mark too.
+  - Lines of kinds without a `start` mark route as before.
+- **Editing and exports**
+  - Select an edge to choose its kind in the side panel among the diagram's `edgeKinds` (**(none)** takes it away); the kinds themselves are written in the JSON.
+  - Export JSON writes `edgeKinds` as read and `kind` on the edges; Export Image draws the kinds; Export Diff lists added kinds and kind changes.
+
 ## Descriptions
 
-A node can carry a longer description in `detail`, as plain text (default) or as HTML:
+A node or an edge can carry a longer description in `detail`, as plain text (default), as HTML or as code:
 
 ```json
 "nodes": [
   { "id": "api", "label": "api", "kind": "service",
     "detail": "Owns /v1/*.\nRunbook: https://example.com/runbooks/api" },
   { "id": "db", "label": "database", "kind": "db", "detailFormat": "html",
-    "detail": "<h3>Tables</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" }
+    "detail": "<h3>Tables</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul>" },
+  { "id": "role", "label": "app-role", "kind": "service", "detailFormat": "code",
+    "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"*\"}]}" }
+],
+"edges": [
+  { "from": "api", "to": "db", "label": "SQL", "detail": "Read-only replica for reports." }
 ]
 ```
 
 - **Opening and closing**
-  - Nodes with a description show 📄 in their top-left corner.
+  - Nodes with a description show 📄 in their top-left corner, and edges with one show 📄 after their label.
   - Clicking such a node (without dragging it) opens its description in a panel right of the diagram.
+  - Clicking such an edge (its line or its label) opens its description the same way.
   - ✕, `Esc`, a click on empty canvas, or selecting anything else closes the panel.
   - While the focus is inside an HTML description, `Esc` goes to the frame, so click outside it or use ✕.
   - At widths of 760px or less, the panel covers the diagram instead of taking a column.
-  - The side panel edits the description of the selected node (format and text), and **Show description** opens it.
+  - The side panel edits the description of the selected node or edge (format and text), and **Show description** opens it.
 - **`"text"`**
   - The text is shown as it is: line breaks and spaces are kept, and nothing in it is read as HTML.
   - `http://` and `https://` URLs become links that open in a new tab without a referrer.
+- **`"code"`**
+  - The text is shown in monospace, as text (nothing in it is read as HTML).
+  - A text that reads as JSON is shown indented by 2 spaces, with its keys, strings, numbers and `true` / `false` / `null` in colors of their own.
+  - The values `"Allow"` and `"Deny"` of an `"Effect"` key (statements of an IAM policy) take the colors of allowing and denying.
+  - Any other text (YAML, a shell command, JSON with comments) is shown as it is.
 - **`"html"`**
   - The HTML is shown only inside a sandboxed frame (`<iframe sandbox srcdoc>`) and never becomes part of the editor page.
   - The frame gets only `allow-popups` and `allow-popups-to-escape-sandbox`, so that its links can open a new tab: no scripts, no access to the editor (no `allow-same-origin`), no forms, dialogs or downloads, and no navigation of the editor.
@@ -241,7 +311,7 @@ A node can carry a longer description in `detail`, as plain text (default) or as
   - The permission is kept in this browser (`localStorage`) per diagram name and per exact description text (a SHA-256 hash of it).
   - The diagram name is the diagram's `id`, or its `title` when it has no `id`; it comes from the JSON, and diagrams with neither share one name.
   - **Stop scripts** takes the permission back, also in other tabs that show the same description.
-  - Any change to the text (even one character), switching the format or deleting the node makes the permission go away, and Undo does not bring it back.
+  - Any change to the text (even one character), switching the format or deleting the node or edge makes the permission go away, and Undo does not bring it back.
   - Nothing in the diagram JSON can allow scripts: fields such as `"allowScripts": true` are not part of the format and are dropped, and Export JSON never contains a permission.
   - With scripts running, the Content Security Policy still keeps the description itself from loading anything from the network (`fetch`, `XMLHttpRequest`, WebSocket, images, fonts, scripts, stylesheets, workers, forms); only inline scripts run (no `src`, no `eval`).
   - `<script src>`, import maps, speculation rules and `<noscript>` are removed even then, `javascript:` links do not work (a sandboxed frame ignores them), forms are not submitted, and `alert()`, `confirm()` and `prompt()` do nothing: use button click handlers and `input` events.
@@ -255,9 +325,79 @@ A node can carry a longer description in `detail`, as plain text (default) or as
   - Run scripts only in descriptions you trust.
   - Export Image and Export Diff never run scripts: images leave descriptions out, and Export Diff only names description changes.
 - **Exports**
-  - Export JSON and Load JSON keep `detail` and `detailFormat` (the default `"text"` is left out).
-  - Export Image (SVG / PNG) leaves descriptions and the 📄 mark out.
+  - Export JSON and Load JSON keep `detail` and `detailFormat` of nodes and edges (the default `"text"` is left out).
+  - Export Image (SVG / PNG) leaves descriptions and the 📄 marks out.
   - Export Diff names added, removed and changed descriptions (and format changes) without quoting them.
+
+## Badges (`badges`)
+
+`badges` puts small colored tags on a box, for what is worth seeing at a glance: encrypted, public, MFA.
+
+```json
+"nodes": [
+  { "id": "bucket", "label": "bucket", "kind": "db",
+    "badges": ["SSE-KMS", { "text": "Public", "color": "#dc2626" }, { "text": "Versioned", "color": "#fde68a" }] }
+]
+```
+
+- **Values**
+  - Each badge is a string, or `{ "text", "color" }` with a CSS color (default `#475569`).
+  - A badge without text fails validation.
+- **Drawing**
+  - Badges go along the bottom inside the box, in the order written, centered (right of the layer dots).
+  - Badges that do not fit in one row go on in a row above, and the text of the box moves up above them.
+  - The text of a badge is white or dark, whichever contrasts more with its color.
+- **Editing and exports**
+  - The side panel edits a node's badges as one line separated by commas; a badge that the node had keeps its color, and a new one gets the default color.
+  - Export JSON, Export Image and Export Diff keep, draw and list them.
+
+## Icons (`icon`)
+
+`icon` draws a small picture at the left of a box. Give one to a kind in `kinds` (every node of that kind shows it), or to a node (which wins over its kind's).
+
+```json
+"kinds": {
+  "store": { "name": "Storage", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
+},
+"nodes": [
+  { "id": "role", "label": "app-role", "kind": "service", "icon": "data:image/png;base64,iVBORw0KGgo…" }
+]
+```
+
+- **Values**
+  - SVG markup that starts with `<svg` (after an optional XML declaration and comments) and ends with `</svg>`.
+  - Or a `data:` URI of an image: `data:image/svg+xml`, `png`, `jpeg`, `gif` or `webp`.
+  - Anything else fails validation, a URL of another site or a relative path too: the editor never loads an icon from anywhere.
+- **Drawing**
+  - An icon is drawn only as an image (`<image href="data:…">`): its markup never becomes part of the editor page.
+  - As an image it runs no scripts and loads nothing from the network: what an SVG icon points at (other images, fonts, style sheets) is not fetched.
+  - It sits at the left of the box, vertically centered, up to 28px (less in a low box), and the text, the badges and the 📄 💬 marks move right of it.
+  - An SVG without `xmlns` gets it, so that it draws as an image.
+- **Editing and exports**
+  - Icons are written in the JSON (the editor does not edit them).
+  - Export JSON keeps them, Export Image draws them (PNG too), and Export Diff names added, removed and changed icons of nodes.
+  - Neither the editor nor its samples carry the icons of any vendor: use icons whose terms let you, or draw your own.
+
+## Legend (`legend`)
+
+The legend tells what the kinds of boxes and lines of a diagram mean.
+
+- **What it lists**
+  - The node kinds, the edge kinds, the layers with a color and the status marks (new, change, remove) of what the view draws, in that order.
+  - Kinds nobody uses and items the layer filter hides are left out.
+- **When it shows**
+  - `"legend": true` shows it and `"legend": false` hides it by default.
+  - Without `legend`, it shows when the diagram uses edge kinds (their colors and marks need a key), so every diagram without them looks and exports as before.
+- **On screen**
+  - The legend floats over the bottom-right corner of the canvas.
+  - **Legend** in the toolbar (and ✕ on the legend) shows and hides it, and this browser remembers the choice for the diagram.
+- **In images**
+  - The legend goes below the drawing, at its right, and the image grows by it; `frame` stays the frame of the drawing.
+  - Export Image has **Include the legend**, which starts as the legend on screen.
+  - `scripts/export.sh --legend` and `--no-legend` (`export.ps1 -Legend` and `-NoLegend`) draw it or leave it out; without either, as the diagram says.
+  - Images to compare (`--align`, `--compare`, `--gif`; `-Align`, `-Compare`) leave it out unless `--legend` asks for it, so that they keep the size of their frame (`--align` measures the drawing alone).
+- **Export JSON**
+  - Writes `legend` when the JSON has it.
 
 ## Layers
 
@@ -394,11 +534,11 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
 ```json
 "kinds": {
   "svc": { "name": "Service", "color": "#e0eaff", "dark": "#1e3157" },
-  "store": { "name": "Storage", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
+  "store": { "name": "Storage", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
 }
 ```
 
-Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db` (`round: true`), `ai`, `unused`, `ext`.
+Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db` (`round: true`), `ai`, `unused`, `ext`. A kind's `icon` is drawn on every node of that kind (see [Icons](#icons-icon)).
 
 ## Frame & Aligned Exports
 
@@ -414,7 +554,11 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Non-empty, unique `id`s across `layers`, `groups`, `nodes`, and `edges`
 - Known `kind`, `group`, `from`/`to`, and `layers` references
 - Valid CSS color values for layer `color`
-- Node `detail` is a string and `detailFormat` is `"text"` or `"html"`
+- Node and edge `detail` is a string and `detailFormat` is `"text"`, `"html"` or `"code"`
+- `edgeKinds` is an object of objects with valid colors, `line` `"solid"`, `"dashed"` or `"dotted"`, `width` from 0.5 to 6 and `start` / `end` marks, and edge `kind`s are keys of it
+- Node `badges` is an array of non-empty strings or `{ "text", "color" }` with a valid color
+- Node and kind `icon` is SVG markup or a `data:image/…` URI
+- `legend` is `true` or `false`
 - `steps` is an array of objects with non-empty, unique `id`s, string `title` and `text`, and `nodes` / `edges` arrays that refer to existing node and edge `id`s
 - `layerPos` is an object whose keys are defined layer `id`s, with numbers `x` / `y` on nodes, numbers `x` / `y` (and `w` / `h` greater than 0) on groups, and a `pts` array of `{ "x", "y" }` on edges
 - Valid `layout` (`"lr"`, `"tb"`, `"tree"` or `"keep"`) and coordinates when `layout: "keep"`
