@@ -9,8 +9,8 @@
 # A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
 # without it, or with another one, gets it once even when nothing else changes.
 # -Legend draws the legend (the kinds of boxes and lines the image shows) below the drawing, -NoLegend leaves it out;
-# without either, as the diagram says ("legend", or else whether it uses edge kinds), except with -Align and -Compare,
-# which leave it out so that the images keep the same size. -Align measures the drawing alone.
+# without either, as the diagram says ("legend", or else whether it uses edge kinds or group kinds), except with -Align
+# and -Compare, which leave it out so that the images keep the same size. -Align measures the drawing alone.
 #
 # Saved with UTF-8 BOM (EF BB BF) for Windows PowerShell 5.1 compatibility.
 param(

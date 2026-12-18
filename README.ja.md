@@ -266,7 +266,7 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
 - **`editor`** — `--align` と `--write-json` が書き戻す JSON の先頭には、「JSON を出す」と同じく [`editor`](docs/json-format.ja.md#エディタ-editor) が入ります。
   - `editor` の無い JSON・ほかの値を持つ JSON には、ほかに変わる所が無くても 1 回だけ書きます。
 - **`--legend` / `--no-legend`（`-Legend` / `-NoLegend`）** — 画像の下に[凡例](docs/json-format.ja.md#凡例-legend)を描く・描かないを決めます。
-  - どちらも無ければ、図に `"legend": true` があるか、`legend` が無くて線の種類を使う図のときに凡例を描きます。
+  - どちらも無ければ、図に `"legend": true` があるか、`legend` が無くて線の種類か境界の種類を使う図のときに凡例を描きます。
   - 画像は凡例の分だけ広がります。見比べる画像（`--align`・`--compare`・`--gif`）には、`--legend` が無ければ描きません（枠の大きさのままにするため）。
 - **`--hidden hide`** — 隠した箱・グループ・線は、画像の範囲に入りません。
   - `--layers` にレイヤーを 1 つだけ渡すと、そのレイヤーの配置（[`layerPos`](docs/json-format.ja.md#レイヤーごとの配置-layerpos)）で描き、グループの枠を見えている箱に合わせて縮めます。

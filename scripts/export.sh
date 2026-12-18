@@ -14,8 +14,8 @@
 # A JSON written back starts with "editor" (the editor's name, repository and license), as Export JSON does; a JSON
 # without it, or with another one, gets it once even when nothing else changes.
 # --legend draws the legend (the kinds of boxes and lines the image shows) below the drawing, --no-legend leaves it out;
-# without either, as the diagram says ("legend", or else whether it uses edge kinds), except with --align, --compare and
-# --gif, which leave it out so that the images keep the same size. --align measures the drawing alone.
+# without either, as the diagram says ("legend", or else whether it uses edge kinds or group kinds), except with --align,
+# --compare and --gif, which leave it out so that the images keep the same size. --align measures the drawing alone.
 set -eu -o pipefail
 
 usage() {

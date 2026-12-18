@@ -5345,8 +5345,8 @@ let hashLoad=openFromHash();
 // positions of a layer shown alone, groups fitted with hide); route runs Auto-route in that view first, and write hands
 // back the diagram JSON with the routed bends ("json", with "changed" naming what changed) for the script to save. A JSON
 // handed back (also the frame of --align) starts with "editor", as Export JSON does. legend draws the legend below the
-// drawing (1) or not (0); without it, as the diagram says ("legend", or else whether it uses edge kinds). "frame" is the
-// frame of the drawing, "size" the size of the PNG (with the legend, if any).
+// drawing (1) or not (0); without it, as the diagram says ("legend", or else whether it uses edge kinds or group kinds).
+// "frame" is the frame of the drawing, "size" the size of the PNG (with the legend, if any).
 (()=>{
   const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
   const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});

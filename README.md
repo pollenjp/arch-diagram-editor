@@ -266,7 +266,7 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
 - **`editor`** — The JSON that `--align` or `--write-json` writes back starts with [`editor`](docs/json-format.md#editor-editor), as Export JSON does.
   - A JSON without it, or with another one, gets it once, even when nothing else changes.
 - **`--legend` / `--no-legend` (`-Legend` / `-NoLegend`)** — Draws the [legend](docs/json-format.md#legend-legend) below the image, or leaves it out.
-  - Without either, the image has a legend when the diagram says `"legend": true`, or else when it uses edge kinds.
+  - Without either, the image has a legend when the diagram says `"legend": true`, or else when it uses edge kinds or group kinds.
   - The image grows by the legend. Images to compare (`--align`, `--compare`, `--gif`) have none unless `--legend` asks for it, so that they keep the size of their frame.
 - **`--hidden hide`** — Hidden nodes, groups and edges take no room in the image.
   - With exactly one layer in `--layers`, the image is drawn with that layer's positions ([`layerPos`](docs/json-format.md#per-layer-positions-layerpos)) and group frames shrink to the nodes they show.
