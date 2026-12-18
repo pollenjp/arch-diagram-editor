@@ -4,7 +4,7 @@
 # Full test suite for arch-diagram-editor:
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
 #   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, fold, foldSaved, foldSteps, foldPhone, steps, stepsHash,
-#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, compare, comparePhone)
+#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, nested, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
 # - Icons: no network traffic from an icon that reaches for other hosts (Chromium NetLog)
@@ -338,6 +338,13 @@ else
   echo "not ok - An icon reached: ${icon_leaks:-(no NetLog)}"
   failed=$((failed + 1))
 fi
+
+# 9i. Nested groups (groups[].parent for the layouts, nesting read from the positions) and group kinds (groupKinds,
+#     groups[].kind): scripts/fixtures/nested.json, also as window.__nested to load it again with the other layouts.
+nested_js=$(<"${fixtures}/nested.json")
+"${build}" "${fixtures}/nested.json" "${work}/nested.html" >/dev/null
+inject "${work}/nested.html" nested "window.__nested=${nested_js//</\\u003c};"
+run_page nested "${work}/nested.html" "?lang=ja"
 
 # 10. Headless export CLI tests
 echo "## export"

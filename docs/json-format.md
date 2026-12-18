@@ -10,6 +10,7 @@ Examples live in [`examples/`](../examples/):
 - `webapp-steps.json` — One photo upload walked through in 6 steps (`steps`)
 - `webapp-layer-pos.json` — A diagram with positions of its own for when the layer "非同期の処理" (background jobs) is shown alone (`layerPos`)
 - `network-site.json` — The network of a site laid out as a tree (`layout: "tree"`, `roots`), with VLANs as groups and the physical wiring and what a VPN reaches as layers
+- `aws-iam.json` — A fictional AWS account: account › region › VPC › availability zone › subnet as nested groups of kinds (`parent`, `groupKinds`), IAM trust, allow and deny as kinds of lines and layers, IAM policies as code descriptions, and the steps from AssumeRole to reading S3
 
 The **Samples** dropdown of the editor lists them all: the page carries `webapp.json` and reads the others from GitHub when chosen (see the [README](../README.md#samples)).
 
@@ -57,7 +58,8 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | `kinds` | Optional | Replaces the 8 built-in node kinds, each of which may carry an icon (see [Kinds](#kinds)). |
 | `edgeKinds` | Optional | Kinds of edges, each with a color, a line, a width and the marks at both ends (see [Edge kinds](#edge-kinds-edgekinds)). |
 | `layers` | Optional | Array of layer definitions `[{ "id", "label", "color"? }]` (see [Layers](#layers)). |
-| `legend` | Optional | `true` or `false`: whether the legend (what the kinds of boxes and lines mean) shows on screen and in exported images. Without it, it shows when the diagram uses edge kinds (see [Legend](#legend-legend)). |
+| `groupKinds` | Optional | Kinds of groups (boundaries such as an account, a region or a network), each with the color of its frame, a fill, a line and an icon (see [Group kinds](#group-kinds-groupkinds)). |
+| `legend` | Optional | `true` or `false`: whether the legend (what the kinds of boxes and lines mean) shows on screen and in exported images. Without it, it shows when the diagram uses edge kinds or group kinds (see [Legend](#legend-legend)). |
 | `frame` | Optional | Export bounding box `{ "x", "y", "w", "h" }` (`w > 0`, `h > 0`), by default the bounding box of the boxes, groups and bend points that are drawn (not what "Hide" hides) with 30px padding, widened where an edge label would be cut. |
 | `layout` | Optional | `"lr"` (groups as columns, left to right), `"tb"` (groups as rows, top to bottom), `"tree"` (the edges followed from the roots downward) or `"keep"` (use explicit coordinates); see [Layouts](#layouts). Defaults to `"keep"` if all nodes and groups have `x` and `y`, otherwise `"lr"`. |
 | `roots` | Optional | Node `id`s that `"tree"` starts from, in the order the trees stand (see [Layouts](#layouts)). |
@@ -129,6 +131,12 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
   - A group is laid out as one block: its nodes make a small tree of their own inside it.
   - The groups and nodes that hang from the nodes of a block go below it, in the order of the nodes they hang from (left to right).
   - So groups never overlap, and an edge between two blocks may go up.
+- **Nested groups**
+  - A group with `parent` goes inside that group (see [Nested groups](#nested-groups)); the layouts above then lay out each group from the innermost out.
+  - `"lr"`: inside a group, its inner groups go as columns from left to right (as high as the highest of them), and its own nodes in a column before them when an edge goes from them into the inner groups (where the flow comes in), else after them.
+  - `"tb"`: the same from top to bottom: the inner groups as rows (as wide as the widest), its own nodes in a row above them or below them.
+  - `"tree"`: inside a group, its own nodes and inner groups are the blocks of a small tree, each hanging from the block that holds the parent of its first node.
+  - The groups and nodes of the diagram itself go as without nesting, and a diagram without `parent` lays out as before.
 - **Group titles with `"tb"` and `"tree"`**
   - The top row inside a group starts right of the group's title, so that the edges coming down into it do not cross the title.
 - **`direction`**
@@ -140,6 +148,7 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 - **In the editor**
   - **Layout L→R**, **Layout T→B** and **Layout Tree** lay out the diagram on screen the same way, so a node can be moved and the diagram laid out again.
   - They take the nodes and groups in reading order (top to bottom, left to right), each node in the smallest group it sits in, and Layout Tree takes the diagram's `roots`.
+  - A group that sits inside another on screen stays inside it (the nesting on screen takes the place of `parent`).
   - Layout T→B and Layout Tree set the diagram's direction to `"tb"`, and Layout L→R sets it back to `"lr"` (`Ctrl+Z` undoes both).
   - While one layer is shown alone, they arrange only what the view shows, into that layer's positions (see [Per-layer positions](#per-layer-positions-layerpos)), and Layout Tree follows the edges that the view shows.
 - **Bends**
@@ -155,6 +164,29 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | `x`, `y`, `w`, `h` | Coordinates and dimensions (required when `layout: "keep"`). |
 | `note` | Optional note included in Export Diff. |
 | `layerPos` | Coordinates and dimensions for when a layer is shown alone, `{ "<layer id>": { "x", "y", "w", "h" } }` (see [Per-layer positions](#per-layer-positions-layerpos)). |
+| `parent` | Optional `id` of the group this group goes in, for the automatic layouts (see [Nested groups](#nested-groups)). |
+| `kind` | Optional key of `groupKinds`: the look of the group's frame (see [Group kinds](#group-kinds-groupkinds)). |
+
+### Nested groups
+
+Groups can sit inside groups, as an AWS account holds a region, a region a VPC, and a VPC its availability zones and subnets.
+
+- **In the JSON**
+  - `parent` names the outer group; with `layout` `"lr"`, `"tb"` or `"tree"` the layout puts the group inside it (see [Layouts](#layouts)).
+  - `parent` must name another group, and following it must not come back to the group.
+  - Like a node's `group`, `parent` is read only for the layout: Export JSON writes the coordinates instead, and a diagram with `"layout": "keep"` nests by its coordinates.
+- **What sits in what**
+  - A group sits in another when its whole rect lies within the other's; its outer group is the smallest such group.
+  - A node belongs to the smallest group its center lies in, as before.
+- **In the editor**
+  - Outer groups are drawn first, so that no group is drawn over the groups in it; a diagram without nesting draws its groups in the order of `groups`, as before.
+  - Dragging a group by its header moves the groups inside it with it (and the nodes and bends inside, as before).
+  - **G** with nodes selected makes the new group inside the innermost group that holds them all, around the selected nodes and around whole the groups in that one that hold a selected node; the groups around it grow when it does not fit in them with their margins (30px at the sides, 40px above, 25px below).
+- **Export Diff**
+  - In a diagram with nested groups, where a node sits is written as the path of its groups (`account › region › VPC`), an added group says where it sits, a group that moved into another group (or out) says so, and **Groups After Changes** lists each group indented under its outer group with the nodes right in it.
+  - A diagram without nesting reads as before.
+- **Per-layer positions**
+  - `parent` lays out only the shared positions; what sits in what in a layer's positions (`layerPos`) goes by those positions, and the Layout buttons in a single-layer view keep the nesting that the view shows.
 
 ## Nodes
 
@@ -255,6 +287,42 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 - **Editing and exports**
   - Select an edge to choose its kind in the side panel among the diagram's `edgeKinds` (**(none)** takes it away); the kinds themselves are written in the JSON.
   - Export JSON writes `edgeKinds` as read and `kind` on the edges; Export Image draws the kinds; Export Diff lists added kinds and kind changes.
+
+## Group kinds (`groupKinds`)
+
+`groupKinds` gives groups the look of the boundaries they stand for, so that an account, a region, a network, a zone and a subnet read apart at a glance. There are no built-in kinds: a group without one is drawn as before.
+
+```json
+{
+  "groupKinds": {
+    "account": { "name": "AWS account", "color": "#be185d", "line": "solid", "icon": "<svg viewBox='0 0 16 16'>…</svg>" },
+    "vpc": { "name": "VPC", "color": "#7c3aed", "dark": "#a78bfa", "fill": "#faf5ff", "fillDark": "#1f1633", "line": "solid" },
+    "subnet": { "name": "Subnet", "color": "#15803d", "fill": "#f0fdf4", "line": "dotted" }
+  },
+  "groups": [
+    { "id": "acct", "label": "example-prod (111122223333)", "kind": "account" },
+    { "id": "vpc", "label": "example-vpc", "kind": "vpc", "parent": "acct" },
+    { "id": "pub", "label": "public-a", "kind": "subnet", "parent": "vpc" }
+  ]
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `name` | The name in the legend and the side panel (default: the key). |
+| `color` | The color of the frame, the header and the title. |
+| `dark` | `color` for the dark theme (default: `color`). |
+| `fill` | The fill inside the frame (default: the fill of a group). |
+| `fillDark` | `fill` for the dark theme (default: the dark theme's fill of a group, so that a light `fill` does not glare). |
+| `line` | `"solid"`, `"dashed"` (default, as a group without a kind) or `"dotted"`. |
+| `icon` | An icon at the top left, left of the title: SVG markup or a `data:image/…` URI, drawn only as an image, as the icons of nodes (see [Icons](#icons-icon)). |
+
+- **In the editor**
+  - The side panel of a group picks its kind (or none).
+  - A selected group keeps the accent color on its frame.
+  - The legend lists the group kinds that the view draws.
+- **Layouts and labels**
+  - A kind with an icon widens the room that the layouts leave for the group's title, and edge labels keep clear of the icon as of the title.
 
 ## Descriptions
 
@@ -383,11 +451,11 @@ A node or an edge can carry a longer description in `detail`, as plain text (def
 The legend tells what the kinds of boxes and lines of a diagram mean.
 
 - **What it lists**
-  - The node kinds, the edge kinds, the layers with a color and the status marks (new, change, remove) of what the view draws, in that order.
+  - The group kinds, the node kinds, the edge kinds, the layers with a color and the status marks (new, change, remove) of what the view draws, in that order.
   - Kinds nobody uses and items the layer filter hides are left out.
 - **When it shows**
   - `"legend": true` shows it and `"legend": false` hides it by default.
-  - Without `legend`, it shows when the diagram uses edge kinds (their colors and marks need a key), so every diagram without them looks and exports as before.
+  - Without `legend`, it shows when the diagram uses edge kinds or group kinds (their colors and marks need a key), so every diagram without them looks and exports as before.
 - **On screen**
   - The legend floats over the bottom-right corner of the canvas.
   - **Legend** in the toolbar (and ✕ on the legend) shows and hides it, and this browser remembers the choice for the diagram.
@@ -559,6 +627,8 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Node `badges` is an array of non-empty strings or `{ "text", "color" }` with a valid color
 - Node and kind `icon` is SVG markup or a `data:image/…` URI
 - `legend` is `true` or `false`
+- `groupKinds` is an object of objects with valid colors, `line` `"solid"`, `"dashed"` or `"dotted"` and an `icon` as above, and group `kind`s are keys of it
+- Group `parent` names another existing group, and following `parent` never comes back to the group
 - `steps` is an array of objects with non-empty, unique `id`s, string `title` and `text`, and `nodes` / `edges` arrays that refer to existing node and edge `id`s
 - `layerPos` is an object whose keys are defined layer `id`s, with numbers `x` / `y` on nodes, numbers `x` / `y` (and `w` / `h` greater than 0) on groups, and a `pts` array of `{ "x", "y" }` on edges
 - Valid `layout` (`"lr"`, `"tb"`, `"tree"` or `"keep"`) and coordinates when `layout: "keep"`

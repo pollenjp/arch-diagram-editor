@@ -635,8 +635,8 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 8 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['ecommerce-layers', 'label-column', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
+    eq('検査する図: examples の 9 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['aws-iam', 'ecommerce-layers', 'label-column', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -980,7 +980,7 @@
       ['system', false, 'light dark', 'system', ['system']]);
 
     // 3. Sample switcher
-    eq('Sample dropdown has 8 samples + placeholder', selSample.options.length, 9);
+    eq('Sample dropdown has 9 samples + placeholder', selSample.options.length, 10);
     eq('A sample without steps hides the step bar', document.getElementById('stepBar').hidden, true);
     await pick('webapp-steps');
     eq('Switching to webapp-steps shows its 6 steps in the step bar, at the whole diagram',
@@ -2842,7 +2842,7 @@
     const nb = id => nodeById(id), below = (a, b) => a.y + a.h <= b.y;
     eq('Opening the page asks nothing from the network', calls.length, 0);
     eq('The dropdown lists the samples, the default first', [...sel.options].map(o => o.value),
-      ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site']);
+      ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site', 'aws-iam']);
     eq('…which are the files of examples/', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
     eq('Every sample starts with "editor" as Export JSON writes it, the one the page carries too',
       [...Object.entries(window.__examples || {}), ['webapp (page)', SAMPLES[0].data]].filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
@@ -2884,7 +2884,7 @@
     eq('Every request went to examples/ of this repository on raw.githubusercontent.com', calls.filter(c => !c.url.startsWith(RAWS)).map(c => c.url), []);
 
     setLang('en');
-    eq('The names of the samples follow the language', [...sel.options].slice(-2).map(o => o.textContent), ['E-Commerce Platform (4 Layers)', 'Site Network (Tree Layout)']);
+    eq('The names of the samples follow the language', [...sel.options].slice(-2).map(o => o.textContent), ['Site Network (Tree Layout)', 'AWS Account and IAM Permissions (Nested Boundaries)']);
     ok('The LOCAL ONLY tooltip says that choosing a sample reads a file from GitHub (en and ja)',
       I18N.en.safeBody.includes('choose a sample') && I18N.en.safeBody.includes('raw.githubusercontent.com') && I18N.ja.safeBody.includes('見本を選んだとき') && I18N.ja.safeBody.includes('raw.githubusercontent.com'),
       I18N.en.safeBody);
@@ -3543,7 +3543,159 @@
     eq('見本の図も自動配線の後、直交で箱を貫通しない', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive };
+  // Nested groups (groups[].parent for the layouts, nesting read from the positions) and group kinds (groupKinds,
+  // groups[].kind) (scripts/fixtures/nested.json, also as window.__nested to load it again with other layouts).
+  async function nested() {
+    setLang('ja');
+    const g = id => S.groups.find(x => x.id === id), n = id => nodeById(id);
+    const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    const parents = () => { const p = groupParents(S.groups); return Object.fromEntries(S.groups.map(x => [x.id, p.get(x.id) ? p.get(x.id).id : null])); };
+    const homes = () => Object.fromEntries(S.nodes.map(x => { const c = containing(x, S); return [x.id, c ? c.id : null]; }));
+    const WANT = { acct: null, reg: 'acct', vpc: 'reg', pub: 'vpc', priv: 'vpc', iam: 'acct' };
+    const HOME = { user: null, alb: 'pub', app: 'priv', db: 'priv', s3: 'reg', role: 'iam' };
+    // Every group below the title of its outer group, groups with the same outer group apart, and no two nodes on each other.
+    const tidyNest = () => {
+      const p = groupParents(S.groups), bad = [];
+      S.groups.forEach(x => { const o = p.get(x.id); if (o && x.y < o.y + 28) bad.push('title:' + x.id); });
+      S.groups.forEach((a, i) => S.groups.forEach((b, j) => { if (j > i && p.get(a.id) === p.get(b.id) && !apart(a, b)) bad.push(a.id + '/' + b.id); }));
+      S.nodes.forEach((a, i) => S.nodes.forEach((b, j) => { if (j > i && !apart(a, b)) bad.push(a.id + '/' + b.id); }));
+      return bad;
+    };
+    const gEl = id => document.querySelector(`#cv .ghead[data-g="${id}"]`).parentNode;
+    const body = id => gEl(id).querySelector('rect.gbody'), titleOf = id => gEl(id).querySelector('text');
+    const head = id => toClient(g(id).x + g(id).w / 2, g(id).y + 12);
+    const undo = () => { blur(); key('z', { ctrl: true }); };
+    const load = layout => { loadDocument({ ...clone(window.__nested), layout }, { mode: 'new', restoreSaved: false }); fit(); };
+
+    // 1. Reading and the layouts
+    eq('入れ子: parent は自動配置にだけ使い、状態には残さない', S.groups.filter(x => 'parent' in x).map(x => x.id), []);
+    eq('境界の種類を読む (グループの kind)', S.groups.map(x => x.kind || null), ['account', 'region', 'vpc', 'subnet', 'subnet', null]);
+    for (const layout of ['lr', 'tb', 'tree']) {
+      if (layout !== 'lr') load(layout);
+      eq(`${layout}: parent のとおりに入れ子になる`, parents(), WANT);
+      eq(`${layout}: 箱はそれぞれのグループに入る`, homes(), HOME);
+      eq(`${layout}: 外の枠の題の下に入り、兄弟の枠と箱は重ならない`, tidyNest(), []);
+      if (layout === 'tb') {
+        const mid = (o, c) => Math.abs((o.x - c.x) - (c.x + c.w - o.x - o.w)) <= 1;
+        eq('tb: 隣の枠の幅にそろえて広げた枠でも、箱は真ん中', [mid(n('alb'), g('pub')), mid(n('role'), g('iam'))], [true, true]);
+      }
+    }
+    load('lr');
+    const flat = { ...clone(window.__nested), groupKinds: undefined, groups: window.__nested.groups.map(({ parent, kind, ...x }) => x) };
+    loadDocument(flat, { mode: 'new', restoreSaved: false });
+    eq('parent の無い図は前と同じ並べ方 (グループは横に並ぶ)', [parents(), S.groups.every(x => x.y === 20)], [Object.fromEntries(S.groups.map(x => [x.id, null])), true]);
+    load('lr');
+
+    // 2. Errors
+    const errsOf = d => { try { const errs = [], k = makeKinds(d.kinds, errs), ek = makeEdgeKinds(d.edgeKinds, errs), gk = makeGroupKinds(d.groupKinds, errs); normalize(d, k, { edgeKinds: ek, groupKinds: gk, errs }); return []; } catch (x) { return [].concat(x); } };
+    const errHas = (name, d, part) => { const es = errsOf(d); ok(name, es.some(m => m.includes(part)), es.join(' / ')); };
+    const N = [{ id: 'a' }];
+    errHas('知らない parent は誤り', { nodes: N, groups: [{ id: 'g', parent: 'x' }] }, 'グループ「g」の parent「x」は groups にありません');
+    errHas('自分を parent にするのは誤り', { nodes: N, groups: [{ id: 'g', parent: 'g' }] }, 'グループ「g」の parent が自分自身です');
+    errHas('parent の輪は誤り', { nodes: N, groups: [{ id: 'g', parent: 'h' }, { id: 'h', parent: 'g' }] }, 'グループ「g」の parent をたどると自分に戻ります');
+    errHas('知らない境界の種類は誤り', { nodes: N, groups: [{ id: 'g', kind: 'zone' }], groupKinds: { vpc: {} } }, 'グループ「g」の種類「zone」は groupKinds にありません (使える種類: vpc)');
+    errHas('groupKinds はオブジェクト', { nodes: N, groupKinds: [] }, 'groupKinds (境界の種類) は');
+    errHas('境界の種類もオブジェクト', { nodes: N, groupKinds: { a: 1 } }, '境界の種類「a」は { … } のオブジェクト');
+    errHas('境界の種類の色', { nodes: N, groupKinds: { a: { fill: 'url(#a)' } } }, '境界の種類「a」の fill「url(#a)」が色として読めません');
+    errHas('境界の種類の線種', { nodes: N, groupKinds: { a: { line: 'wavy' } } }, '境界の種類「a」の line は');
+    errHas('境界の種類のアイコンも SVG か data: だけ', { nodes: N, groupKinds: { a: { icon: 'https://icons.example.com/a.svg' } } }, '境界の種類「a」の icon は');
+    eq('座標で置く図 (keep) の parent は確かめるだけ', errsOf({ layout: 'keep', nodes: [{ id: 'a', x: 0, y: 0 }], groups: [{ id: 'g', x: 0, y: 0, parent: 'h' }, { id: 'h', x: 0, y: 0 }] }), []);
+
+    // 3. Drawing: outer groups first; the frames, fills, lines, titles and icons of the kinds
+    const order = [...document.querySelectorAll('#cv .ghead')].map(h => h.dataset.g);
+    ok('外の枠から順に描く', ['acct', 'reg', 'vpc', 'pub'].every((id, i, a) => !i || order.indexOf(a[i - 1]) < order.indexOf(id)) && order.indexOf('vpc') < order.indexOf('priv') && order.indexOf('acct') < order.indexOf('iam'), order.join(','));
+    eq('種類の枠: 色・太さ・線種・塗り (種類の無い枠は今のまま)', ['acct', 'reg', 'vpc', 'pub', 'iam'].map(id => body(id).getAttribute('style')),
+      ['stroke:#be185d;stroke-width:1.5;stroke-dasharray:none', 'stroke:#0369a1;stroke-width:1.5;stroke-dasharray:4 3', 'stroke:#6d28d9;stroke-width:1.5;stroke-dasharray:none;fill:#f5f3ff',
+        'stroke:#4d7c0f;stroke-width:2;stroke-dasharray:0 3.5;stroke-linecap:round;fill:#f7fee7', null]);
+    const icon = gEl('acct').querySelector('image.gicon');
+    eq('種類のアイコンは左上に画像で描き、題はその右へ', [!!icon && icon.getAttribute('href').startsWith('data:image/svg+xml'), +titleOf('acct').getAttribute('x') - g('acct').x, +titleOf('reg').getAttribute('x') - g('reg').x, !!gEl('reg').querySelector('image')],
+      [true, 30, 10, false]);
+    eq('題の色も種類の色', [titleOf('vpc').getAttribute('style'), titleOf('iam').getAttribute('style')], ['fill:#6d28d9', null]);
+    ok('アイコンの分だけ、題の幅も広く測る', groupTitleW(g('acct')) >= groupTitleW({ label: g('acct').label }) + GICON, String(groupTitleW(g('acct'))));
+    setTheme('dark');
+    eq('暗い表示: dark と fillDark (fillDark の無い種類は、表示の既定の塗り)', [body('vpc').getAttribute('style'), body('pub').getAttribute('style')],
+      ['stroke:#a78bfa;stroke-width:1.5;stroke-dasharray:none;fill:#1e1633', 'stroke:#4d7c0f;stroke-width:2;stroke-dasharray:0 3.5;stroke-linecap:round']);
+    setTheme('system');
+    const svg = new DOMParser().parseFromString(imageSvg(S, contentBox(S)), 'image/svg+xml'), rects = [...svg.querySelectorAll('g.grp')].map(x => x.querySelector('rect'));
+    eq('画像も外の枠から、種類の色・線種・塗りで描く', [svg.querySelector('parsererror'), rects.map(r => [r.getAttribute('stroke'), r.getAttribute('stroke-dasharray'), r.getAttribute('fill')])],
+      [null, [['#be185d', null, '#f8fafc'], ['#0369a1', '4 3', '#f8fafc'], ['#94a3b8', '4 3', '#f8fafc'], ['#6d28d9', null, '#f5f3ff'], ['#4d7c0f', '0 3.5', '#f7fee7'], ['#4d7c0f', '0 3.5', '#f7fee7']]]);
+    eq('画像のアイコンと題', [svg.querySelectorAll('g.grp image').length, +svg.querySelector('g.grp text').getAttribute('x') - g('acct').x], [1, 30]);
+
+    // 4. The legend and the side panel
+    eq('境界の種類を使う図は凡例を既定で出し、描いた種類だけ並べる', [legendOn(), legendItems(S, curLv()).filter(i => i.t === 'g').map(i => i.name)], [true, ['アカウント', 'リージョン', 'VPC', 'サブネット']]);
+    fresh(); press(head('vpc'));
+    eq('選んだ枠は強調の色 (種類の色で上書きしない)', [sel, body('vpc').getAttribute('style')], [{ t: 'g', id: 'vpc' }, 'stroke-dasharray:none;fill:#f5f3ff']);
+    const kindSel = panel.querySelector('select[data-f="kind"]');
+    eq('横の欄で境界の種類を選べる', [!!kindSel && [...kindSel.options].map(o => o.value), kindSel && kindSel.value], [['', 'account', 'region', 'vpc', 'subnet', 'unused'], 'vpc']);
+    kindSel.focus(); kindSel.value = 'region'; kindSel.dispatchEvent(new Event('change', { bubbles: true }));
+    const kindSel2 = panel.querySelector('select[data-f="kind"]');
+    blur(); kindSel2.focus(); kindSel2.value = ''; kindSel2.dispatchEvent(new Event('change', { bubbles: true }));
+    eq('(なし) で kind を外す', ['kind' in g('vpc'), body('vpc').getAttribute('style')], [false, null]);
+    undo();
+    eq('Ctrl+Z で戻る', g('vpc').kind, 'region');
+    undo();
+    eq('…もう一度で元の種類', g('vpc').kind, 'vpc');
+    esc();
+
+    // 5. Dragging a group takes the groups and nodes in it along
+    const before = Object.fromEntries([...S.groups, ...S.nodes].map(o => [o.id, [o.x, o.y]]));
+    const moved = id => { const o = g(id) || n(id); return [o.x - before[id][0], o.y - before[id][1]]; };
+    const h0 = head('vpc');
+    fresh(); dragTo(h0, { x: h0.x + 50 * view.k, y: h0.y + 30 * view.k });
+    eq('VPC の枠を動かすと、中の枠と箱も同じだけ動く', ['vpc', 'pub', 'priv', 'alb', 'app', 'db'].map(moved), Array(6).fill([50, 30]));
+    eq('…外の枠とほかの箱は動かない', ['acct', 'reg', 'iam', 's3', 'role', 'user'].map(moved), Array(6).fill([0, 0]));
+    undo();
+    eq('Ctrl+Z で戻る', moved('pub'), [0, 0]);
+
+    // 6. G in nested groups
+    esc();
+    fresh(); press(nodeAtC('app')); fresh(); press(nodeAtC('db'), { shift: true });
+    key('g');
+    const w1 = S.groups[S.groups.length - 1];
+    eq('同じ枠の箱を G で囲むと、その枠の中に新しい枠', [parents()[w1.id], homes().app, homes().db, parents().priv], ['priv', w1.id, w1.id, 'vpc']);
+    esc();
+    fresh(); press(nodeAtC('alb')); fresh(); press(nodeAtC('app'), { shift: true });
+    key('g');
+    const w2 = S.groups[S.groups.length - 1], p2 = parents();
+    eq('別の枠の箱を G で囲むと、共通の枠の中で、箱のある枠を丸ごと囲む', [p2[w2.id], p2.pub, p2.priv, p2[w1.id], p2.vpc, p2.reg], ['vpc', w2.id, w2.id, 'priv', 'reg', 'acct']);
+    eq('…外の枠は余白を残して広がる', [w2.x - g('vpc').x >= 30, w2.y - g('vpc').y >= 40, g('vpc').x + g('vpc').w - (w2.x + w2.w) >= 30, g('vpc').y + g('vpc').h - (w2.y + w2.h) >= 25], [true, true, true, true]);
+    undo(); undo();
+    eq('Ctrl+Z で戻る', [S.groups.length, parents()], [6, WANT]);
+    esc();
+
+    // 7. The layout buttons keep the nesting on screen
+    document.getElementById('bTB').click();
+    eq('「上→下に並べ直す」も入れ子のまま', [parents(), homes(), tidyNest()], [WANT, HOME, []]);
+    document.getElementById('bTree').click();
+    eq('「木の形に並べ直す」も入れ子のまま', [parents(), homes(), tidyNest()], [WANT, HOME, []]);
+    undo(); undo();
+    load('lr');
+    document.getElementById('bTree').click();
+    eq('lr で並べた図ですぐ「木の形に並べ直す」を押しても入れ子のまま', [parents(), homes(), tidyNest(), [...S.groups, ...S.nodes].every(o => Number.isFinite(o.x) && Number.isFinite(o.y))],
+      [WANT, HOME, [], true]);
+    undo();
+
+    // 8. Export Diff and Export JSON
+    load('lr');
+    g('pub').kind = 'vpc';
+    const pb = g('pub');n('app').x = pb.x + 30;n('app').y = n('alb').y + n('alb').h + 25;
+    const io = g('iam'), dx = g('acct').x + g('acct').w + 100 - io.x;io.x += dx;n('role').x += dx;
+    S.groups.push({ id: 'zone', label: 'zone', x: g('vpc').x + 5, y: g('vpc').y + 5, w: 20, h: 20, note: '' });
+    renderAll();
+    const t = diffText();
+    ok('変更点: 入れ子の置き場所は「外 › 内」', t.includes('置き場所 account-a › region-1 › vpc-1 › private→account-a › region-1 › vpc-1 › public'), t);
+    ok('変更点: 境界の種類の変更', t.includes('- public — 種類 サブネット→VPC'), t);
+    ok('変更点: 外の枠の変更', t.includes('- IAM — 外の枠 account-a→(グループの外)'), t);
+    ok('変更点: 足した枠の置き場所', t.includes('- 足した: **zone** — 置き場所: account-a › region-1 › vpc-1'), t);
+    ok('変更点: 変更後のグループの中身は外の枠の下に字下げ', t.includes('\n- account-a: (空)\n  - region-1: bucket\n    - vpc-1: (空)\n      - public: alb、app\n      - private: db\n      - zone: (空)\n- IAM: role'), t);
+    const ex = exportData();
+    eq('JSON を出す: groupKinds と枠の種類 (parent は書かない)', [JSON.stringify(ex.groupKinds) === JSON.stringify(window.__nested.groupKinds), ex.groups.map(x => x.kind || null), ex.groups.some(x => 'parent' in x)],
+      [true, ['account', 'region', 'vpc', 'vpc', 'subnet', null, null], false]);
+    load('lr');
+    eq('読み直した入れ子の図には変更点が無い', diffText(), T('diffNone'));
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

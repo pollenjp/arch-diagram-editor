@@ -215,7 +215,7 @@ aside .lp-own{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:
 .grp rect.gbody{fill:var(--group);stroke:var(--groupline);stroke-dasharray:4 3}
 .grp text{fill:var(--muted);font-weight:700;font-size:12px}
 .grp.sel rect.gbody{stroke:var(--accent);stroke-width:2}
-.grp text{pointer-events:none}
+.grp text,.grp image.gicon{pointer-events:none}
 .grp rect.gbody{pointer-events:none}
 .grp .ghead{fill:var(--groupline);fill-opacity:.14;cursor:move}
 .grp .ghead:hover{fill-opacity:.28}
@@ -582,7 +582,8 @@ const I18N={
       'webapp-after':'Web アプリ (変更後)',
       'webapp-steps':'Web アプリ (手順つき)',
       'webapp-layer-pos':'Web アプリ (レイヤーごとの配置)',
-      'network-site':'拠点のネットワーク (木の形)'
+      'network-site':'拠点のネットワーク (木の形)',
+      'aws-iam':'AWS アカウントと IAM の権限 (入れ子の境界)'
     },
     hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
     hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
@@ -615,7 +616,8 @@ const I18N={
       +'・スクロールは右ボタンのドラッグ (中ボタン・Space+ドラッグでも)<br>・空いた所をダブルクリックでノードを足す<br>'
       +'・「線をつなぐ」(E キー) → 元 → 先 の順に押す<br>・「配線を整える」で線を回路基板のように直交配線に整える。「自動配線」を ON にすると箱や線を変えた後に自動で整える<br>'
       +'・「左→右に並べ直す」「上→下に並べ直す」はグループを列・行にして、「木の形に並べ直す」は線を根から下へたどって並べ直す (Ctrl+Z で戻せる)<br>'
-      +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
+      +'・G キーでマウスの所にグループを作る。箱を選んでいれば、その箱を囲むグループになる (グループの中の箱なら、そのグループの中に作る)<br>'
+      +'・グループの中にグループを置ける。帯をドラッグすると、中のグループと箱も一緒に動く<br>・線を押すと両端に丸が出る。丸を別の箱へドラッグで付け替え<br>'
       +'・箱や線を押すと、ここで名前・種類・印 (新/変/消)・レイヤー・メモを直せる<br>'
       +'・'+DOC_ICON+' の付いた箱を押すと、図の右に説明が開く (✕・Esc・空いた所を押すと閉じる)。説明は箱を選んだときのこの欄で書ける (テキスト・HTML・コード)<br>'
       +'・説明の欄とこの編集の欄は、図との境の半丸のつまみ (▶ ◀) で畳める。つまみの下の鍵 (lock) を掛けると、箱や線を押しても・選んでもその欄は出てこない (出すのはつまみで)<br>'
@@ -633,7 +635,7 @@ const I18N={
     multiHint:'どれか 1 つをドラッグすると全部が動く。Shift+クリックで足す・外す',
     nodeTitle:'ノード', edgeTitle:(a,b)=>`線: ${a} → ${b}`, groupTitle:'グループ',
     fLabel:'名前', fSub:'補足 (改行で複数行)', fKind:'種類', fStatus:'印', fNoteNode:'メモ (したいこと・理由)', fNote:'メモ',
-    fEdgeLabel:'ラベル', fDashed:'破線 (直接ではない・任意の流れ)', fEdgeKind:'種類', edgeKindNone:'(なし)',
+    fEdgeLabel:'ラベル', fDashed:'破線 (直接ではない・任意の流れ)', fEdgeKind:'種類', edgeKindNone:'(なし)', fGroupKind:'種類 (境界)',
     fBadges:'札 (、か , で区切る)', badgesHint:'箱の下端に小さな札で出す (例: 暗号化、公開、MFA)。色は図の JSON の badges で付ける。',
     actConnectFrom:'ここから線を引く', actDup:'複製', actDel:'消す', actRev:'向きを逆に', actStraight:'関節を全部外す',
     actGroupDup:'中の箱ごと複製', actGroupDel:'グループだけ消す (中の箱は残る)',
@@ -721,7 +723,7 @@ const I18N={
     diffSecChgE:'変えた線・印を付けた線', diffSecGroups:'グループ', diffSecAfter:'### 変更後のグループの中身',
     diffAdded:'足した: ', diffDeleted:'消した: ', diffKind:'種類: ', diffPlace:'置き場所: ', diffLayer:'レイヤー: ',
     diffDashed:' [破線]', diffNameChg:(a,b)=>`名前「${a}」→「${b}」`, diffColorChg:(a,b)=>`色 ${a||'なし'}→${b||'なし'}`,
-    diffSubChg:(a,b)=>`補足 「${a}」→「${b}」`, diffKindChg:(a,b)=>`種類 ${a}→${b}`, diffPlaceChg:(a,b)=>`置き場所 ${a}→${b}`,
+    diffSubChg:(a,b)=>`補足 「${a}」→「${b}」`, diffKindChg:(a,b)=>`種類 ${a}→${b}`, diffPlaceChg:(a,b)=>`置き場所 ${a}→${b}`, diffParentChg:(a,b)=>`外の枠 ${a}→${b}`,
     diffLayerChg:(a,b)=>`レイヤー ${a}→${b}`, diffEndChg:(a,b)=>`向き/つなぎ先 ${a} → ${b}`,
     diffLabelChg:(a,b)=>`ラベル「${a}」→「${b}」`, diffToDash:'破線に', diffToSolid:'実線に', diffStatus:s=>`印: ${s}`,
     diffEmptyGroup:'(空)', diffSep:'、',
@@ -758,6 +760,14 @@ const I18N={
     errBadgeColor:(id,c)=>`箱「${id}」の札の color「${c}」が色として読めません`,
     errIcon:(w,id)=>`${w}「${id}」の icon は、<svg> で始まる SVG のマークアップか data:image/… の URI にしてください (外の URL は読みません)`,
     errLegend:v=>`legend (凡例) は true か false にしてください (今は ${v})`,
+    errGroupKindsObj:'groupKinds (境界の種類) は {"<種類>": { … }} のオブジェクトにしてください',
+    errGroupKindObj:k=>`境界の種類「${k}」は { … } のオブジェクトにしてください`,
+    errGroupKindColor:(k,f,v)=>`境界の種類「${k}」の ${f}「${v}」が色として読めません`,
+    errGroupKindLine:(k,v)=>`境界の種類「${k}」の line は "solid"・"dashed"・"dotted" のどれかにしてください (今は ${v})`,
+    errGroupKindUnknown:(id,k,ks)=>`グループ「${id}」の種類「${k}」は groupKinds にありません (使える種類: ${ks||'なし'})`,
+    errGroupParentUnknown:(id,g)=>`グループ「${id}」の parent「${g}」は groups にありません`,
+    errGroupParentSelf:id=>`グループ「${id}」の parent が自分自身です`,
+    errGroupParentCycle:id=>`グループ「${id}」の parent をたどると自分に戻ります (輪になっています)`,
     errEdgeNode:(eid,a,b,id)=>`線「${eid}」(${a} → ${b}) の「${id}」は nodes にありません`,
     errLayout:v=>`layout は "lr"・"tb"・"tree"・"keep" のどれかにしてください (今は ${v})`,
     errRootsArr:'roots は箱の id の配列にしてください',
@@ -776,7 +786,7 @@ const I18N={
     errLayerPosVal:(w,id,l,k)=>`${w}「${id}」の layerPos の「${l}」は ${k==='e'?'{"pts": [{"x", "y"}, …]} の形にしてください':k==='g'?'{"x", "y", "w", "h"} の数にしてください (w・h は省けて、0 より大きく)':'{"x", "y"} の数にしてください'}`,
     whatSteps:'steps (手順) ',
     whatLayers:'layers (レイヤー) ', whatGroups:'groups (グループ) ', whatNodes:'nodes (箱) ', whatEdges:'edges (線) ',
-    whatNode:'箱', whatEdge:'線', whatGroup:'グループ', whatKind:'種類'
+    whatNode:'箱', whatEdge:'線', whatGroup:'グループ', whatKind:'種類', whatGroupKind:'境界の種類'
   },
   en:{
     appTitle:'Architecture Diagram Editor',
@@ -819,7 +829,8 @@ const I18N={
       'webapp-after':'Web App (After)',
       'webapp-steps':'Web App (With Steps)',
       'webapp-layer-pos':'Web App (Per-Layer Positions)',
-      'network-site':'Site Network (Tree Layout)'
+      'network-site':'Site Network (Tree Layout)',
+      'aws-iam':'AWS Account and IAM Permissions (Nested Boundaries)'
     },
     hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
     hintConnectSrc:'Click source node (Esc to cancel)',
@@ -854,7 +865,8 @@ const I18N={
       +'• Click "Connect" (E) → source → target to draw an edge.<br>'
       +'• Click "Auto-route" for PCB-style orthogonal routing; toggle "Auto" to re-route automatically.<br>'
       +'• "Layout L→R" and "Layout T→B" arrange the groups as columns or rows; "Layout Tree" follows the lines from the roots downward (Ctrl+Z to undo).<br>'
-      +'• Press G to create a group at the cursor (or wrap selected nodes).<br>'
+      +'• Press G to create a group at the cursor (or wrap selected nodes, inside the group they are in).<br>'
+      +'• Groups can sit inside groups: dragging a group by its header moves the groups and nodes inside it.<br>'
       +'• Select an edge to drag endpoint handles to another node, or double-click to add/remove bend points.<br>'
       +'• Use "Layers" to solo, combine, dim, or hide architectural views.<br>'
       +'• With only one layer selected, the diagram uses that layer\'s own positions: nodes, groups and bends you move there change only in that layer.<br>'
@@ -872,7 +884,7 @@ const I18N={
     multiHint:'Drag any selected node to move all. Shift+click to toggle.',
     nodeTitle:'Node', edgeTitle:(a,b)=>`Edge: ${a} → ${b}`, groupTitle:'Group',
     fLabel:'Label', fSub:'Subtitle (multiline)', fKind:'Kind', fStatus:'Status', fNoteNode:'Note (intent / rationale)', fNote:'Note',
-    fEdgeLabel:'Label', fDashed:'Dashed (indirect / optional flow)', fEdgeKind:'Kind', edgeKindNone:'(none)',
+    fEdgeLabel:'Label', fDashed:'Dashed (indirect / optional flow)', fEdgeKind:'Kind', edgeKindNone:'(none)', fGroupKind:'Kind (boundary)',
     fBadges:'Badges (separate with commas)', badgesHint:'Shown as small tags along the bottom of the box (e.g. encrypted, public, MFA). Colors come from "badges" in the diagram JSON.',
     actConnectFrom:'Connect from here', actDup:'Duplicate', actDel:'Delete', actRev:'Reverse', actStraight:'Remove all bends',
     actGroupDup:'Duplicate with nodes', actGroupDel:'Delete group only (keep nodes)',
@@ -960,7 +972,7 @@ const I18N={
     diffSecChgE:'Modified & Marked Edges', diffSecGroups:'Groups', diffSecAfter:'### Groups After Changes',
     diffAdded:'Added: ', diffDeleted:'Removed: ', diffKind:'Kind: ', diffPlace:'Group: ', diffLayer:'Layers: ',
     diffDashed:' [dashed]', diffNameChg:(a,b)=>`Name "${a}" → "${b}"`, diffColorChg:(a,b)=>`Color ${a||'none'} → ${b||'none'}`,
-    diffSubChg:(a,b)=>`Subtitle "${a}" → "${b}"`, diffKindChg:(a,b)=>`Kind ${a} → ${b}`, diffPlaceChg:(a,b)=>`Group ${a} → ${b}`,
+    diffSubChg:(a,b)=>`Subtitle "${a}" → "${b}"`, diffKindChg:(a,b)=>`Kind ${a} → ${b}`, diffPlaceChg:(a,b)=>`Group ${a} → ${b}`, diffParentChg:(a,b)=>`Outer group ${a} → ${b}`,
     diffLayerChg:(a,b)=>`Layers ${a} → ${b}`, diffEndChg:(a,b)=>`Endpoints ${a} → ${b}`,
     diffLabelChg:(a,b)=>`Label "${a}" → "${b}"`, diffToDash:'to dashed', diffToSolid:'to solid', diffStatus:s=>`Status: ${s}`,
     diffEmptyGroup:'(empty)', diffSep:', ',
@@ -997,6 +1009,14 @@ const I18N={
     errBadgeColor:(id,c)=>`Node "${id}": invalid CSS color "${c}" in a badge`,
     errIcon:(w,id)=>`${w} "${id}": "icon" must be SVG markup starting with <svg> or a data:image/… URI (no URLs of other sites)`,
     errLegend:v=>`"legend" must be true or false (got ${v})`,
+    errGroupKindsObj:'"groupKinds" must be an object {"<kind>": { … }}',
+    errGroupKindObj:k=>`Group kind "${k}" must be an object { … }`,
+    errGroupKindColor:(k,f,v)=>`Group kind "${k}": invalid CSS color "${v}" in "${f}"`,
+    errGroupKindLine:(k,v)=>`Group kind "${k}": "line" must be "solid", "dashed" or "dotted" (got ${v})`,
+    errGroupKindUnknown:(id,k,ks)=>`Group "${id}": kind "${k}" is not defined in "groupKinds" (available: ${ks||'none'})`,
+    errGroupParentUnknown:(id,g)=>`Group "${id}": parent "${g}" is not defined in "groups"`,
+    errGroupParentSelf:id=>`Group "${id}": "parent" is the group itself`,
+    errGroupParentCycle:id=>`Group "${id}": following "parent" leads back to the group (a cycle)`,
     errEdgeNode:(eid,a,b,id)=>`Edge "${eid}" (${a} → ${b}): "${id}" is not defined in "nodes"`,
     errLayout:v=>`"layout" must be "lr", "tb", "tree" or "keep" (got ${v})`,
     errRootsArr:'"roots" must be an array of node ids',
@@ -1015,7 +1035,7 @@ const I18N={
     errLayerPosVal:(w,id,l,k)=>`${w} "${id}": layerPos "${l}" must be ${k==='e'?'{"pts": [{"x", "y"}, …]}':k==='g'?'numbers {"x", "y", "w", "h"} (w and h optional, greater than 0)':'numbers {"x", "y"}'}`,
     whatSteps:'steps',
     whatLayers:'layers', whatGroups:'groups', whatNodes:'nodes', whatEdges:'edges',
-    whatNode:'Node', whatEdge:'Edge', whatGroup:'Group', whatKind:'Kind'
+    whatNode:'Node', whatEdge:'Edge', whatGroup:'Group', whatKind:'Kind', whatGroupKind:'Group kind'
   }
 };
 function detectLang(){
@@ -1103,7 +1123,8 @@ const SAMPLES=[
   {id:'webapp-before'},
   {id:'webapp-after'},
   {id:'ecommerce-layers',autoRoute:true},
-  {id:'network-site',autoRoute:true}
+  {id:'network-site',autoRoute:true},
+  {id:'aws-iam',autoRoute:true}
 ];
 
 // ---- Diagram data & schema ----
@@ -1218,6 +1239,36 @@ function makeEdgeKinds(raw,errs){
   return out;
 }
 const edgeKindOf=e=>e&&e.kind&&EDGE_KINDS[e.kind]||null;
+// ---- Group kinds ("groupKinds", groups[].kind): the frame of a boundary (an account, a region, a network, a zone, …) ----
+// A kind gives a group the color of its frame and title (and a "dark" one for the dark theme), a fill (and "fillDark"; the
+// dark theme keeps its own group fill without one), a line (solid, dashed or dotted; dashed by default, as a group without
+// a kind) and an icon at its top left, left of the title (as kinds[].icon: only ever drawn as an image). There are no
+// built-in kinds: a group without one is drawn as before.
+function makeGroupKinds(raw,errs){
+  const out={},err=(...a)=>{if(errs)errs.push(T(...a))};
+  if(raw==null)return out;
+  if(typeof raw!=='object'||Array.isArray(raw)){err('errGroupKindsObj');return out}
+  Object.entries(raw).forEach(([k,v])=>{
+    if(!v||typeof v!=='object'||Array.isArray(v)){err('errGroupKindObj',k);return}
+    const r={name:String(v.name??k),color:null,dark:null,fill:null,fillDark:null,line:'dashed'};
+    ['color','dark','fill','fillDark'].forEach(f=>{if(v[f]==null||v[f]==='')return;if(okColor(v[f]))r[f]=String(v[f]);else err('errGroupKindColor',k,f,String(v[f]))});
+    if(v.line!=null){if(EDGE_LINES.includes(v.line))r.line=v.line;else err('errGroupKindLine',k,JSON.stringify(v.line))}
+    if(v.icon!=null&&v.icon!==''){if(okIcon(v.icon))r.icon=v.icon;else err('errIcon',T('whatGroupKind'),k)}
+    out[k]=r;
+  });
+  return out;
+}
+const groupKindOf=g=>g&&g.kind&&GROUP_KINDS[g.kind]||null;
+// The icon of a group's kind (null without one), drawn GICON px wide at the top left; the title moves right of it.
+const GICON=16, GICON_GAP=4;
+const groupIconHref=g=>{const k=groupKindOf(g);return k?iconHref(k.icon):null};
+const groupTitleX=g=>g.x+10+(groupIconHref(g)?GICON+GICON_GAP:0);
+// How a group of kind k is drawn: the color of its frame and title (null: the theme's), its fill (null: the theme's), dash
+// and width (a dotted frame is drawn as round dots at least 2px wide, so that they read).
+function groupKindLook(k,dark){
+  const stroke=(dark?k.dark||k.color:k.color)||null, fill=(dark?k.fillDark:k.fill)||null;
+  return {stroke,fill,dash:k.line==='dashed'?'4 3':k.line==='dotted'?'0 3.5':'',cap:k.line==='dotted'?'round':'',width:k.line==='dotted'?2:1.5};
+}
 // Whether the edge has a mark at its start (an arrow at both ends, …): auto-routing then keeps a straight run there too.
 const startMarked=e=>{const k=edgeKindOf(e);return !!k&&k.start!=='none'};
 // The label of an edge on screen (and as auto-routing places it): its text, with 💬 for a note and 📄 for a description.
@@ -1310,7 +1361,7 @@ function normSteps(raw,nIds,eIds,errs){
 // kinds: the node kinds (makeKinds); opt.edgeKinds: the edge kinds (makeEdgeKinds; default EDGE_KINDS, those of the diagram
 // on screen); opt.errs: errors found before (in the definitions of the kinds), listed first.
 function normalize(d,kinds,opt={}){
-  const ek=opt.edgeKinds||EDGE_KINDS, errs=opt.errs?[...opt.errs]:[];
+  const ek=opt.edgeKinds||EDGE_KINDS, gk=opt.groupKinds||GROUP_KINDS, errs=opt.errs?[...opt.errs]:[];
   if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
   if(!Array.isArray(d.nodes))throw [T('errNoNodes')];
   if(d.layers!=null&&!Array.isArray(d.layers))errs.push(T('errLayersArr'));
@@ -1327,6 +1378,9 @@ function normalize(d,kinds,opt={}){
   dup(layers,T('whatLayers'));
   const lIds=new Set(layers.map(l=>l.id));
   const groups=(d.groups||[]).map(g=>{const r={id:String(g.id??''),label:String(g.label??''),x:g.x,y:g.y,w:isNum(g.w)?g.w:400,h:isNum(g.h)?g.h:160,note:String(g.note??'')};
+    // "parent" (the outer group) only guides the automatic layouts, as "group" does for a node; it is dropped below.
+    if(g.parent!=null&&g.parent!=='')r.parent=String(g.parent);
+    if(g.kind!=null&&g.kind!==''){const k=String(g.kind);if(Object.prototype.hasOwnProperty.call(gk,k))r.kind=k;else errs.push(T('errGroupKindUnknown',r.id,k,Object.keys(gk).join(', ')))}
     const lp=normLayerPos(g.layerPos,T('whatGroup'),r.id,lIds,errs,'g');if(lp)r.layerPos=lp;return r});
   const nodes=d.nodes.map(n=>{const id=String(n.id??'');const r={id,label:String(n.label??n.id??''),sub:String(n.sub??''),kind:String(n.kind??Object.keys(kinds)[0]),
     x:n.x,y:n.y,w:isNum(n.w)?n.w:W,h:isNum(n.h)?n.h:H,group:n.group==null?null:String(n.group),
@@ -1345,6 +1399,11 @@ function normalize(d,kinds,opt={}){
   const gIds=new Set(groups.map(g=>g.id)),nIds=new Set(nodes.map(n=>n.id));
   nodes.forEach(n=>{if(!kinds[n.kind])errs.push(T('errKindUnknown',n.id,n.kind,Object.keys(kinds).join(', ')));
     if(n.group&&!gIds.has(n.group))errs.push(T('errGroupUnknown',n.id,n.group))});
+  const gById=new Map(groups.map(g=>[g.id,g]));
+  groups.forEach(g=>{if(g.parent==null)return;
+    if(g.parent===g.id){errs.push(T('errGroupParentSelf',g.id));return}
+    if(!gIds.has(g.parent)){errs.push(T('errGroupParentUnknown',g.id,g.parent));return}
+    for(let p=g.parent,k=0;p!=null&&gById.has(p)&&k<=groups.length;p=gById.get(p).parent,k++)if(p===g.id){errs.push(T('errGroupParentCycle',g.id));break}});
   edges.forEach(e=>{[e.from,e.to].forEach(id=>{if(!nIds.has(id))errs.push(T('errEdgeNode',e.id,e.from,e.to,id))})});
   const steps=normSteps(d.steps,nIds,new Set(edges.map(e=>e.id)),errs);
   const hasPos=o=>isNum(o.x)&&isNum(o.y);
@@ -1362,13 +1421,40 @@ function normalize(d,kinds,opt={}){
   if(dir==='tb')st.direction='tb';
   if(layout!=='keep'){
     const byG=new Map(groups.map(g=>[g.id,g]));
-    autoLayout(layout,st,{order:'array',roots,member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null});
+    autoLayout(layout,st,{order:'array',roots,member:n=>n.group?byG.get(n.group):hasPos(n)&&groups.every(hasPos)?containing(n,st):null,
+      parentOf:groups.some(g=>g.parent!=null)?g=>g.parent!=null&&byG.get(g.parent)||null:null});
   }
-  nodes.forEach(n=>delete n.group);
+  nodes.forEach(n=>delete n.group);groups.forEach(g=>delete g.parent);
   // A group's rect in a layer takes the group's own size where it leaves w / h out (known only after the layout).
   groups.forEach(g=>{if(g.layerPos)Object.values(g.layerPos).forEach(p=>{if(p.w==null)p.w=g.w;if(p.h==null)p.h=g.h})});
   return st;
 }
+// ---- Nested groups ----
+// A group sits in another when its whole rect lies within the other's; its outer group is the smallest such group (of
+// groups with the same rect, the one earlier in "groups" is the outer). As for nodes, nesting is read from the positions:
+// "parent" in the JSON only tells the automatic layouts where a group goes.
+const rectIn=(c,g)=>c.x>=g.x&&c.y>=g.y&&c.x+c.w<=g.x+g.w&&c.y+c.h<=g.y+g.h;
+function groupParents(groups){
+  const par=new Map();
+  groups.forEach((g,i)=>{let best=null,bi=-1;
+    groups.forEach((o,j)=>{if(o===g||!rectIn(g,o)||rectIn(o,g)&&j>i)return;
+      const a=o.w*o.h;if(!best||a<best.w*best.h||a===best.w*best.h&&j>bi){best=o;bi=j}});
+    par.set(g.id,best)});
+  return par;
+}
+// How deep each group sits (0: in no other group).
+function groupDepths(groups,par=groupParents(groups)){
+  const d=new Map(),of=g=>{if(d.has(g.id))return d.get(g.id);const p=par.get(g.id),v=p?of(p)+1:0;d.set(g.id,v);return v};
+  groups.forEach(of);return d;
+}
+// The groups in drawing order: outer groups before the groups in them (each depth in the order of "groups"), so that no group
+// is drawn over one inside it. Without nesting, the order of "groups".
+function groupsInDrawOrder(groups){
+  const d=groupDepths(groups);if(![...d.values()].some(v=>v>0))return groups;
+  return groups.map((g,i)=>[g,i]).sort((a,b)=>d.get(a[0].id)-d.get(b[0].id)||a[1]-b[1]).map(x=>x[0]);
+}
+// The outer groups of g, from the outermost to g's own outer group.
+function groupPath(g,par){const out=[];for(let p=par.get(g.id);p;p=par.get(p.id))out.unshift(p);return out}
 function containing(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;return st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0]||null}
 function layoutLR(st,opt={}){
   const GAP=25,TOP=40,COLGAP=70,GW=W+60, byArr=opt.order==='array', member=opt.member||(n=>containing(n,st));
@@ -1391,7 +1477,131 @@ function layoutLR(st,opt={}){
 // layout can be fixed up by moving a box and laying out again) and no opt.member (a node belongs to the smallest group it
 // sits in). All of them drop the bends of the lines they lay out.
 const LAYOUTS=['lr','tb','tree','keep'];
-function autoLayout(how,st,opt={}){return how==='tb'?layoutTB(st,opt):how==='tree'?layoutTree(st,opt):layoutLR(st,opt)}
+function autoLayout(how,st,opt={}){
+  const par=nestParentsOf(st,opt);
+  if(par)return layoutNested(how,st,opt,par);
+  return how==='tb'?layoutTB(st,opt):how==='tree'?layoutTree(st,opt):layoutLR(st,opt);
+}
+// The outer group of each group for the layouts, or null when no group sits in another (the layouts above then run as they
+// always did). opt.parentOf (the JSON's "parent", read by normalize; null when it has none) or, for the Layout buttons, the
+// nesting on screen.
+function nestParentsOf(st,opt){
+  if(opt.parentOf!==undefined){
+    if(!opt.parentOf)return null;
+    const m=new Map(st.groups.map(g=>[g.id,opt.parentOf(g)||null]));return st.groups.some(g=>m.get(g.id))?m:null;
+  }
+  const m=groupParents(st.groups);return st.groups.some(g=>m.get(g.id))?m:null;
+}
+// The layouts with nested groups. Each group is laid out inside first, from the innermost out: its own nodes (those in none
+// of its inner groups) and the groups right in it, as the layout puts the nodes and groups of the diagram:
+//   lr    its inner groups as columns from left to right (as high as the highest of them), with its own nodes in a column
+//         before them when a line goes from them into the inner groups (where the flow comes in) and after them otherwise
+//   tb    the same from top to bottom: its inner groups as rows (as wide as the widest), its own nodes in a row above them
+//         (right of the title) or below them
+//   tree  its nodes and inner groups as blocks of a tree, each hanging from the block that holds the parent of its first node
+// and then the group goes as one block into its outer group, out to the diagram itself (where the groups and nodes go as in
+// the layout without nesting).
+function layoutNested(how,st,opt,par){
+  const GAP=25,TOP=40,SIDE=30,BOT=25,X0=40,Y0=20,byArr=opt.order==='array',member=opt.member||(n=>containing(n,st));
+  const key=g=>g?g.id:'', kidsG=new Map(), ownN=new Map(), list=(m,k)=>{if(!m.has(k))m.set(k,[]);return m.get(k)};
+  st.groups.forEach(g=>list(kidsG,key(par.get(g.id))).push(g));
+  // The group of each node, looked up once before anything moves (the Layout buttons find it by position).
+  const mem=new Map(st.nodes.map(n=>{const g=member(n);return [n.id,g&&par.has(g.id)?g:null]})), memberOf=n=>mem.get(n.id)||null;
+  st.nodes.forEach(n=>list(ownN,key(memberOf(n))).push(n));
+  const kidsOf=g=>kidsG.get(key(g))||[], ownOf=g=>ownN.get(key(g))||[];
+  // Moves group g and everything in it.
+  const shift=(g,dx,dy)=>{g.x+=dx;g.y+=dy;ownOf(g).forEach(n=>{n.x+=dx;n.y+=dy});kidsOf(g).forEach(c=>shift(c,dx,dy))};
+  // tb: the rows of a group (laid out at (0, 0)): its own nodes above its inner groups (right of the title), its inner groups,
+  // its own nodes below them, each in the middle of the group. placeTB() places them again when the group is widened to the
+  // width of the widest of the groups next to it.
+  const RG=30, rowW=a=>a.reduce((t,n)=>t+n.w+RG,0)-(a.length?RG:0), rowH=a=>a.length?Math.max(...a.map(n=>n.h)):0;
+  const row=(a,x,y)=>{const h=rowH(a);a.forEach(n=>{n.x=x;n.y=y+Math.floor((h-n.h)/2);x+=n.w+RG})};
+  const tbRows=new Map(), placeTB=g=>{const {nb,na,lead,IN}=tbRows.get(g.id),ks=kidsOf(g),kw=ks.length?ks[0].w:0;
+    row(nb,Math.max(lead,Math.floor((g.w-rowW(nb))/2)),TOP);
+    let y=TOP+(nb.length?rowH(nb)+IN:0);const kx=Math.floor((g.w-kw)/2);ks.forEach(c=>{shift(c,kx-c.x,y-c.y);y+=c.h+IN});
+    row(na,Math.floor((g.w-rowW(na))/2),y)};
+  const widen=(g,w)=>{if(w>g.w){g.w=w;placeTB(g)}};
+  if(how==='tree')nestedTree(st,opt,memberOf,par,kidsOf,ownOf,shift);
+  else{
+    const lr=how!=='tb';
+    if(!byArr){kidsG.forEach(a=>a.sort(lr?(a,b)=>a.x-b.x||a.y-b.y:(a,b)=>a.y-b.y||a.x-b.x));
+      ownN.forEach(a=>a.sort(lr?(a,b)=>a.y-b.y||a.x-b.x:(a,b)=>a.x-b.x||a.y-b.y))}
+    const IN=lr?50:40, edges=st.edges||[];
+    // Lays out group g at (0, 0) with everything in it (inner groups first).
+    const lay=g=>{
+      const ks=kidsOf(g),ns=ownOf(g);ks.forEach(lay);
+      g.x=0;g.y=0;
+      // Its own nodes before the inner groups (a line goes from them into one) and after them (the rest).
+      const inner=new Set(),gather=c=>{ownOf(c).forEach(n=>inner.add(n.id));kidsOf(c).forEach(gather)};ks.forEach(gather);
+      const feeds=n=>edges.some(e=>e.from===n.id&&inner.has(e.to)), nb=ks.length?ns.filter(feeds):ns, na=ks.length?ns.filter(n=>!feeds(n)):[];
+      const kSum=(f,gap)=>ks.reduce((a,c)=>a+f(c)+gap,0)-(ks.length?gap:0);
+      if(lr){
+        const colW=a=>a.length?Math.max(...a.map(n=>n.w)):0, colH=a=>a.reduce((s,n)=>s+n.h+GAP,0)-(a.length?GAP:0);
+        const kh=ks.length?Math.max(...ks.map(c=>c.h)):0;ks.forEach(c=>{c.h=kh});
+        const iw=(nb.length?colW(nb)+IN:0)+kSum(c=>c.w,IN)+(na.length?IN+colW(na):0)-(nb.length&&!ks.length?IN:0);
+        g.w=Math.max(SIDE+iw+SIDE,groupTitleW(g)+SIDE,W+2*SIDE);g.h=Math.max(120,TOP+Math.max(colH(nb),colH(na),kh)+BOT);
+        const col=(a,x)=>{let y=TOP;a.forEach(n=>{n.x=x;n.y=y;y+=n.h+GAP})};
+        col(nb,SIDE);let x=SIDE+(nb.length?colW(nb)+IN:0);ks.forEach(c=>{shift(c,x,TOP);x+=c.w+IN});
+        col(na,ks.length?x:SIDE);
+      }else{
+        const lead=Math.max(SIDE,groupTitleW(g)), kw=ks.length?Math.max(...ks.map(c=>c.w)):0;ks.forEach(c=>widen(c,kw));
+        g.w=Math.max(lead+rowW(nb)+SIDE,SIDE+rowW(na)+SIDE,SIDE+kw+SIDE,W+2*SIDE);
+        g.h=TOP+(nb.length?rowH(nb)+(ks.length?IN:0):0)+kSum(c=>c.h,IN)+(na.length?IN+rowH(na):0)+BOT;
+        if(!ns.length&&!ks.length)g.h=TOP+H+BOT;
+        tbRows.set(g.id,{nb,na,lead,IN});placeTB(g);
+      }
+    };
+    const top=kidsOf(null),free=ownOf(null);top.forEach(lay);
+    if(lr){
+      const gh=Math.max(120,...top.map(g=>g.h));top.forEach(g=>{g.h=gh});
+      free.forEach((n,i)=>{n.x=X0+i*(W+70);n.y=Math.round((Y0+gh/2-n.h/2)/5)*5});
+      let x=X0+free.length*(W+70);top.forEach(g=>{shift(g,x,Y0);x+=g.w+70});
+    }else{
+      const gw=Math.max(0,...top.map(g=>g.w));top.forEach(g=>widen(g,gw));
+      const rw=free.reduce((a,n)=>a+n.w+30,0)-(free.length?30:0),width=Math.max(rw,gw);
+      let y=Y0;
+      if(free.length){const h=Math.max(...free.map(n=>n.h));let x=X0+Math.floor((width-rw)/2);free.forEach(n=>{n.x=x;n.y=y+Math.floor((h-n.h)/2);x+=n.w+30});y+=h+70}
+      top.forEach(g=>{shift(g,X0+Math.floor((width-gw)/2),y);y+=g.h+70});
+    }
+  }
+  (st.edges||[]).forEach(e=>delete e.pts);
+  return st;
+}
+// layoutTree with nested groups: in each group (and in the diagram), its own nodes and the groups right in it are the blocks
+// of a small tree. A block hangs from the block that holds the parent of its first node (the first one placed in it), as
+// the blocks of layoutTree do; blocks in a group go 30 apart, the blocks of the diagram as far apart as in layoutTree.
+function nestedTree(st,opt,member,par,kidsOf,ownOf,shift){
+  const HG=40,VG=70,IH=30,IV=50,TOP=40,SIDE=30,BOT=25,TREEGAP=80,X0=40,Y0=20;
+  const {rank,parent,order}=treeOf(st,opt), at=new Map(order.map((n,i)=>[n.id,i]));
+  const first=new Map(), firstOf=g=>{if(first.has(g.id))return first.get(g.id);let f=null;
+    const better=n=>n&&(!f||at.get(n.id)<at.get(f.id));
+    ownOf(g).forEach(n=>{if(better(n))f=n});kidsOf(g).forEach(c=>{const x=firstOf(c);if(better(x))f=x});
+    first.set(g.id,f);return f};
+  // The block of container c (a group, or null for the diagram) that holds node p: p itself or a group right in c.
+  const blockOf=(c,p,blocks)=>{let g=member(p);
+    if(g===c)return blocks.get('n\n'+p.id);
+    while(g&&(par.get(g.id)||null)!==c)g=par.get(g.id)||null;
+    return g?blocks.get('g\n'+g.id):null};
+  // Lays out container c with everything in it: positions relative to its top left (for a group: its frame at (0, 0)).
+  const lay=c=>{
+    const blocks=new Map(),inner=!!c;
+    kidsOf(c).forEach(g=>{lay(g);blocks.set('g\n'+g.id,{g,w:g.w,h:g.h,kids:[],f:firstOf(g)})});
+    ownOf(c).forEach(n=>blocks.set('n\n'+n.id,{n,w:n.w,h:n.h,kids:[],f:n}));
+    const bs=[...blocks.values()],withN=bs.filter(b=>b.f).sort((a,b)=>at.get(a.f.id)-at.get(b.f.id)),empty=bs.filter(b=>!b.f),tops=[];
+    withN.forEach(b=>{const p=parent.get(b.f.id),pb=p&&blockOf(c,p,blocks);if(pb&&pb!==b)pb.kids.push(b);else tops.push(b)});
+    // Inside a group the blocks keep the order of the nodes; in the diagram they go by where their parent node sits.
+    const px=b=>{const p=parent.get(b.f.id);return p.x+p.w/2};
+    withN.forEach(b=>b.kids.sort(inner?(a,d)=>rank.get(a.f.id)-rank.get(d.f.id):(a,d)=>px(a)-px(d)||at.get(a.f.id)-at.get(d.f.id)));
+    const all=[...tops,...empty];
+    if(inner&&!all.length){c.x=0;c.y=0;c.w=Math.max(W+2*SIDE,groupTitleW(c)+SIDE);c.h=TOP+H+BOT;return}
+    const sz=tidy(all,b=>b.kids,inner?IH:HG,inner?IV:VG,inner?IH:TREEGAP);
+    let dx=X0,dy=Y0;
+    if(inner){const top0=Math.min(...all.map(b=>b.x)),lead=Math.max(SIDE,groupTitleW(c)-top0),w=Math.max(lead+sz.w+SIDE,W+2*SIDE);
+      dx=Math.max(lead,Math.floor((w-sz.w)/2));dy=TOP;c.x=0;c.y=0;c.w=w;c.h=TOP+sz.h+BOT}
+    bs.forEach(b=>{if(b.n){b.n.x=b.x+dx;b.n.y=b.y+dy}else shift(b.g,b.x+dx,b.y+dy)});
+  };
+  lay(null);
+}
 // "roots" (layout tree): node ids, each once. Returns them, or null when the JSON has none.
 function normRoots(v,nIds,errs){
   if(v==null)return null;
@@ -1400,7 +1610,8 @@ function normRoots(v,nIds,errs){
   return out;
 }
 // The width that a group needs for its title (drawn 10px in from the left), in steps of 10px.
-function groupTitleW(g){if(!g.label)return 0;const t=textExtent(g.label,GTITLE_FONT);return Math.ceil((t.l+t.r+20)/10)*10}
+function groupTitleW(g){const ic=groupIconHref(g)?GICON+GICON_GAP:0;if(!g.label)return ic?Math.ceil((ic+20)/10)*10:0;
+  const t=textExtent(g.label,GTITLE_FONT);return Math.ceil((t.l+t.r+20+ic)/10)*10}
 // Layout T→B ("tb"), the mirror of Layout L→R: groups become rows from top to bottom, all as wide as the widest, each
 // with its nodes side by side in the middle; nodes in no group make a row above them.
 function layoutTB(st,opt={}){
@@ -1459,9 +1670,10 @@ function tidy(tops,kids,hg,vg,tg){
 //   and what hangs from its nodes (other groups and nodes) goes below it, in the order of the nodes it hangs from. So
 //   groups never overlap; a line between two blocks may go up.
 // - Siblings, and the trees side by side, keep the order of the nodes.
-function layoutTree(st,opt={}){
-  const HG=40,VG=70,IH=30,IV=50,TOP=40,SIDE=30,BOT=25,TREEGAP=80,X0=40,Y0=20;
-  const byArr=opt.order==='array', member=opt.member||(n=>containing(n,st));
+// The tree that layoutTree follows (see above): each node's parent (null for a root), the order the nodes were placed in, and
+// the nodes' ranks (their order in "nodes", or in reading order).
+function treeOf(st,opt){
+  const byArr=opt.order==='array';
   const nodes=byArr?[...st.nodes]:[...st.nodes].sort((a,b)=>a.y-b.y||a.x-b.x);
   const rank=new Map(nodes.map((n,i)=>[n.id,i])), byId=new Map(nodes.map(n=>[n.id,n])), byRank=(a,b)=>rank.get(a.id)-rank.get(b.id);
   const edges=(st.edges||[]).filter(e=>e.from!==e.to&&byId.has(e.from)&&byId.has(e.to));
@@ -1502,6 +1714,11 @@ function layoutTree(st,opt={}){
   (given.length?given:nodes.filter(n=>!indeg.get(n.id))).forEach(n=>{if(!parent.has(n.id)){put(n,null);order.push(n)}});
   grow();
   for(let rest;(rest=nodes.filter(n=>!parent.has(n.id))).length;){const r=rest.find(n=>!indeg.get(n.id))||rest[0];put(r,null);order.push(r);grow()}
+  return {rank,byRank,parent,order};
+}
+function layoutTree(st,opt={}){
+  const HG=40,VG=70,IH=30,IV=50,TOP=40,SIDE=30,BOT=25,TREEGAP=80,X0=40,Y0=20;
+  const member=opt.member||(n=>containing(n,st)), {byRank,parent,order}=treeOf(st,opt);
   // Blocks: a group with its nodes, or a node in no group. Each is laid out inside first, at (0, 0).
   const units=new Map(),unitOf=n=>{const g=member(n)||null,k=g?'g\n'+g.id:'n\n'+n.id;
     if(!units.has(k))units.set(k,{g,ns:[],kids:[],w:0,h:0});return units.get(k)};
@@ -1548,7 +1765,7 @@ function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
 function rootsOf(d){return Array.isArray(d.roots)?[...new Set(d.roots.map(String))]:null}
 // S: the diagram being edited, its items at the positions of the view on screen (see "Per-layer positions"); MAT: what
 // takes them back out to the shared positions and layerPos (null while the view draws the shared positions).
-let DATA, KINDS, EDGE_KINDS={}, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
+let DATA, KINDS, EDGE_KINDS={}, GROUP_KINDS={}, INITIAL, META, KEY, VIEW_KEY, BASE, S=null, savedBase='', MAT=null;
 const kindsStyleEl=document.createElement('style');
 kindsStyleEl.id='kinds-style';
 document.head.appendChild(kindsStyleEl);
@@ -1562,6 +1779,7 @@ try{
   const errs=[];
   KINDS=makeKinds(DATA.kinds,errs);
   EDGE_KINDS=makeEdgeKinds(DATA.edgeKinds,errs);
+  GROUP_KINDS=makeGroupKinds(DATA.groupKinds,errs);
   INITIAL=normalize(DATA,KINDS,{errs});
   if(STANDALONE&&SAMPLES[0].autoRoute)autoRouteEdges(INITIAL);
 }catch(e){showLoadError(e);throw new Error('Failed to load diagram JSON')}
@@ -1831,7 +2049,9 @@ function edgeLabelPositions(items,nodes,groups,slide){
   (groups||[]).forEach(g=>{
     grow(g.x,g.y,g.x+g.w,g.y+g.h);
     soft.push({x0:g.x,y0:g.y,x1:g.x+g.w,y1:g.y+28});
-    if(g.label){const t=textExtent(g.label,GTITLE_FONT);hard.push({x0:g.x+10-LBL_PAD,y0:g.y+18-t.a,x1:g.x+10+t.l+t.r-LBL_PAD,y1:g.y+18+t.d,n:0})}
+    const tx=groupTitleX(g);
+    if(tx>g.x+10)hard.push({x0:g.x+8-LBL_PAD,y0:g.y+6-LBL_PAD,x1:g.x+8+GICON+LBL_PAD,y1:g.y+6+GICON+LBL_PAD,n:0});
+    if(g.label){const t=textExtent(g.label,GTITLE_FONT);hard.push({x0:tx-LBL_PAD,y0:g.y+18-t.a,x1:tx+t.l+t.r-LBL_PAD,y1:g.y+18+t.d,n:0})}
   });
   const polys=items.map(it=>straightPoly(it.poly));
   polys.forEach((poly,i)=>{for(let k=0;k<poly.length-1;k++){const a=poly[k],b=poly[k+1];
@@ -2712,13 +2932,21 @@ function render(){
   const gL=el('g',{},cv), eL=el('g',{},cv), nL=el('g',{},cv), handles=[], SN=selNodes();
   // Steps work on what the layers show: what a layer dims or hides stays as it is.
   const sf=stepFocus(S,stepView);
-  S.groups.forEach(g=>{
+  groupsInDrawOrder(S.groups).forEach(g=>{
     const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
-    const gSel=sel&&sel.t==='g'&&sel.id===g.id, gs=sf&&gv!=='dim'&&!gSel?sf.g.get(g.id):'';
-    const G=el('g',{class:'grp'+(gSel?' sel':'')+(gv==='dim'?' lv-dim':'')+(gs==='dim'?' sv-dim':'')},gL);
-    el('rect',{class:'gbody',x:g.x,y:g.y,width:g.w,height:g.h,rx:10},G);
-    el('rect',{class:'ghead','data-g':g.id,x:g.x,y:g.y,width:g.w,height:28,rx:10},G);
-    const t=el('text',{x:g.x+10,y:g.y+18},G);t.textContent=g.label;
+    const gSel=sel&&sel.t==='g'&&sel.id===g.id, gs=sf&&gv!=='dim'&&!gSel?sf.g.get(g.id):'', k=groupKindOf(g);
+    const G=el('g',{class:'grp'+(gSel?' sel':'')+(gv==='dim'?' lv-dim':'')+(gs==='dim'?' sv-dim':'')+(k?' gk':'')},gL);
+    const body=el('rect',{class:'gbody',x:g.x,y:g.y,width:g.w,height:g.h,rx:10},G);
+    const head=el('rect',{class:'ghead','data-g':g.id,x:g.x,y:g.y,width:g.w,height:28,rx:10},G);
+    const t=el('text',{x:groupTitleX(g),y:g.y+18},G);t.textContent=g.label;
+    // A group of a kind: its frame, fill and title in the kind's colors (a selected group keeps the accent frame), its icon.
+    if(k){const L=groupKindLook(k,pal.dark),bs=[];
+      if(!gSel){if(L.stroke)bs.push('stroke:'+L.stroke);bs.push('stroke-width:'+L.width)}
+      bs.push('stroke-dasharray:'+(L.dash||'none'));if(L.cap)bs.push('stroke-linecap:'+L.cap);if(L.fill)bs.push('fill:'+L.fill);
+      body.setAttribute('style',bs.join(';'));
+      if(L.stroke){head.setAttribute('style','fill:'+L.stroke);t.setAttribute('style','fill:'+L.stroke)}
+      const href=iconHref(k.icon);if(href)el('image',{class:'gicon',href,x:g.x+8,y:g.y+6,width:GICON,height:GICON,preserveAspectRatio:'xMidYMid meet'},G);
+    }
     el('rect',{class:'rz',x:g.x+g.w-10,y:g.y+g.h-10,width:10,height:10,rx:2,'data-rz':g.id},G);
   });
   const eItems=[];
@@ -2824,6 +3052,11 @@ function syncDetailEditor(o){
 // Only non-default values stay on the node or edge (same shape as normDetail), so a cleared description leaves no trace.
 function tidyDetail(o){if(!o.detail)delete o.detail;if(o.detailFormat!=='html'&&o.detailFormat!=='code')delete o.detailFormat}
 // The kind of an edge: a select of the diagram's edge kinds (only when it has some), "(none)" first.
+function groupKindHtml(o){
+  const ks=Object.entries(GROUP_KINDS);if(!ks.length)return '';
+  return `<label>${esc(T('fGroupKind'))}</label><select data-f="kind"><option value=""${o.kind?'':' selected'}>${esc(T('edgeKindNone'))}</option>`
+    +ks.map(([k,v])=>`<option value="${esc(k)}"${k===o.kind?' selected':''}>${esc(v.name)}</option>`).join('')+'</select>';
+}
 function edgeKindHtml(o){
   const ks=Object.entries(EDGE_KINDS);if(!ks.length)return '';
   return `<label>${esc(T('fEdgeKind'))}</label><select data-f="kind"><option value=""${o.kind?'':' selected'}>${esc(T('edgeKindNone'))}</option>`
@@ -2880,7 +3113,7 @@ function renderPanel(){
     <div class="row"><button data-act="rev">${esc(T('actRev'))}</button><button data-act="del">${esc(T('actDel'))}</button></div>${legend()}`;
   }else{
     panel.innerHTML=`<h2>${esc(T('groupTitle'))}</h2>
-    <label>${esc(T('fLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">
+    <label>${esc(T('fLabel'))}</label><input type="text" data-f="label" value="${esc(o.label)}">${groupKindHtml(o)}
     <label>${esc(T('fNote'))}</label><textarea data-f="note">${esc(o.note)}</textarea>${posItemHtml('g',o)}
     <div class="row"><button data-act="dup">${esc(T('actGroupDup'))}</button><button data-act="del">${esc(T('actGroupDel'))}</button></div>
     <div style="color:var(--muted);margin-top:8px;font-size:12px">${esc(T('groupHint'))}</div>${legend()}`;
@@ -2890,9 +3123,11 @@ function legend(){
   const ctxNote=S.layers&&S.layers.length?`<br><span class="sw" style="border:2px dashed var(--ctx);background:var(--ctx-bg)"></span>${esc(T('legendCtx'))}`:'';
   const stepNote=stepsOf(S).length?`<br><span class="sw" style="border:2px solid var(--step);background:var(--step-hl)"></span>${esc(T('legendStep'))}`:'';
   const st=statusMap(), p=legendPal();
-  // The edge kinds of the diagram, each as a short line drawn like the edges of that kind.
-  const ekNote=Object.values(EDGE_KINDS).map(k=>`<br><svg class="sw-line" width="${LG_SW}" height="16" viewBox="0 0 ${LG_SW} 16" aria-hidden="true">${legendSwatch({t:'e',kind:k},0,0,p)}</svg>${esc(k.name)}`).join('');
-  return `<div class="legend">${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}${ekNote}
+  // The group kinds of the diagram as small frames (first, as in the legend on the canvas), and its edge kinds, each as a short
+  // line drawn like the edges of that kind.
+  const swNote=(t,ks)=>Object.values(ks).map(k=>`<br><svg class="sw-line" width="${LG_SW}" height="16" viewBox="0 0 ${LG_SW} 16" aria-hidden="true">${legendSwatch({t,kind:k},0,0,p)}</svg>${esc(k.name)}`).join('');
+  const ekNote=swNote('e',EDGE_KINDS), gkNote=swNote('g',GROUP_KINDS).replace(/^<br>/,'');
+  return `<div class="legend">${gkNote?gkNote+'<br>':''}${Object.entries(KINDS).map(([key,k])=>`<span class="sw" style="background:var(${k.v})"></span>${esc(kindName(key,k))}`).join('<br>')}${ekNote}
   <br><span class="sw" style="border:2px solid var(--s-new)"></span>${esc(st.new)} <span class="sw" style="border:2px solid var(--s-change)"></span>${esc(st.change)} <span class="sw" style="border:2px dashed var(--s-remove)"></span>${esc(st.remove)}${ctxNote}${stepNote}
   </div>`;
 }
@@ -2998,7 +3233,7 @@ let badgesAtFocus=null;
 function setField(o,f,t){
   if(f==='badges'){const b=parseBadges(t.value,badgesAtFocus||o.badges);if(b)o.badges=b;else delete o.badges;return}
   o[f]=t.type==='checkbox'?t.checked:t.value;
-  if(f==='kind'&&sel&&sel.t==='e'&&!o.kind)delete o.kind;
+  if(f==='kind'&&sel&&(sel.t==='e'||sel.t==='g')&&!o.kind)delete o.kind;
 }
 function afterField(f,o){
   if(f==='detail'||f==='detailFormat'){tidyDetail(o);syncDetailEditor(o)}
@@ -3095,7 +3330,9 @@ cv.addEventListener('pointerdown',ev=>{
   if(rz){const g=S.groups.find(x=>x.id===rz);push();drag={kind:'rz',o:g,sx:p.x,sy:p.y,w:g.w,h:g.h,moved:false};return}
   if(gg){const g=S.groups.find(x=>x.id===gg.dataset.g);sel={t:'g',id:g.id};push();
     const inside=S.nodes.filter(n=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;return cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h}).map(n=>({n,ox:n.x-g.x,oy:n.y-g.y}));
-    drag={kind:'grp',o:g,dx:p.x-g.x,dy:p.y-g.y,gx:g.x,gy:g.y,inside,bends:bendsOf(new Set(inside.map(i=>i.n.id))),moved:false};renderAll();return}
+    // The groups inside it (their whole rect within it; of two with the same rect, the later one) go with it.
+    const gi=S.groups.indexOf(g),inner=S.groups.filter((c,j)=>c!==g&&rectIn(c,g)&&!(rectIn(g,c)&&j<gi)).map(c=>({c,ox:c.x-g.x,oy:c.y-g.y}));
+    drag={kind:'grp',o:g,dx:p.x-g.x,dy:p.y-g.y,gx:g.x,gy:g.y,inside,inner,bends:bendsOf(new Set(inside.map(i=>i.n.id))),moved:false};renderAll();return}
   if(connectMode){connectMode=false;connectSrc=null}
   const base=additive?new Set(selNodes()):new Set();
   if(!additive)sel=null;
@@ -3111,7 +3348,8 @@ cv.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev),snap=
   else if(drag.kind==='marq'){drag.x=p.x;drag.y=p.y;const r=marqRect(drag),s=new Set(drag.base),vis=computeVisibility(S,S.layers.length?layerView:null);
     if(r.w>3||r.h>3)S.nodes.forEach(n=>{const nv=vis.nodes.get(n.id);if(nv==='dim'||nv==='hide')return;if(n.x<r.x+r.w&&n.x+n.w>r.x&&n.y<r.y+r.h&&n.y+n.h>r.y)s.add(n.id)});
     setNodes(s);render()}
-  else if(drag.kind==='grp'){const g=drag.o;g.x=snap(p.x-drag.dx);g.y=snap(p.y-drag.dy);drag.inside.forEach(i=>{i.n.x=g.x+i.ox;i.n.y=g.y+i.oy});shiftBends(drag.bends,g.x-drag.gx,g.y-drag.gy);drag.moved=true;render()}
+  else if(drag.kind==='grp'){const g=drag.o;g.x=snap(p.x-drag.dx);g.y=snap(p.y-drag.dy);drag.inside.forEach(i=>{i.n.x=g.x+i.ox;i.n.y=g.y+i.oy});
+    drag.inner.forEach(i=>{i.c.x=g.x+i.ox;i.c.y=g.y+i.oy});shiftBends(drag.bends,g.x-drag.gx,g.y-drag.gy);drag.moved=true;render()}
   else if(drag.kind==='rz'){drag.o.w=Math.max(120,snap(drag.w+p.x-drag.sx));drag.o.h=Math.max(60,snap(drag.h+p.y-drag.sy));drag.moved=true;render()}
   else if(drag.kind==='end'){drag.px=p.x;drag.py=p.y;const n=nodeAt(p);drag.hover=n?n.id:null;render()}
   else if(drag.kind==='pan'){view.x=drag.vx-(ev.clientX-drag.sx)/view.k;view.y=drag.vy-(ev.clientY-drag.sy)/view.k;applyView()}
@@ -3169,12 +3407,21 @@ document.addEventListener('keydown',ev=>{if(errDialog.open)return;const inField=
 });
 
 // ---- Diff Markdown ----
-function groupOf(n,st){const cx=n.x+n.w/2,cy=n.y+n.h/2;const g=st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0];return g?g.label:T('diffOutGroup')}
+function groupOf(n,st,par){const cx=n.x+n.w/2,cy=n.y+n.h/2;const g=st.groups.filter(g=>cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0];
+  return g?groupPathText(g,st,par):T('diffOutGroup')}
+// The name of group g in Export Diff: its label, or with nested groups the labels of its outer groups and its own ("outer ›
+// inner"). A diagram without nesting reads as before.
+function groupPathText(g,st,par){
+  par=par||groupParents(st.groups);
+  return [...groupPath(g,par),g].map(x=>x.label).join(' › ');
+}
 function nm(st,id){const n=st.nodes.find(n=>n.id===id);return n?n.label:id}
 function diffText(){
   // The edited diagram with its shared positions and layerPos (this S hides the one with the positions on screen).
   const S=canonical();
   const I=INITIAL,out=[],sec=(t,a)=>{if(a.length)out.push(`### ${t}`,...a,'')}, sep=T('diffSep');
+  // The outer group of each group, worked out once for each state compared.
+  const pc=new Map(),parOf=st=>{let q=pc.get(st);if(!q){q=groupParents(st.groups);pc.set(st,q)}return q}, placeOf=(n,st)=>groupOf(n,st,parOf(st));
   // Layers with positions of their own (before or after): where a node sits there is compared too. Each side is drawn as
   // the layer alone with the common items ("Dim", so that no group frame shrinks).
   const lpIds=[...new Set([...(I.layers||[]),...(S.layers||[])].map(l=>l.id))]
@@ -3204,15 +3451,15 @@ function diffText(){
       const o=iL[l.id],d=[];if(o.label!==l.label)d.push(T('diffNameChg',o.label,l.label));
       if((o.color||'')!==(l.color||''))d.push(T('diffColorChg',o.color,l.color));return `- ${o.label} (${l.id}): ${d.join(sep)}`})];
   sec(T('diffSecLayers'),ls);
-  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${groupOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${hasDetail(n)?sep+T('diffHasDetail'):''}${n.badges?sep+T('diffBadges',bdTxt(n.badges)):''}${note(n)}`));
+  sec(T('diffSecAddN'),S.nodes.filter(n=>!iN[n.id]).map(n=>`- **${n.label}**${sub(n)} — ${T('diffKind')}${kindName(n.kind,KINDS[n.kind])}${sep}${T('diffPlace')}${placeOf(n,S)}${n.layers&&n.layers.length?`${sep}${T('diffLayer')}${lName(S,n.layers)}`:''}${hasDetail(n)?sep+T('diffHasDetail'):''}${n.badges?sep+T('diffBadges',bdTxt(n.badges)):''}${note(n)}`));
   sec(T('diffSecDelN'),I.nodes.filter(n=>!cN[n.id]).map(n=>`- ${n.label}`));
   sec(T('diffSecMarkN'),S.nodes.filter(n=>iN[n.id]&&n.status!=='keep').map(n=>`- [${statusName(n.status)}] **${n.label}**${note(n)}`));
   const ch=[];S.nodes.filter(n=>iN[n.id]).forEach(n=>{const o=iN[n.id],d=[];
     if(o.label!==n.label)d.push(T('diffNameChg',o.label,n.label));if(o.sub!==n.sub)d.push(T('diffSubChg',o.sub,n.sub));
     if(o.kind!==n.kind)d.push(T('diffKindChg',kindName(o.kind,KINDS[o.kind]),kindName(n.kind,KINDS[n.kind])));
-    const g0=groupOf(o,I),g1=groupOf(n,S);if(g0!==g1)d.push(T('diffPlaceChg',g0,g1));
+    const g0=placeOf(o,I),g1=placeOf(n,S);if(g0!==g1)d.push(T('diffPlaceChg',g0,g1));
     // In a layer's positions, only where it does not just follow the change above.
-    views.forEach(v=>{if(!v.I||!v.C)return;const a=groupOf(v.I.nodes.find(x=>x.id===n.id),v.I),b=groupOf(v.C.nodes.find(x=>x.id===n.id),v.C);
+    views.forEach(v=>{if(!v.I||!v.C)return;const a=placeOf(v.I.nodes.find(x=>x.id===n.id),v.I),b=placeOf(v.C.nodes.find(x=>x.id===n.id),v.C);
       if(a!==b&&(a!==g0||b!==g1))d.push(T('diffPlaceIn',v.label,a,b))});
     if(!sameL(o.layers,n.layers))d.push(T('diffLayerChg',lName(I,o.layers),lName(S,n.layers)));
     const dc=detailChange(o,n);if(dc)d.push(dc);
@@ -3234,8 +3481,17 @@ function diffText(){
     if(d.length||e.note)ec.push(`- ${es(S,e)}: ${d.join(sep)}${note(e)}`)});
   sec(T('diffSecChgE'),ec);
   const iG=Object.fromEntries(I.groups.map(g=>[g.id,g])),cG=Object.fromEntries(S.groups.map(g=>[g.id,g]));
-  const gs=[...S.groups.filter(g=>!iG[g.id]).map(g=>`- ${T('diffAdded')}**${g.label}**${note(g)}`),...I.groups.filter(g=>!cG[g.id]).map(g=>`- ${T('diffDeleted')}${g.label}`),
-    ...S.groups.filter(g=>iG[g.id]&&(iG[g.id].label!==g.label||g.note)).map(g=>`- ${iG[g.id].label}${iG[g.id].label!==g.label?` → "${g.label}"`:''}${note(g)}`)];
+  // With nested groups, an added group says where it sits, and a group that moved into another (or out) says so.
+  const gkName=k=>k?GROUP_KINDS[k]?.name??k:T('edgeKindNone'), pI=parOf(I), pS=parOf(S);
+  const outer=(g,st,par)=>{const q=par.get(g.id);return q?groupPathText(q,st,par):T('diffOutGroup')};
+  const gAdd=g=>[g.kind?T('diffKind')+gkName(g.kind):'',pS.get(g.id)?T('diffPlace')+outer(g,S,pS):''].filter(Boolean).join(sep);
+  const gChg=g=>{const o=iG[g.id],d=[];
+    if((o.kind||'')!==(g.kind||''))d.push(T('diffKindChg',gkName(o.kind),gkName(g.kind)));
+    const a=pI.get(g.id),b=pS.get(g.id);if((a&&a.id)!==(b&&b.id))d.push(T('diffParentChg',outer(o,I,pI),outer(g,S,pS)));
+    return d.join(sep)};
+  const gs=[...S.groups.filter(g=>!iG[g.id]).map(g=>{const a=gAdd(g);return `- ${T('diffAdded')}**${g.label}**${a?' — '+a:''}${note(g)}`}),...I.groups.filter(g=>!cG[g.id]).map(g=>`- ${T('diffDeleted')}${g.label}`),
+    ...S.groups.filter(g=>iG[g.id]&&(iG[g.id].label!==g.label||g.note||gChg(g))).map(g=>{const c=gChg(g);
+      return `- ${iG[g.id].label}${iG[g.id].label!==g.label?` → "${g.label}"`:''}${c?' — '+c:''}${note(g)}`})];
   sec(T('diffSecGroups'),gs);
   // Steps: added, removed and changed (title, text, nodes, edges), and a new order. The text itself is not quoted.
   const iS=stepsOf(I),cS=stepsOf(S),iSm=new Map(iS.map(s=>[s.id,s])),cSm=new Map(cS.map(s=>[s.id,s]));
@@ -3254,7 +3510,15 @@ function diffText(){
       return d.length?[`- ${sName(s)}: ${d.join(sep)}`]:[]})];
   if(cS.filter(s=>iSm.has(s.id)).map(s=>s.id).join('\n')!==iS.filter(s=>cSm.has(s.id)).map(s=>s.id).join('\n'))ss.push(`- ${T('diffStepOrder')}`);
   sec(T('diffSecSteps'),ss);
-  const membOf=(st,ns)=>st.groups.map(g=>`- ${g.label}: ${ns.filter(n=>groupOf(n,st)===g.label).map(n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:'')).join(sep)||T('diffEmptyGroup')}`);
+  const membOf=(st,ns)=>{
+    const nmS=n=>n.label+(n.status!=='keep'?`[${statusName(n.status)}]`:''), par=parOf(st);
+    if(!st.groups.some(g=>par.get(g.id))){const at=new Map(ns.map(n=>[n,groupOf(n,st,par)]));
+      return st.groups.map(g=>`- ${g.label}: ${ns.filter(n=>at.get(n)===g.label).map(nmS).join(sep)||T('diffEmptyGroup')}`)}
+    // Nested groups: each group under its outer group, indented, with the nodes right in it (in none of its inner groups).
+    const out=[],walk=(q,depth)=>st.groups.filter(g=>par.get(g.id)===q).forEach(g=>{
+      out.push(`${'  '.repeat(depth)}- ${g.label}: ${ns.filter(n=>containing(n,st)===g).map(nmS).join(sep)||T('diffEmptyGroup')}`);walk(g,depth+1)});
+    walk(null,0);return out;
+  };
   const memb=membOf(S,S.nodes);
   if(!out.length)return T('diffNone');
   // The groups in the positions of each layer that has its own after the changes, with the nodes that layer shows.
@@ -3273,6 +3537,7 @@ function exportData(){const C=canonical(),o={editor:{...EDITOR},id:META.id||unde
   if(typeof META.legend==='boolean')o.legend=META.legend;
   if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
   if(DATA.edgeKinds&&typeof DATA.edgeKinds==='object'&&!Array.isArray(DATA.edgeKinds)&&Object.keys(DATA.edgeKinds).length)o.edgeKinds=DATA.edgeKinds;
+  if(DATA.groupKinds&&typeof DATA.groupKinds==='object'&&!Array.isArray(DATA.groupKinds)&&Object.keys(DATA.groupKinds).length)o.groupKinds=DATA.groupKinds;
   if(C.layers&&C.layers.length)o.layers=C.layers;
   const r={...o,layout:'keep'},ids=new Set(C.nodes.map(n=>n.id)),roots=(META.roots||[]).filter(id=>ids.has(id));
   if(C.direction==='tb')r.direction='tb';
@@ -3295,11 +3560,13 @@ function loadDocument(rawData,opt={}){
     renderAll();fit();
     return;
   }
-  const errs=[],newKinds=makeKinds(rawData.kinds,errs),newEdgeKinds=makeEdgeKinds(rawData.edgeKinds,errs);
-  const newInitial=normalize(rawData,newKinds,{edgeKinds:newEdgeKinds,errs});
-  // Auto-routing reads the edge kinds (marks at the start of a line), so they take over first; on failure the old stay.
-  const prevEdgeKinds=EDGE_KINDS;EDGE_KINDS=newEdgeKinds;
-  try{if(opt.autoRoute)autoRouteEdges(newInitial)}catch(e){EDGE_KINDS=prevEdgeKinds;throw e}
+  const errs=[],newKinds=makeKinds(rawData.kinds,errs),newEdgeKinds=makeEdgeKinds(rawData.edgeKinds,errs),newGroupKinds=makeGroupKinds(rawData.groupKinds,errs);
+  // The layouts read the group kinds (an icon widens a group's title) and auto-routing the edge kinds (marks at the start of a
+  // line), so they take over first; on failure the old stay.
+  const prevKinds=[EDGE_KINDS,GROUP_KINDS];EDGE_KINDS=newEdgeKinds;GROUP_KINDS=newGroupKinds;
+  let newInitial;
+  try{newInitial=normalize(rawData,newKinds,{edgeKinds:newEdgeKinds,groupKinds:newGroupKinds,errs});if(opt.autoRoute)autoRouteEdges(newInitial)}
+  catch(e){[EDGE_KINDS,GROUP_KINDS]=prevKinds;throw e}
   DATA=rawData;
   KINDS=newKinds;
   INITIAL=newInitial;
@@ -3382,22 +3649,23 @@ const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',gr
 // at its right. Shown by default when the JSON says "legend": true, or, without "legend", when the diagram uses edge
 // kinds (whose colors and marks need a key); every diagram without them looks and exports as before.
 let legendView=null; // the viewer's choice for this diagram (saved with the layer view), or null: the diagram's default
-const usesKinds=st=>st.edges.some(e=>!!edgeKindOf(e));
+const usesKinds=st=>st.edges.some(e=>!!edgeKindOf(e))||st.groups.some(g=>!!groupKindOf(g));
 const legendDefaultOf=st=>typeof META.legend==='boolean'?META.legend:usesKinds(st);
 const legendOn=()=>legendView===null?legendDefaultOf(S):legendView;
-// The items of the legend of st under view lv, in this order: node kinds, edge kinds, colored layers and status marks, each
-// only when something that the view draws has it. Names in language lang.
+// The items of the legend of st under view lv, in this order: group kinds, node kinds, edge kinds, colored layers and
+// status marks, each only when something that the view draws has it. Names in language lang.
 function legendItems(st,lv,lang=LANG){
   const d=drawnOf(st,lv),L=I18N[lang],out=[],all=[...d.nodes,...d.edges];
-  const nk=new Set(d.nodes.map(n=>n.kind)),ek=new Set(d.edges.map(e=>e.kind).filter(Boolean));
+  const nk=new Set(d.nodes.map(n=>n.kind)),ek=new Set(d.edges.map(e=>e.kind).filter(Boolean)),gk=new Set(d.groups.map(g=>g.kind).filter(Boolean));
+  Object.entries(GROUP_KINDS).forEach(([k,v])=>{if(gk.has(k))out.push({t:'g',k,name:v.name,kind:v})});
   Object.entries(KINDS).forEach(([k,v])=>{if(nk.has(k))out.push({t:'n',k,name:v.custom?v.name:(L.kinds[k]||v.name||k),kind:v})});
   Object.entries(EDGE_KINDS).forEach(([k,v])=>{if(ek.has(k))out.push({t:'e',k,name:v.name,kind:v})});
   (st.layers||[]).forEach(l=>{if(l.color&&all.some(o=>(o.layers||[]).includes(l.id)))out.push({t:'l',k:l.id,name:l.label,color:l.color})});
   ['new','change','remove'].forEach(s=>{if(all.some(o=>o.status===s))out.push({t:'s',k:s,name:L.status[s]})});
   return out;
 }
-const LEGEND_LIGHT={text:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',bg:'#ffffff',line:'#cbd5e1',new:'#16a34a',change:'#ea580c',remove:'#dc2626',dark:false};
-const legendPal=()=>({text:cssv('--ink'),muted:cssv('--muted'),edge:cssv('--edge'),groupline:cssv('--groupline'),bg:cssv('--panel'),line:cssv('--line'),
+const LEGEND_LIGHT={text:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',bg:'#ffffff',line:'#cbd5e1',new:'#16a34a',change:'#ea580c',remove:'#dc2626',dark:false};
+const legendPal=()=>({text:cssv('--ink'),muted:cssv('--muted'),edge:cssv('--edge'),groupline:cssv('--groupline'),group:cssv('--group'),bg:cssv('--panel'),line:cssv('--line'),
   new:cssv('--s-new'),change:cssv('--s-change'),remove:cssv('--s-remove'),dark:isDarkTheme()});
 const LG_SW=36, LG_ROW=18, LG_PAD=10, LG_GAP=16, LG_FONT='11px '+IMG_FONT;
 const xmlEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3413,6 +3681,10 @@ function legendSwatch(it,x,y,p){
     const mark=(m,px,dir)=>{if(m==='none')return '';const [t,sa]=markShape(m,L.color);
       return `<g transform="translate(${px},${cy}) scale(${dir*s/10},${s/10}) translate(${-MARKS[m].rx},-5)">${svgTag(t,sa)}</g>`};
     return svgTag('line',a)+mark(L.start,x+1,-1)+mark(L.end,x+LG_SW-1,1)}
+  if(it.t==='g'){const k=it.kind,L=groupKindLook(k,p.dark),href=iconHref(k.icon);
+    const a={x:x+4,y:y+1,width:28,height:14,rx:3,fill:L.fill||p.group,stroke:L.stroke||p.groupline,'stroke-width':L.width};
+    if(L.dash)a['stroke-dasharray']=L.dash;if(L.cap)a['stroke-linecap']=L.cap;
+    return svgTag('rect',a)+(href?svgTag('image',{href,x:x+7,y:y+3,width:10,height:10,preserveAspectRatio:'xMidYMid meet'}):'')}
   if(it.t==='l')return svgTag('circle',{cx:x+LG_SW/2,cy:y+8,r:4.5,fill:it.color});
   const col=p[it.k];
   return svgTag('rect',{x:x+4,y:y+1,width:28,height:14,rx:3,fill:'none',stroke:col,'stroke-width':2,...(it.k==='remove'?{'stroke-dasharray':'4 3'}:{})});
@@ -3473,12 +3745,16 @@ function imageSvg(st,fr,opt,sv,legend){
     looks.set(e,L)});
   o.push('<defs>'+mks.join('')+'</defs>');
   o.push(tag('rect',{x:of.x,y:of.y,width:of.w,height:of.h,fill:'#ffffff'}));
-  st.groups.forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
+  groupsInDrawOrder(st.groups).forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
     const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:sf&&sf.g.get(g.id)==='dim'?{class:'grp sv-dim',opacity:0.4}:{class:'grp'};
+    const k=groupKindOf(g),L=k?groupKindLook(k,false):null,href=k?iconHref(k.icon):null;
+    const ba={x:g.x,y:g.y,width:g.w,height:g.h,rx:10,fill:L&&L.fill||C.group,stroke:L&&L.stroke||C.groupline};
+    if(!L)ba['stroke-dasharray']='4 3';else{ba['stroke-width']=L.width;if(L.dash)ba['stroke-dasharray']=L.dash;if(L.cap)ba['stroke-linecap']=L.cap}
     o.push(tag('g',ga,
-    tag('rect',{x:g.x,y:g.y,width:g.w,height:g.h,rx:10,fill:C.group,stroke:C.groupline,'stroke-dasharray':'4 3'})+
-    tag('rect',{x:g.x,y:g.y,width:g.w,height:28,rx:10,fill:C.groupline,'fill-opacity':0.14})+
-    tag('text',{x:g.x+10,y:g.y+18,fill:C.muted,'font-size':12,'font-weight':700},xe(g.label))))});
+    tag('rect',ba)+
+    tag('rect',{x:g.x,y:g.y,width:g.w,height:28,rx:10,fill:L&&L.stroke||C.groupline,'fill-opacity':0.14})+
+    (href?tag('image',{href,x:g.x+8,y:g.y+6,width:GICON,height:GICON,preserveAspectRatio:'xMidYMid meet'}):'')+
+    tag('text',{x:groupTitleX(g),y:g.y+18,fill:L&&L.stroke||C.muted,'font-size':12,'font-weight':700},xe(g.label))))});
   const imgEdges=[];
   st.edges.forEach(e=>{const ev=vis.edges.get(e.id)||'normal';if(ev==='hide')return;
     const a=nb(e.from),b=nb(e.to);if(!a||!b)return;
@@ -3716,10 +3992,19 @@ window.addEventListener('drop',async ev=>{
 
 document.getElementById('bAdd').onclick=()=>{const c=center();addNode(c.x,c.y)};
 function addGroup(x,y){push();const g={id:newId('g'),label:T('newGroup'),x:Math.round(x-200),y:Math.round(y-80),w:400,h:160,note:''};S.groups.push(g);sel={t:'g',id:g.id};renderAll()}
+// G with nodes selected: a new group around them. In nested groups it goes inside the innermost group that holds them all
+// (where they sit), and takes in whole the groups inside that one that hold a selected node; the groups around it grow
+// when it does not fit inside them with their margins (30 at the sides, 40 above, 25 below).
 function wrapGroup(){const ns=[...selNodes()].map(nodeById).filter(Boolean);if(!ns.length)return;push();
-  const PAD=30,TOP=40,x0=Math.min(...ns.map(n=>n.x))-PAD,y0=Math.min(...ns.map(n=>n.y))-TOP,
-    x1=Math.max(...ns.map(n=>n.x+n.w))+PAD,y1=Math.max(...ns.map(n=>n.y+n.h))+25;
-  const g={id:newId('g'),label:T('newGroup'),x:x0,y:y0,w:x1-x0,h:y1-y0,note:''};S.groups.push(g);sel={t:'g',id:g.id};renderAll();
+  const PAD=30,TOP=40,BOT=25,par=groupParents(S.groups),chain=n=>{const g=containing(n,S);return g?[...groupPath(g,par),g]:[]};
+  const chains=ns.map(chain);let k=0;while(chains.every(c=>c[k]&&c[k]===chains[0][k]))k++;
+  const box=[...new Set(ns.map((n,i)=>chains[i][k]||n))];
+  const x0=Math.min(...box.map(o=>o.x))-PAD,y0=Math.min(...box.map(o=>o.y))-TOP,
+    x1=Math.max(...box.map(o=>o.x+o.w))+PAD,y1=Math.max(...box.map(o=>o.y+o.h))+BOT;
+  const g={id:newId('g'),label:T('newGroup'),x:x0,y:y0,w:x1-x0,h:y1-y0,note:''};
+  let r=g;chains[0].slice(0,k).reverse().forEach(a=>{const ax=Math.min(a.x,r.x-PAD),ay=Math.min(a.y,r.y-TOP);
+    a.w=Math.max(a.x+a.w,r.x+r.w+PAD)-ax;a.h=Math.max(a.y+a.h,r.y+r.h+BOT)-ay;a.x=ax;a.y=ay;r=a});
+  S.groups.push(g);sel={t:'g',id:g.id};renderAll();
   const i=panel.querySelector('[data-f=label]');if(i){i.focus();i.select()}}
 document.getElementById('bGroup').onclick=()=>{if(selNodes().size)wrapGroup();else{const c=center();addGroup(c.x,c.y)}};
 let mouseWorld=null;
@@ -3993,8 +4278,8 @@ function renderLegend(){
   legendBox.hidden=!items.length;
   if(!items.length){legendKey='';return}
   const p=legendPal(), key=JSON.stringify([items.map(it=>[it.t,it.k,it.name,it.color||'']),p,LANG]);
-  if(key===legendKey&&legendKinds&&legendKinds[0]===KINDS&&legendKinds[1]===EDGE_KINDS)return;
-  legendKey=key;legendKinds=[KINDS,EDGE_KINDS];
+  if(key===legendKey&&legendKinds&&legendKinds[0]===KINDS&&legendKinds[1]===EDGE_KINDS&&legendKinds[2]===GROUP_KINDS)return;
+  legendKey=key;legendKinds=[KINDS,EDGE_KINDS,GROUP_KINDS];
   document.getElementById('legendTitle').textContent=T('legendTitle');
   const L=legendSvg(items,p,300);
   document.getElementById('legendBody').innerHTML=`<svg xmlns="${NS}" width="${L.w}" height="${L.h}" viewBox="0 0 ${L.w} ${L.h}" font-family="${xmlEsc(IMG_FONT)}" font-size="11" aria-hidden="true">${L.body}</svg>`;

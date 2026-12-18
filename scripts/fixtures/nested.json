@@ -1,0 +1,40 @@
+{
+  "editor": {
+    "name": "arch-diagram-editor",
+    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "license": "MIT"
+  },
+  "id": "nested-test",
+  "title": "入れ子の境界の試験",
+  "layout": "lr",
+  "groupKinds": {
+    "account": { "name": "アカウント", "color": "#be185d", "line": "solid", "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='3' fill='#be185d'/></svg>" },
+    "region": { "name": "リージョン", "color": "#0369a1" },
+    "vpc": { "name": "VPC", "color": "#6d28d9", "dark": "#a78bfa", "fill": "#f5f3ff", "fillDark": "#1e1633", "line": "solid" },
+    "subnet": { "name": "サブネット", "color": "#4d7c0f", "fill": "#f7fee7", "line": "dotted" },
+    "unused": { "name": "使わない種類" }
+  },
+  "groups": [
+    { "id": "acct", "label": "account-a", "kind": "account" },
+    { "id": "reg", "label": "region-1", "kind": "region", "parent": "acct" },
+    { "id": "vpc", "label": "vpc-1", "kind": "vpc", "parent": "reg" },
+    { "id": "pub", "label": "public", "kind": "subnet", "parent": "vpc" },
+    { "id": "priv", "label": "private", "kind": "subnet", "parent": "vpc" },
+    { "id": "iam", "label": "IAM", "parent": "acct" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "user", "kind": "actor" },
+    { "id": "alb", "label": "alb", "kind": "entry", "group": "pub" },
+    { "id": "app", "label": "app", "kind": "service", "group": "priv" },
+    { "id": "db", "label": "db", "kind": "db", "group": "priv" },
+    { "id": "s3", "label": "bucket", "kind": "db", "group": "reg" },
+    { "id": "role", "label": "role", "kind": "service", "group": "iam" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "user", "to": "alb" },
+    { "id": "e2", "from": "alb", "to": "app" },
+    { "id": "e3", "from": "app", "to": "db" },
+    { "id": "e4", "from": "app", "to": "role" },
+    { "id": "e5", "from": "role", "to": "s3" }
+  ]
+}
