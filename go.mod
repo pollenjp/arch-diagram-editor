@@ -1,10 +1,10 @@
-module github.com/pollenjp/arch-diagram-editor
+module github.com/pollenjp/pjpd
 
 go 1.27.5
 
 tool (
-	github.com/pollenjp/arch-diagram-editor/scripts/cmd/detail-clicks
-	github.com/pollenjp/arch-diagram-editor/scripts/cmd/make-readme-svgs
-	github.com/pollenjp/arch-diagram-editor/scripts/cmd/pngcmp
-	github.com/pollenjp/arch-diagram-editor/scripts/cmd/test-helper
+	github.com/pollenjp/pjpd/scripts/cmd/detail-clicks
+	github.com/pollenjp/pjpd/scripts/cmd/make-readme-svgs
+	github.com/pollenjp/pjpd/scripts/cmd/pngcmp
+	github.com/pollenjp/pjpd/scripts/cmd/test-helper
 )

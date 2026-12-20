@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# Full test suite for arch-diagram-editor:
+# Full test suite for pJPD (pollenJP Diagram):
 # - Headless Chromium DOM & interaction tests (interact, tricky, stale, broken, layers, labels, standalone, header, hashGzip,
 #   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, fold, foldSaved, foldSteps, foldPhone, steps, stepsHash,
-#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, nested, compare, comparePhone)
+#   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, nested, legacyStorage,
+#   compare, compareLegacy, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
 #   (Chromium NetLog), and real clicks on its links and its Run scripts button (go tool detail-clicks, CDP)
 # - Icons: no network traffic from an icon that reaches for other hosts (Chromium NetLog)
@@ -13,7 +14,7 @@
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling, the samples a built HTML carries)
 #
 #   scripts/test.sh
-#   ARCH_DIAGRAM_KEEP=1 scripts/test.sh
+#   PJPD_KEEP=1 scripts/test.sh
 set -eu -o pipefail
 
 repo_dir=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." &>/dev/null && pwd -P)
@@ -21,7 +22,7 @@ flake_dir="${repo_dir}/nix"
 
 have() { command -v "$1" &>/dev/null; }
 
-browser=${ARCH_DIAGRAM_BROWSER:-}
+browser=${PJPD_BROWSER:-${ARCH_DIAGRAM_BROWSER:-${PJP_ARCH_EDITOR_BROWSER:-}}}
 if [[ -z ${browser} ]]; then
   for b in chromium chromium-browser google-chrome; do
     if have "${b}"; then
@@ -32,8 +33,8 @@ if [[ -z ${browser} ]]; then
 fi
 
 if [[ -z ${browser} ]]; then
-  if [[ -z ${ARCH_DIAGRAM_TEST_REEXEC:-} ]] && have nix && [[ -d ${flake_dir} ]]; then
-    export ARCH_DIAGRAM_TEST_REEXEC=1
+  if [[ -z ${PJPD_TEST_REEXEC:-} ]] && have nix && [[ -d ${flake_dir} ]]; then
+    export PJPD_TEST_REEXEC=1
     exec nix develop "path:${flake_dir}" --command "$0" "$@"
   fi
   echo "Chromium not found. With nix installed, this script re-execs into nix/ devShell." >&2
@@ -42,8 +43,8 @@ fi
 browser_bin=$(command -v "${browser}")
 
 if ! have go; then
-  if [[ -z ${ARCH_DIAGRAM_TEST_MISE_REEXEC:-} ]] && have mise; then
-    export ARCH_DIAGRAM_TEST_MISE_REEXEC=1
+  if [[ -z ${PJPD_TEST_MISE_REEXEC:-} ]] && have mise; then
+    export PJPD_TEST_MISE_REEXEC=1
     exec mise exec -C "${repo_dir}" -- "$0" "$@"
   fi
   echo "Go not found. Install Go (or mise with mise.toml) to run the test helpers." >&2
@@ -52,8 +53,9 @@ fi
 
 go_tool() { go -C "${repo_dir}" tool "$@"; }
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/arch-diagram-test.XXXXXX")
-if [[ -z ${ARCH_DIAGRAM_KEEP:-} ]]; then
+keep_work=${PJPD_KEEP:-${ARCH_DIAGRAM_KEEP:-}}
+work=$(mktemp -d "${TMPDIR:-/tmp}/pjpd-test.XXXXXX")
+if [[ -z ${keep_work} ]]; then
   trap 'rm -rf -- "${work}"' EXIT
 fi
 
@@ -115,7 +117,7 @@ run_page tricky "${work}/tricky.html" "?lang=ja"
 
 # 3. Stale localStorage detection
 "${build}" "${repo_dir}/examples/webapp.json" "${work}/stale.html" >/dev/null
-inject "${work}/stale.html" stale "localStorage.setItem('arch-diagram-editor:example-webapp',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'only',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[]}}))"
+inject "${work}/stale.html" stale "localStorage.setItem('pjpd:example-webapp',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'only',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[]}}))"
 run_page stale "${work}/stale.html" "?lang=ja"
 
 # 4. Broken embedded JSON
@@ -158,7 +160,7 @@ run_page standalone "${work}/standalone.html" "?lang=en"
 # 8. Header on a phone width (headless keeps the window at least 500px wide, so the suite pins the page to 375px):
 #    remembered expanded toolbar, ?theme= overriding localStorage, THEME & LANG menus, LOCAL ONLY tooltip, canvas hint, full-width canvas
 cp "${repo_dir}/index.html" "${work}/header.html"
-inject "${work}/header.html" header "localStorage.setItem('arch-diagram-editor:toolbar','open');localStorage.setItem('arch-diagram-editor:theme','light')"
+inject "${work}/header.html" header "localStorage.setItem('pjpd:toolbar','open');localStorage.setItem('pjpd:theme','light')"
 run_page header "${work}/header.html" "?lang=ja&theme=dark" 500,812
 
 # 9. Diagram passed in the URL fragment (#load= gzip/plain/broken, saved edits of the same id, #file= bar, built HTML).
@@ -173,7 +175,7 @@ cp "${repo_dir}/index.html" "${work}/hash-gzip.html"
 inject "${work}/hash-gzip.html" hashGzip "${capture_alerts}"
 run_page hashGzip "${work}/hash-gzip.html" "?lang=ja#load=$(payload gzip)"
 cp "${repo_dir}/index.html" "${work}/hash-saved.html"
-inject "${work}/hash-saved.html" hashSaved "${capture_alerts}localStorage.setItem('arch-diagram-editor:url-incoming',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
+inject "${work}/hash-saved.html" hashSaved "${capture_alerts}localStorage.setItem('pjpd:url-incoming',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
 run_page hashSaved "${work}/hash-saved.html" "#load=$(payload plain)"
 cp "${repo_dir}/index.html" "${work}/hash-file.html"
 inject "${work}/hash-file.html" hashFile "${capture_alerts}"
@@ -260,7 +262,7 @@ run_page detailPhone "${work}/detail-phone.html" "?lang=ja" 500,812
 inject "${work}/fold.html" fold
 run_page fold "${work}/fold.html" "?lang=ja"
 "${build}" "${fixtures}/detail.json" "${work}/fold-saved.html" >/dev/null
-inject "${work}/fold-saved.html" foldSaved "localStorage.setItem('arch-diagram-editor/panels',JSON.stringify({detail:{fold:false,lock:true},edit:{fold:true,lock:true}}))"
+inject "${work}/fold-saved.html" foldSaved "localStorage.setItem('pjpd/panels',JSON.stringify({detail:{fold:false,lock:true},edit:{fold:true,lock:true}}))"
 run_page foldSaved "${work}/fold-saved.html" "?lang=ja"
 "${build}" "${fixtures}/steps.json" "${work}/fold-steps.html" >/dev/null
 inject "${work}/fold-steps.html" foldSteps
@@ -280,7 +282,7 @@ run_page steps "${work}/steps.html" "?lang=ja"
 inject "${work}/steps-hash.html" stepsHash "${capture_alerts}"
 run_page stepsHash "${work}/steps-hash.html" "?lang=ja#step=2"
 "${build}" "${fixtures}/steps.json" "${work}/steps-stale.html" >/dev/null
-inject "${work}/steps-stale.html" stepsStale "${capture_alerts}localStorage.setItem('arch-diagram-editor:steps-test',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
+inject "${work}/steps-stale.html" stepsStale "${capture_alerts}localStorage.setItem('pjpd:steps-test',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'old',label:'old edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}))"
 run_page stepsStale "${work}/steps-stale.html" "?lang=ja#step=2"
 "${build}" "${fixtures}/steps.json" "${work}/steps-phone.html" >/dev/null
 inject "${work}/steps-phone.html" stepsPhone
@@ -307,9 +309,9 @@ samples_files() {
 }
 stamp=example/fork/0123456789abcdef0123456789abcdef01234567
 cp "${repo_dir}/index.html" "${work}/samples.html"
-inject "${work}/samples.html" samples "${capture_alerts}${examples_js}$(samples_files https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/)${fake_fetch}"
+inject "${work}/samples.html" samples "${capture_alerts}${examples_js}$(samples_files https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/)${fake_fetch}"
 run_page samples "${work}/samples.html" "?lang=ja"
-sed "s|__ARCH_SAMPLES_SRC__|${stamp}|" "${repo_dir}/index.html" >"${work}/samples-stamped.html"
+sed "s|__PJPD_SAMPLES_SRC__|${stamp}|" "${repo_dir}/index.html" >"${work}/samples-stamped.html"
 inject "${work}/samples-stamped.html" samplesStamped "$(samples_files "https://raw.githubusercontent.com/${stamp}/examples/")${fake_fetch}"
 run_page samplesStamped "${work}/samples-stamped.html" "?lang=ja"
 "${build}" "${repo_dir}/examples/webapp-layers.json" "${work}/samples-built.html" >/dev/null
@@ -352,6 +354,19 @@ nested_js=$(<"${fixtures}/nested.json")
 "${build}" "${fixtures}/nested.json" "${work}/nested.html" >/dev/null
 inject "${work}/nested.html" nested "window.__nested=${nested_js//</\\u003c};"
 run_page nested "${work}/nested.html" "?lang=ja"
+
+# 9j. Legacy localStorage key fallback (arch-diagram-editor:* / pjp-arch-editor:* / arch-diagram-editor/panels /
+#     arch-diagram-editor/allowed-scripts): existing saved preferences and edits are read from legacy keys, and writes go
+#     to the new pjpd:* / pjpd/* keys.
+"${build}" "${fixtures}/detail.json" "${work}/legacy-storage.html" >/dev/null
+legacy_pre="localStorage.setItem('arch-diagram-editor:theme','dark');"
+legacy_pre+="localStorage.setItem('arch-diagram-editor:lang','ja');"
+legacy_pre+="localStorage.setItem('arch-diagram-editor:toolbar','open');"
+legacy_pre+="localStorage.setItem('arch-diagram-editor/panels',JSON.stringify({detail:{fold:false,lock:true},edit:{fold:true,lock:true}}));"
+legacy_pre+="localStorage.setItem('arch-diagram-editor:detail-test',JSON.stringify({v:2,base:'deadbeef',state:{groups:[],nodes:[{id:'legacy-node',label:'legacy edit',sub:'',kind:'service',x:0,y:0,w:170,h:60,status:'new',note:''}],edges:[],layers:[]}}));"
+legacy_pre+="localStorage.setItem('arch-diagram-editor:detail-test:view',JSON.stringify({all:true,active:[],showBase:true,hiddenMode:'hide',barOpen:true,stepMode:'cur',legend:true}));"
+inject "${work}/legacy-storage.html" legacyStorage "${legacy_pre}"
+run_page legacyStorage "${work}/legacy-storage.html"
 
 # 10. Headless export CLI tests
 echo "## export"
@@ -661,8 +676,11 @@ fi
 #    comparePhone: 500px window (narrow-screen layout), opened with ?lang=ja&theme=light and pinned to 375px and 320px like the header suite.
 if [[ -f ${exp}/sh/out/compare.html ]]; then
   cp "${exp}/sh/out/compare.html" "${work}/compare.html"
-  inject "${work}/compare.html" compare "localStorage.setItem('arch-diagram-editor:lang','ja');localStorage.setItem('arch-diagram-editor:theme','dark')"
+  inject "${work}/compare.html" compare "localStorage.setItem('pjpd:lang','ja');localStorage.setItem('pjpd:theme','dark')"
   run_page compare "${work}/compare.html"
+  cp "${exp}/sh/out/compare.html" "${work}/compare-legacy.html"
+  inject "${work}/compare-legacy.html" compareLegacy "localStorage.setItem('arch-diagram-editor:lang','ja');localStorage.setItem('arch-diagram-editor:theme','dark')"
+  run_page compareLegacy "${work}/compare-legacy.html"
   cp "${exp}/sh/out/compare.html" "${work}/compare-phone.html"
   inject "${work}/compare-phone.html" comparePhone
   run_page comparePhone "${work}/compare-phone.html" "?lang=ja&theme=light" 500,812
@@ -717,7 +735,7 @@ else
   echo "# pwsh not available; skipping build.ps1 parity checks"
 fi
 
-if [[ -n ${ARCH_DIAGRAM_KEEP:-} ]]; then
+if [[ -n ${keep_work} ]]; then
   echo "# artifacts kept at: ${work}"
 fi
 if ((failed > 0)); then

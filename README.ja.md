@@ -1,14 +1,14 @@
-# arch-diagram-editor
+# pJPD (pollenJP Diagram)
 
 English: [README.md](README.md)
 
-**ライブデモ:** **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)**
+**ライブデモ:** **[https://pollenjp.github.io/pjpd/](https://pollenjp.github.io/pjpd/)**
 
-回路基板風の直交自動配線とマルチレイヤー管理を備えた、外部依存ゼロ・1 ファイル構成のインタラクティブ構成図エディタです。Web アプリを開いて手元の `.json` を読み込むだけで（ファイル選択・ドラッグ＆ドロップ・貼り付け対応）、ブラウザ上でノード配置やレイヤーを対話的に編集し、変更点 Markdown・JSON・SVG・PNG を出力できます。
+**pJPD**（*pollenJP Diagram*）は、回路基板風の直交自動配線とマルチレイヤー管理を備えた、外部依存ゼロ・1 ファイル構成のインタラクティブ構成図エディタです。Web アプリを開いて手元の `.json` を読み込むだけで（ファイル選択・ドラッグ＆ドロップ・貼り付け対応）、ブラウザ上でノード配置やレイヤーを対話的に編集し、変更点 Markdown・JSON・SVG・PNG を出力できます。
 
 > **すべてブラウザ内で完結します。** 読み込んだ JSON や編集内容が外部サーバーへ送信されることは一切ありません。ページが外へつなぎに行くのは、public な GitHub の repo の図を開くときと、ページに入っていない見本を選んだときだけで、そのときもそのファイルを取ってくるだけです。エディタ右上の緑の **🔒 LOCAL ONLY** にカーソルを合わせる（フォーカスする・タップする）と、この説明が出ます。
 
-![ブラウザ内で完結する構成図エディタ arch-diagram-editor の動作イメージ。手元の JSON から 4 レイヤー構成の EC プラットフォーム図を読み込み、回路基板風の直交自動配線で整えたあと、Order Flow レイヤーを単独表示して対象外ノードを薄くし、接続先の共通ノードに「端点」タグを自動強調して全体表示へ戻る流れ。](docs/images/readme-hero.ja.svg)
+![ブラウザ内で完結する構成図エディタ pJPD (pollenJP Diagram) の動作イメージ。手元の JSON から 4 レイヤー構成の EC プラットフォーム図を読み込み、回路基板風の直交自動配線で整えたあと、Order Flow レイヤーを単独表示して対象外ノードを薄くし、接続先の共通ノードに「端点」タグを自動強調して全体表示へ戻る流れ。](docs/images/readme-hero.ja.svg)
 
 ## 主な機能
 
@@ -37,7 +37,7 @@ English: [README.md](README.md)
 
 ### ブラウザですぐ使う (推奨)
 
-1. **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)** を開きます（ローカルに clone した `index.html` を直接開いても動作します）。
+1. **[https://pollenjp.github.io/pjpd/](https://pollenjp.github.io/pjpd/)** を開きます（ローカルに clone した `index.html` を直接開いても動作します）。
 2. **「JSON を読む」** を押すか、手元の `.json` ファイルを画面へドラッグ＆ドロップします（ボタンが見当たらないときは、ツールバー右端の **▾** で全部のボタンを表示できます）。
 3. キャンバス上で対話的に編集します:
    - 箱やグループの帯をドラッグして移動。空いた所のダブルクリックでノードを追加。
@@ -65,10 +65,10 @@ English: [README.md](README.md)
 | `#step=<N>` | [手順](docs/json-format.ja.md#手順-steps)のある図を、手順 `N` を開いた状態で開きます。`1` が最初の手順、`0` が全体で、手順のバーと同じ番号です。単独なら今開いている図に効き、`#load=`・`#file=`・`#gh=` の後ろに `&` でつなぐと、そこで渡した図に効きます（`#file=` ならファイルを選んだ後）。その図の手順に無い番号なら、位置は変えずにエラーを出します。 |
 
 ```text
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=<encodeURIComponent した絶対パス>
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=<owner>/<repo>/<ref>/<path>
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>&step=2
+https://pollenjp.github.io/pjpd/?lang=ja#load=<payload>
+https://pollenjp.github.io/pjpd/?lang=ja#file=<encodeURIComponent した絶対パス>
+https://pollenjp.github.io/pjpd/?lang=ja#gh=<owner>/<repo>/<ref>/<path>
+https://pollenjp.github.io/pjpd/?lang=ja#load=<payload>&step=2
 ```
 
 振る舞い:
@@ -87,11 +87,11 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>&step=2
 ```sh
 # Linux (GNU coreutils)
 payload=$(gzip -c diagram.json | basenc --base64url -w0 | tr -d =)
-xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=${payload}"
+xdg-open "https://pollenjp.github.io/pjpd/?lang=ja#load=${payload}"
 
 # macOS (basenc が無い)
 payload=$(gzip -c diagram.json | base64 | tr '+/' '-_' | tr -d '=\n')
-open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=${payload}"
+open "https://pollenjp.github.io/pjpd/?lang=ja#load=${payload}"
 ```
 
 ```powershell
@@ -101,19 +101,19 @@ $ms = [IO.MemoryStream]::new()
 $gz = [IO.Compression.GZipStream]::new($ms, [IO.Compression.CompressionMode]::Compress)
 $gz.Write($bytes, 0, $bytes.Length); $gz.Dispose()
 $payload = [Convert]::ToBase64String($ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=$payload"
+Start-Process "https://pollenjp.github.io/pjpd/?lang=ja#load=$payload"
 ```
 
 `#file=` の URL を作る:
 
 ```sh
 path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$PWD/diagram.json")
-xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=${path}"
+xdg-open "https://pollenjp.github.io/pjpd/?lang=ja#file=${path}"
 ```
 
 ```powershell
 $path = [Uri]::EscapeDataString((Resolve-Path 'diagram.json').Path)
-Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=$path"
+Start-Process "https://pollenjp.github.io/pjpd/?lang=ja#file=$path"
 ```
 
 ブラウザは長い URL を受けます（Chrome と Edge は 2 MB まで）が、URL をブラウザへ渡すコマンドや OS の API がずっと短く切ることがあります。`#load=` の URL で図が開かなければ `#file=` を使ってください。
@@ -136,9 +136,9 @@ Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=$pat
 | `<owner>/<repo>/<ref>/<path>`（`#gh=` だけ） | `example/diagrams/main/docs/system.json` |
 
 ```text
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=example/diagrams/main/docs/system.json
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=example/diagrams/main/docs/system.json&step=2
-https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/example/diagrams/blob/main/docs/system.json
+https://pollenjp.github.io/pjpd/?lang=ja#gh=example/diagrams/main/docs/system.json
+https://pollenjp.github.io/pjpd/?lang=ja#gh=example/diagrams/main/docs/system.json&step=2
+https://pollenjp.github.io/pjpd/?lang=ja#gh=https://github.com/example/diagrams/blob/main/docs/system.json
 ```
 
 - `<ref>` は branch・tag・commit の SHA で、GitHub の URL と同じ位置に置きます。`HEAD` は既定の branch です。`/` を含む branch 名（`feature/new-flow`）もそのまま使えます。写した URL の末尾の `?plain=1`・`#L10` は無視します。`#gh=` には URL 全体を `encodeURIComponent` したものも置けます。短い形では、空白などの文字は `%20` のように書きます。
@@ -152,7 +152,7 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/ex
 
 | ページ | ほかの見本を読む所 |
 | --- | --- |
-| [GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/) | `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/<commit>/examples/<名前>.json`。commit はそのページを出した commit なので、一覧とファイルが食い違わない |
+| [GitHub Pages](https://pollenjp.github.io/pjpd/) | `https://raw.githubusercontent.com/pollenjp/pjpd/<commit>/examples/<名前>.json`。commit はそのページを出した commit なので、一覧とファイルが食い違わない |
 | clone した `index.html` をファイルとして開いたとき（`file://`） | 同じアドレスの `main` |
 | `scripts/build.sh` / `build.ps1` で組んだ HTML | どこにも取りに行かない。`examples/*.json` を全部持っているので、ネットにつながらなくても選べる |
 
@@ -161,9 +161,9 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/ex
 - ネットにつながらない（GitHub に届かない）ときは、そう言う誤りを出し、画面の図はそのままです。
 - 見本を選んでも、手元の図は何も送りません。public なファイルを 1 つ、cookie も referrer も付けずに取ってくるだけです。
 
-**「拠点のネットワーク (木の形)」**（[`examples/network-site.json`](examples/network-site.json)）は、左→右の並べ方が合わない図の例です。インターネットからゲートウェイ・スイッチを通って、仮想化のホストと VM・作業端末・家電までの配線を木の形（`"layout": "tree"`）に並べ、VLAN をグループで、物理の配線と VPN で届く先をレイヤーで分けています。[GitHub Pages で開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/network-site.json)。
+**「拠点のネットワーク (木の形)」**（[`examples/network-site.json`](examples/network-site.json)）は、左→右の並べ方が合わない図の例です。インターネットからゲートウェイ・スイッチを通って、仮想化のホストと VM・作業端末・家電までの配線を木の形（`"layout": "tree"`）に並べ、VLAN をグループで、物理の配線と VPN で届く先をレイヤーで分けています。[GitHub Pages で開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/network-site.json)。
 
-**「AWS アカウントと IAM の権限 (入れ子の境界)」**（[`examples/aws-iam.json`](examples/aws-iam.json)）は、架空の AWS アカウント（AWS の文書の例のアカウント `111122223333`）の図です。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループで描き（`parent` だけで並べています）、IAM の信頼（AssumeRole）・許可・拒否を線の種類とレイヤーで分け、信頼ポリシー・アイデンティティベースのポリシー・バケットポリシーをコードの説明に持たせています。手順では、リクエストから AssumeRole を経て S3 を読むまでと、開発者が VPC エンドポイントの外からバケットを読めないわけを辿れます。アイコンは自作の簡単な図形です（ベンダーのアイコンは入れていません）。[GitHub Pages で開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/aws-iam.json)。
+**「AWS アカウントと IAM の権限 (入れ子の境界)」**（[`examples/aws-iam.json`](examples/aws-iam.json)）は、架空の AWS アカウント（AWS の文書の例のアカウント `111122223333`）の図です。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループで描き（`parent` だけで並べています）、IAM の信頼（AssumeRole）・許可・拒否を線の種類とレイヤーで分け、信頼ポリシー・アイデンティティベースのポリシー・バケットポリシーをコードの説明に持たせています。手順では、リクエストから AssumeRole を経て S3 を読むまでと、開発者が VPC エンドポイントの外からバケットを読めないわけを辿れます。アイコンは自作の簡単な図形です（ベンダーのアイコンは入れていません）。[GitHub Pages で開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/aws-iam.json)。
 
 ## 図の JSON 形式
 
@@ -174,8 +174,8 @@ https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=https://github.com/ex
 ```json
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "my-service",

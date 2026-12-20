@@ -1,5 +1,5 @@
 {
-  description = "Development shell for arch-diagram-editor (headless Chromium, ImageMagick, PowerShell, shellcheck)";
+  description = "Development shell for pJPD (headless Chromium, ImageMagick, PowerShell, shellcheck)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

@@ -17,8 +17,8 @@ English: [json-format.md](json-format.md)
 ```json
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "example-webapp",
@@ -52,7 +52,7 @@ English: [json-format.md](json-format.md)
 | 欄 | 要否 | 中身 |
 | --- | --- | --- |
 | `editor` | 推奨 | この JSON を開くエディタの名前・repo・license で、エディタは書き出すときに先頭に書き、読むときは見ない ([エディタ](#エディタ-editor))。 |
-| `id` | 推奨 | ブラウザの `localStorage` 保存キー (`arch-diagram-editor:<id>`)。省略時は `title`、それも無ければ `default`。 |
+| `id` | 推奨 | ブラウザの `localStorage` 保存キー (`pjpd:<id>`。読み込み時は旧キー `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>` からもフォールバック読込)。省略時は `title`、それも無ければ `default`。 |
 | `title` | 推奨 | ページタイトル・ヘッダー・「変更点を出す」の見出しに表示。 |
 | `source` | 任意 | 元の図の出どころ。文字列または `{ "repo", "commit", "files", "note" }`。 |
 | `kinds` | 任意 | ノードの種類。指定すると既定の 8 種を丸ごと置き換え、種類ごとにアイコンも持てる ([種類](#種類-kinds))。 |
@@ -75,8 +75,8 @@ English: [json-format.md](json-format.md)
 
 | 欄 | 値 |
 | --- | --- |
-| `name` | `"arch-diagram-editor"` |
-| `url` | `"https://github.com/pollenjp/arch-diagram-editor"` (エディタの repo) |
+| `name` | `"pJPD"` |
+| `url` | `"https://github.com/pollenjp/pjpd"` (エディタの repo) |
 | `license` | `"MIT"` (エディタの license で、[LICENSE](../LICENSE) と同じ) |
 
 - **どの license か**

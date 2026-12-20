@@ -17,8 +17,8 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 ```json
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "example-webapp",
@@ -52,7 +52,7 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 | Field | Required | Description |
 | --- | --- | --- |
 | `editor` | Recommended | The editor that opens the JSON, its repository and its license, which the editor writes first and ignores when reading (see [Editor](#editor-editor)). |
-| `id` | Recommended | Browser `localStorage` key suffix (`arch-diagram-editor:<id>`). Falls back to `title`, then `default`. |
+| `id` | Recommended | Browser `localStorage` key suffix (`pjpd:<id>`; falls back to legacy `arch-diagram-editor:<id>` / `pjp-arch-editor:<id>` when reading). Falls back to `title`, then `default`. |
 | `title` | Recommended | Displayed in page title, header, and Export Diff heading. |
 | `source` | Optional | Provenance string or `{ "repo", "commit", "files", "note" }` shown in Export Diff. |
 | `kinds` | Optional | Replaces the 8 built-in node kinds, each of which may carry an icon (see [Kinds](#kinds)). |
@@ -75,8 +75,8 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
 
 | Field | Value |
 | --- | --- |
-| `name` | `"arch-diagram-editor"` |
-| `url` | `"https://github.com/pollenjp/arch-diagram-editor"` (the repository of the editor) |
+| `name` | `"pJPD"` |
+| `url` | `"https://github.com/pollenjp/pjpd"` (the repository of the editor) |
 | `license` | `"MIT"` (the license of the editor, as in [LICENSE](../LICENSE)) |
 
 - **Whose license**

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Architecture Diagram Editor</title>
+<title>pJPD</title>
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#d5dbe3; --edge:#475569; --accent:#2563eb;
@@ -357,12 +357,12 @@ svg#cv.panning{cursor:grabbing}
 .lm-add input[type=text]{flex:1 1 140px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 .lm-add input[type=color]{width:32px;height:30px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
 </style>
-<script>(()=>{let t='';try{const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='light'||q==='dark'||q==='system')t=q}catch(e){}if(!t)try{const s=(localStorage.getItem('arch-diagram-editor:theme')||'').toLowerCase();if(s==='light'||s==='dark'||s==='system')t=s}catch(e){}if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}else document.documentElement.style.colorScheme='light dark'})()</script>
+<script>(()=>{let t='';try{const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='light'||q==='dark'||q==='system')t=q}catch(e){}if(!t)try{const s=(localStorage.getItem('pjpd:theme')||localStorage.getItem('arch-diagram-editor:theme')||'').toLowerCase();if(s==='light'||s==='dark'||s==='system')t=s}catch(e){}if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}else document.documentElement.style.colorScheme='light dark'})()</script>
 </head>
 <body>
 <div id="app">
   <header>
-    <h1 id="appTitle">Architecture Diagram Editor</h1>
+    <h1 id="appTitle">pJPD</h1>
     <div id="toolbar" class="tb">
       <button id="bAdd">+ Node</button>
       <button id="bGroup">+ Group (G)</button>
@@ -410,7 +410,7 @@ svg#cv.panning{cursor:grabbing}
           <button type="button" role="menuitemradio" data-lang="ja" lang="ja" aria-checked="false" tabindex="-1"><svg class="mi-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日本語</span></button>
         </div>
       </span>
-      <a id="bGitHub" href="https://github.com/pollenjp/arch-diagram-editor" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span class="gh-label" lang="en">GitHub</span></a>
+      <a id="bGitHub" href="https://github.com/pollenjp/pjpd" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span class="gh-label" lang="en">GitHub</span></a>
     </div>
   </header>
   <div id="layerBar" hidden></div>
@@ -508,18 +508,18 @@ svg#cv.panning{cursor:grabbing}
   </div>
 </div></div>
 <div id="dropOverlay" hidden><div class="drop-box"><strong id="dropTitle"></strong><span id="dropSub"></span></div></div>
-<script type="application/json" id="diagram-data">__ARCH_DIAGRAM_JSON__</script>
-<script type="application/json" id="sample-data">__ARCH_SAMPLES_JSON__</script>
+<script type="application/json" id="diagram-data">__PJPD_DIAGRAM_JSON__</script>
+<script type="application/json" id="sample-data">__PJPD_SAMPLES_JSON__</script>
 <script>
 // ---- Theme ----
-const THEME_KEY='arch-diagram-editor:theme';
+const THEME_KEY='pjpd:theme', LEGACY_THEME_KEY='arch-diagram-editor:theme';
 function detectTheme(){
   try{
     const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();
     if(q==='light'||q==='dark'||q==='system')return q;
   }catch(e){}
   try{
-    const saved=(localStorage.getItem(THEME_KEY)||'').toLowerCase();
+    const saved=(localStorage.getItem(THEME_KEY)||localStorage.getItem(LEGACY_THEME_KEY)||'').toLowerCase();
     if(saved==='light'||saved==='dark'||saved==='system')return saved;
   }catch(e){}
   return 'system';
@@ -537,12 +537,12 @@ function applyTheme(){
 applyTheme();
 
 // ---- i18n ----
-const LANG_KEY='arch-diagram-editor:lang';
+const LANG_KEY='pjpd:lang', LEGACY_LANG_KEY='arch-diagram-editor:lang';
 // The description mark (a page, 📄) as inline SVG, so it looks the same on every OS (also drawn on nodes and in the panel).
 const DOC_ICON='<svg class="doc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
 const I18N={
   ja:{
-    appTitle:'構成図エディタ',
+    appTitle:'pJPD',
     bAdd:'＋ ノード', bAddTip:'ノードを足す (空いた所をダブルクリックでも)',
     bGroup:'＋ グループ (G)', bGroupTip:'G キーでマウスの所に作る',
     bConnect:'線をつなぐ (E)', bConnectTip:'押してから 元 → 先 の順にノードを押す (E キー)',
@@ -564,7 +564,7 @@ const I18N={
     bLegend:'凡例', bLegendTip:'図の右下に凡例 (箱・線の種類など) を出す・隠す (この図ごとに、このブラウザに覚える)',
     legendTitle:'凡例', legendClose:'凡例を隠す', imgLegend:'凡例を入れる', imgInfoLegend:h=>` 凡例の分、図の下に ${h}px 足す。`,
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
-    langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/arch-diagram-editor)',
+    langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/pjpd)',
     themeTip:t=>`カラーテーマを切り替える (現在: ${t})`, themeMenu:'カラーテーマ', themeSystem:'システム', themeLight:'ライト', themeDark:'ダーク',
     safeTitle:'図のデータはブラウザの外へ出ません',
     safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき (この repo の examples/ のファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
@@ -789,7 +789,7 @@ const I18N={
     whatNode:'箱', whatEdge:'線', whatGroup:'グループ', whatKind:'種類', whatGroupKind:'境界の種類'
   },
   en:{
-    appTitle:'Architecture Diagram Editor',
+    appTitle:'pJPD',
     bAdd:'+ Node', bAddTip:'Add a node (or double-click empty canvas)',
     bGroup:'+ Group (G)', bGroupTip:'Create a group at cursor (G)',
     bConnect:'Connect (E)', bConnectTip:'Click source then target node (E)',
@@ -811,7 +811,7 @@ const I18N={
     bLegend:'Legend', bLegendTip:'Show or hide the legend (kinds of boxes, lines and more) in the bottom-right corner (remembered for this diagram in this browser)',
     legendTitle:'Legend', legendClose:'Hide the legend', imgLegend:'Include the legend', imgInfoLegend:h=>` The legend adds ${h}px below the diagram.`,
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
-    langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/arch-diagram-editor)',
+    langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/pjpd)',
     themeTip:t=>`Change color theme (current: ${t})`, themeMenu:'Color theme', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
     safeTitle:'Your diagrams never leave your browser',
     safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
@@ -965,7 +965,7 @@ const I18N={
     layerSumPart:(p,base,hide)=>`Visible layers: ${p} (Base: ${base?'ON':'OFF'} / Hidden: ${hide?'Hide':'Dim'}).`,
     layerSumPos:l=>`Positions: those of the layer "${l}".`,
     layerNone:'(none)',
-    diffHeader:'## Architecture Diagram Changes', diffBase:'Base diagram: ', diffNoTitle:'(untitled)', diffNone:'No changes from the base diagram.',
+    diffHeader:'## Diagram Changes', diffBase:'Base diagram: ', diffNoTitle:'(untitled)', diffNone:'No changes from the base diagram.',
     diffOutGroup:'(outside groups)', diffNote:' — Note: ', diffBaseLayer:'Base',
     diffSecLayers:'Layers', diffSecAddN:'Added Nodes', diffSecDelN:'Removed Nodes', diffSecMarkN:'Marked Nodes',
     diffSecChgN:'Modified Nodes & Notes', diffSecAddE:'Added Edges', diffSecDelE:'Removed Edges',
@@ -1042,7 +1042,7 @@ function detectLang(){
   try{
     const q=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
     if(q==='ja'||q==='en')return q;
-    const saved=localStorage.getItem(LANG_KEY);
+    const saved=localStorage.getItem(LANG_KEY)||localStorage.getItem(LEGACY_LANG_KEY);
     if(saved==='ja'||saved==='en')return saved;
   }catch(e){}
   return /^ja\b/i.test(navigator.language||'')?'ja':'en';
@@ -1053,10 +1053,10 @@ const T=(k,...args)=>{const v=I18N[LANG][k];return typeof v==='function'?v(...ar
 // Each panel has its own grip (fold / show) and lock, remembered in this browser only (never in the diagram JSON). A
 // folded panel without its lock comes back when a node with a description is clicked (description panel) or anything is
 // selected (side panel); with its lock it stays folded, and its grip shows a dot while something waits in it. The key has
-// a "/" so that it never meets the saved edits of a diagram ('arch-diagram-editor:' + name).
-const FOLD_KEY='arch-diagram-editor/panels';
+// a "/" so that it never meets the saved edits of a diagram ('pjpd:' + name).
+const FOLD_KEY='pjpd/panels', LEGACY_FOLD_KEY='arch-diagram-editor/panels';
 const fold={detail:{fold:false,lock:false},edit:{fold:false,lock:false}};
-try{const v=JSON.parse(localStorage.getItem(FOLD_KEY)||'null');
+try{const v=JSON.parse(localStorage.getItem(FOLD_KEY)||localStorage.getItem(LEGACY_FOLD_KEY)||'null');
   if(v&&typeof v==='object')for(const p of ['detail','edit'])for(const f of ['fold','lock'])fold[p][f]=!!(v[p]&&v[p][f]===true)}catch(e){}
 function saveFold(){try{localStorage.setItem(FOLD_KEY,JSON.stringify(fold))}catch(e){}}
 let gripsReady=false; // set once the grips' code below has run; renders before that leave the grips alone
@@ -1067,7 +1067,7 @@ const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||'
 // editor's, not the diagram's), for whoever is handed only the JSON. Export JSON (shown, copied, downloaded) writes it, and
 // so do scripts/export.sh and export.ps1 when they write a diagram back (--align, --write-json). Reading never looks at it:
 // a diagram reads the same with or without it, whatever it holds, and what it held is not written back.
-const EDITOR=Object.freeze({name:'arch-diagram-editor',url:'https://github.com/pollenjp/arch-diagram-editor',license:'MIT'});
+const EDITOR=Object.freeze({name:'pJPD',url:'https://github.com/pollenjp/pjpd',license:'MIT'});
 // d (a diagram JSON object) with this editor's "editor" as its first key, in place of any "editor" it had.
 function withEditor(d){return Object.fromEntries([['editor',{...EDITOR}],...Object.entries(d).filter(([k])=>k!=='editor')])}
 
@@ -1173,14 +1173,14 @@ let STANDALONE=false;
 // The samples an HTML built by scripts/build.sh carries ({"<id>": <diagram>} from examples/*.json), or null on the page
 // itself (GitHub Pages, a clone opened as a file), which reads them from GitHub.
 const BUNDLED=(()=>{const t=document.getElementById('sample-data').textContent.trim().replace(/^\uFEFF/,'');
-  if(!t||/^__ARCH_SAMPLES_/.test(t))return null;
+  if(!t||/^__(?:PJPD|ARCH)_SAMPLES_/.test(t))return null;
   try{const o=JSON.parse(t);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}})();
 // Samples read from GitHub in this page, a sample coming from GitHub (the dropdown is off meanwhile), and the last load.
 const sampleCache=new Map();
 let sampleBusy=false,sampleLoad=Promise.resolve(false);
 function readData(){
   const t=document.getElementById('diagram-data').textContent.trim().replace(/^\uFEFF/,'');
-  if(!t||/^__(?:ARCH_DIAGRAM|PJP_DIAGRAM)_/.test(t)){
+  if(!t||/^__(?:PJPD_DIAGRAM|ARCH_DIAGRAM|PJP_DIAGRAM)_/.test(t)){
     STANDALONE=true;
     return clone(SAMPLES[0].data);
   }
@@ -1758,8 +1758,8 @@ function showLoadError(errs){
 }
 // The name a diagram is saved under in this browser (also the diagram that a permission for description scripts belongs to).
 function diagramName(meta){return meta.id||meta.title||'default'}
-function storageKeyFor(meta){return 'arch-diagram-editor:'+diagramName(meta)}
-function legacyStorageKeyFor(meta){return 'pjp-arch-editor:'+diagramName(meta)}
+function storageKeyFor(meta){return 'pjpd:'+diagramName(meta)}
+function legacyStorageKeysFor(meta){const n=diagramName(meta);return ['arch-diagram-editor:'+n,'pjp-arch-editor:'+n]}
 
 // The diagram's "roots" (checked by normalize), kept for Layout Tree and Export JSON.
 function rootsOf(d){return Array.isArray(d.roots)?[...new Set(d.roots.map(String))]:null}
@@ -1792,7 +1792,7 @@ BASE=fingerprint(JSON.stringify(INITIAL));
 savedBase=BASE;
 function loadSavedState(){
   S=null;savedBase=BASE;
-  for(const k of [KEY,legacyStorageKeyFor(META)]){
+  for(const k of [KEY,...legacyStorageKeysFor(META)]){
     try{const raw=JSON.parse(localStorage.getItem(k));
       if(raw&&raw.v===2&&raw.state&&Array.isArray(raw.state.nodes)){S=raw.state;savedBase=raw.base;break}}catch(e){}
   }
@@ -4155,7 +4155,7 @@ async function openFromGitHub(input){loadIncoming(await fetchGitHubJson(githubRa
 // Where the page reads the samples it does not carry from: <owner>/<repo>/<ref> of this repository on GitHub. The workflow
 // that deploys GitHub Pages writes the repository and the commit it deploys into the string below, so that the page reads
 // the examples of its own version; anywhere else (a clone opened as a file) the string stays and the main branch is read.
-const SAMPLE_SRC=(s=>/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/[0-9a-f]{40}$/.test(s)?s:'pollenjp/arch-diagram-editor/main')('__ARCH_SAMPLES_SRC__');
+const SAMPLE_SRC=(s=>/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/[0-9a-f]{40}$/.test(s)?s:'pollenjp/pjpd/main')('__PJPD_SAMPLES_SRC__');
 function sampleUrl(id){return githubRawUrl(SAMPLE_SRC+'/examples/'+id+'.json')}
 const mGhUrl=document.getElementById('mGhUrl'),mGhBtn=document.getElementById('mGhBtn');
 let ghBusy=false,ghLoad=Promise.resolve();
@@ -4251,16 +4251,19 @@ const LAYER_PALETTE=['#2563eb','#16a34a','#ea580c','#9333ea','#dc2626','#0891b2'
 const layerBar=document.getElementById('layerBar'), layerModal=document.getElementById('layerModal'), layerList=document.getElementById('layerList');
 let layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
 function loadLayerView(){
-  try{const raw=JSON.parse(localStorage.getItem(VIEW_KEY));
-    if(raw&&typeof raw==='object'){
-      layerView.all=raw.all!==false;
-      layerView.active=new Set(Array.isArray(raw.active)?raw.active.map(String):[]);
-      layerView.showBase=raw.showBase!==false;
-      layerView.hiddenMode=raw.hiddenMode==='hide'?'hide':'dim';
-      layerView.barOpen=typeof raw.barOpen==='boolean'?raw.barOpen:null;
-      stepView.mode=raw.stepMode==='cur'?'cur':'cum';
-      legendView=typeof raw.legend==='boolean'?raw.legend:null;
-    }}catch(e){}
+  for(const k of [VIEW_KEY,...legacyStorageKeysFor(META).map(x=>x+':view')]){
+    try{const raw=JSON.parse(localStorage.getItem(k));
+      if(raw&&typeof raw==='object'){
+        layerView.all=raw.all!==false;
+        layerView.active=new Set(Array.isArray(raw.active)?raw.active.map(String):[]);
+        layerView.showBase=raw.showBase!==false;
+        layerView.hiddenMode=raw.hiddenMode==='hide'?'hide':'dim';
+        layerView.barOpen=typeof raw.barOpen==='boolean'?raw.barOpen:null;
+        stepView.mode=raw.stepMode==='cur'?'cur':'cum';
+        legendView=typeof raw.legend==='boolean'?raw.legend:null;
+        break;
+      }}catch(e){}
+  }
   syncLayerView();
 }
 // The view of this diagram in this browser: the layer filter, how steps are highlighted (not the current step) and whether
@@ -4799,19 +4802,19 @@ function detailHasScripts(html){
 // diagram, not in Export JSON — and written only by the Run / Stop button. Another text has another hash, so a changed
 // description is stopped again, and pruneScriptPermissions() (on every save) drops this diagram's pairs whose text is
 // gone, so an undo does not bring a permission back either. The key never equals a diagram's own key
-// ('arch-diagram-editor:' + name), whatever the diagram's id is.
-const SCRIPT_OK_KEY='arch-diagram-editor/allowed-scripts', SCRIPT_OK_MAX=200;
+// ('pjpd:' + name), whatever the diagram's id is.
+const SCRIPT_OK_KEY='pjpd/allowed-scripts', LEGACY_SCRIPT_OK_KEY='arch-diagram-editor/allowed-scripts', SCRIPT_OK_MAX=200;
 let scriptOk=[], scriptOkStore=true;
 const okPair=p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='string'&&typeof p[1]==='string'&&/^[0-9a-f]{64}$/.test(p[1]);
 function scriptPermissions(){
   if(!scriptOkStore)return scriptOk; // no localStorage: this page keeps them until it is closed
-  let raw;try{raw=localStorage.getItem(SCRIPT_OK_KEY)}catch(e){scriptOkStore=false;return scriptOk}
+  let raw;try{raw=localStorage.getItem(SCRIPT_OK_KEY);if(raw===null)raw=localStorage.getItem(LEGACY_SCRIPT_OK_KEY)}catch(e){scriptOkStore=false;return scriptOk}
   let v=null;try{v=JSON.parse(raw)}catch(e){}
   return scriptOk=Array.isArray(v)?v.filter(okPair):[];
 }
 function saveScriptPermissions(list){
   scriptOk=list.slice(-SCRIPT_OK_MAX);
-  if(scriptOkStore)try{if(scriptOk.length)localStorage.setItem(SCRIPT_OK_KEY,JSON.stringify(scriptOk));else localStorage.removeItem(SCRIPT_OK_KEY)}catch(e){scriptOkStore=false}
+  if(scriptOkStore)try{if(scriptOk.length)localStorage.setItem(SCRIPT_OK_KEY,JSON.stringify(scriptOk));else{localStorage.removeItem(SCRIPT_OK_KEY);localStorage.removeItem(LEGACY_SCRIPT_OK_KEY)}}catch(e){scriptOkStore=false}
 }
 function scriptsAllowed(html){const d=diagramName(META),h=detailHash(html);return scriptPermissions().some(p=>p[0]===d&&p[1]===h)}
 function allowScripts(html,on){
@@ -5028,8 +5031,8 @@ detailRun.addEventListener('click',ev=>{
 });
 // Another tab changed the permissions: show the open description the way they now say.
 window.addEventListener('storage',e=>{
-  if(e.key===SCRIPT_OK_KEY||e.key===null)renderDetail();
-  if(e.key===THEME_KEY||e.key===null){
+  if(e.key===SCRIPT_OK_KEY||e.key===LEGACY_SCRIPT_OK_KEY||e.key===null)renderDetail();
+  if(e.key===THEME_KEY||e.key===LEGACY_THEME_KEY||e.key===null){
     const next=detectTheme();
     if(next!==THEME){THEME=next;applyTheme();syncThemeUi();render();renderDetail()}
   }
@@ -5146,9 +5149,9 @@ document.getElementById('lockEdit').addEventListener('click',()=>toggleLock('edi
 // The toolbar never wraps. Tools that do not fit on the first row move (in order) to #toolbarOverflow,
 // which stays hidden until the expand button opens it as extra rows below.
 const hdr=document.querySelector('header'), toolbar=document.getElementById('toolbar'), toolbarOverflow=document.getElementById('toolbarOverflow'), bExpand=document.getElementById('bExpand');
-const TOOLS=[...toolbar.children], TOOLBAR_KEY='arch-diagram-editor:toolbar';
+const TOOLS=[...toolbar.children], TOOLBAR_KEY='pjpd:toolbar', LEGACY_TOOLBAR_KEY='arch-diagram-editor:toolbar';
 let toolbarOpen=false;
-try{toolbarOpen=localStorage.getItem(TOOLBAR_KEY)==='open'}catch(e){}
+try{const v=localStorage.getItem(TOOLBAR_KEY);toolbarOpen=v!==null?v==='open':localStorage.getItem(LEGACY_TOOLBAR_KEY)==='open'}catch(e){}
 function outerWidth(e){const cs=getComputedStyle(e);return e.getBoundingClientRect().width+parseFloat(cs.marginLeft)+parseFloat(cs.marginRight)}
 function layoutToolbar(){
   const gap=parseFloat(getComputedStyle(toolbar).columnGap)||0, ws=TOOLS.map(outerWidth);
@@ -5189,7 +5192,7 @@ if(typeof ResizeObserver==='function'){
 window.addEventListener('resize',layoutToolbar);
 bExpand.addEventListener('click',()=>{
   toolbarOpen=!toolbarOpen;
-  try{if(toolbarOpen)localStorage.setItem(TOOLBAR_KEY,'open');else localStorage.removeItem(TOOLBAR_KEY)}catch(e){}
+  try{if(toolbarOpen)localStorage.setItem(TOOLBAR_KEY,'open');else{localStorage.removeItem(TOOLBAR_KEY);localStorage.removeItem(LEGACY_TOOLBAR_KEY)}}catch(e){}
   layoutToolbar();
 });
 
@@ -5348,7 +5351,7 @@ let hashLoad=openFromHash();
 // drawing (1) or not (0); without it, as the diagram says ("legend", or else whether it uses edge kinds or group kinds).
 // "frame" is the frame of the drawing, "size" the size of the PNG (with the legend, if any).
 (()=>{
-  const h=decodeURIComponent(location.hash);if(!/^#(?:pjp|arch)-export(;|$)/.test(h))return;
+  const h=decodeURIComponent(location.hash);if(!/^#(?:pjpd|pjp|arch)-export(;|$)/.test(h))return;
   const opt={};h.split(';').slice(1).forEach(kv=>{const i=kv.indexOf('=');if(i<0)opt[kv]=true;else opt[kv.slice(0,i)]=kv.slice(i+1)});
   const lines=[],b64=s=>{const u=new TextEncoder().encode(s);let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(t)};
   const done=()=>{const pre=document.createElement('pre');pre.id='pjp-export';pre.textContent=lines.join('\n')+'\ndone\n';document.body.appendChild(pre)};

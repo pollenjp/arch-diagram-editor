@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# Build a standalone architecture diagram editor HTML file from a diagram JSON
+# Build a standalone pJPD (pollenJP Diagram) HTML file from a diagram JSON
 # and the shared template (index.html).
 #
 #   scripts/build.sh <diagram>.json [<output>.html]
 #
-# Splits index.html at __ARCH_DIAGRAM_JSON__ and inserts the JSON in between
+# Splits index.html at __PJPD_DIAGRAM_JSON__ and inserts the JSON in between
 # (validation happens when the editor opens). Also puts every examples/*.json
-# next to this script's directory at __ARCH_SAMPLES_JSON__ as
+# next to this script's directory at __PJPD_SAMPLES_JSON__ as
 # {"<name>": <JSON>, ...} (in byte order of the names), so that the Samples
 # dropdown of the built HTML never goes to the network. Escapes every '<' in
 # JSON as '\u003c' so '</script>' or '<!--' cannot prematurely close the
@@ -25,8 +25,8 @@ tpl_path="${here}/../index.html"
 examples_dir="${here}/../examples"
 json_path=$1
 out_path=${2:-${json_path%.json}.html}
-mark=__ARCH_DIAGRAM_JSON__
-samples_mark=__ARCH_SAMPLES_JSON__
+mark=__PJPD_DIAGRAM_JSON__
+samples_mark=__PJPD_SAMPLES_JSON__
 
 if [[ ! -f ${json_path} ]]; then
   echo "Diagram JSON not found: ${json_path}" >&2

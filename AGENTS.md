@@ -4,12 +4,12 @@ Guidelines for contributors and coding agents working in this repository.
 
 ## Repository Overview
 
-`arch-diagram-editor` is a single-file, zero-dependency HTML/CSS/JS interactive architecture diagram editor hosted on GitHub Pages (`index.html`).
+`pJPD` (`pollenJP Diagram`, repository `pjpd`) is a single-file, zero-dependency HTML/CSS/JS interactive architecture diagram editor hosted on GitHub Pages (`index.html`).
 
 Key paths:
-- `index.html` — Shared editor application (works standalone on GitHub Pages / `file://` and as the build template with `__ARCH_DIAGRAM_JSON__` and `__ARCH_SAMPLES_JSON__`; the GitHub Pages workflow writes the deployed repository and commit over `__ARCH_SAMPLES_SRC__`).
+- `index.html` — Shared editor application (works standalone on GitHub Pages / `file://` and as the build template with `__PJPD_DIAGRAM_JSON__` and `__PJPD_SAMPLES_JSON__`; the GitHub Pages workflow writes the deployed repository and commit over `__PJPD_SAMPLES_SRC__`).
 - `examples/` — The sample diagrams of the Samples dropdown (`webapp.json`, `webapp-layers.json`, `webapp-steps.json`, `webapp-layer-pos.json`, `webapp-before.json`, `webapp-after.json`, `ecommerce-layers.json`, `network-site.json`, `aws-iam.json`). The page carries only `webapp.json`; it reads the others from GitHub, and a built HTML carries them all.
-- `assets/compare.html` — Before/after image comparison viewer template (`__ARCH_COMPARE_IMAGES__`).
+- `assets/compare.html` — Before/after image comparison viewer template (`__PJPD_COMPARE_IMAGES__`).
 - `scripts/build.sh`, `scripts/build.ps1` — Embed a diagram JSON and every `examples/*.json` (as the samples) into `index.html` (must stay byte-identical across Bash and PowerShell).
 - `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter, with `--route` / `--write-json` to route edges before exporting and write the bends back (must stay byte-identical across Bash and PowerShell).
 - `scripts/editor-test.js`, `scripts/test.sh` — Headless Chromium end-to-end test suite.
@@ -45,7 +45,7 @@ nix develop path:./nix --command shfmt -d scripts/*.sh
 ./scripts/test.sh
 ```
 
-`scripts/test.sh` and `scripts/export.sh` automatically re-exec into `nix develop path:./nix` if Chromium is not in `PATH` and `nix` is available. You can override the browser binary with `ARCH_DIAGRAM_BROWSER`.
+`scripts/test.sh` and `scripts/export.sh` automatically re-exec into `nix develop path:./nix` if Chromium is not in `PATH` and `nix` is available. You can override the browser binary with `PJPD_BROWSER` (with fallback to `ARCH_DIAGRAM_BROWSER` and `PJP_ARCH_EDITOR_BROWSER`).
 
 ## Conventions
 

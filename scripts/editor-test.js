@@ -1,4 +1,4 @@
-// Headless Chromium test suite for arch-diagram-editor.
+// Headless Chromium test suite for pJPD (pollenJP Diagram).
 // Injected before </body> by scripts/test.sh and executed with --dump-dom.
 (() => {
   const out = [];
@@ -126,7 +126,7 @@
     eq('見本: 箱の数', document.querySelectorAll('[data-n]').length, INITIAL.nodes.length);
     eq('見本: グループの数', document.querySelectorAll('.grp').length, 3);
     eq('見本: 線の数', document.querySelectorAll('.edge').length, 11);
-    eq('保存のキーは図の id から作る', KEY, 'arch-diagram-editor:example-webapp');
+    eq('保存のキーは図の id から作る', KEY, 'pjpd:example-webapp');
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     ok('保存の形は {v:2, base, state}', saved && saved.v === 2 && saved.base === BASE && saved.state.nodes.length === INITIAL.nodes.length, JSON.stringify(saved)?.slice(0, 120));
     eq('元の図のままなら変更点は無い', diffText(), '元の図から変更はありません。');
@@ -384,7 +384,7 @@
     const a1 = document.querySelector('[data-n="a1"] text');
     eq('箱の名前に <\/script> と <b> がそのまま出る', a1 && a1.textContent, '<\/script><b>x</b>');
     eq('名前の <b> は要素にならない', document.querySelectorAll('svg b').length, 0);
-    eq('保存のキーは図の id から作る', KEY, 'arch-diagram-editor:tricky-test');
+    eq('保存のキーは図の id から作る', KEY, 'pjpd:tricky-test');
     const legendText = document.querySelector('.legend').textContent;
     ok('種類を差し替えると凡例も変わる', legendText.includes('サービス (差し替え)') && legendText.includes('保管 (差し替え)') && !legendText.includes('利用者'), legendText);
     eq('round の種類は角が丸い', document.querySelector('[data-n="b1"] rect.body').getAttribute('rx'), '18');
@@ -416,10 +416,10 @@
 
     // "editor" (this editor's name, repository and license) goes first in every diagram JSON the editor writes. Reading does
     // not look at it: tricky.json (written without one) and the same diagram with any "editor" read the same.
-    eq('editor はこの版のエディタの名前・repo・license', EDITOR, { name: 'arch-diagram-editor', url: 'https://github.com/pollenjp/arch-diagram-editor', license: 'MIT' });
+    eq('editor はこの版のエディタの名前・repo・license', EDITOR, { name: 'pJPD', url: 'https://github.com/pollenjp/pjpd', license: 'MIT' });
     eq('editor の無い図 (前からの JSON) も開け、「JSON を出す」の先頭はこの版の editor', ['editor' in DATA, Object.keys(exportData())[0], exportData().editor], [false, 'editor', EDITOR]);
     const withEd = v => Object.assign({ editor: v }, clone(DATA)), baseOf = d => { try { return fingerprint(JSON.stringify(normalize(d, KINDS))); } catch (e) { return [].concat(e).join(' / '); } };
-    const anyEditor = [EDITOR, { name: 'another-editor', url: 'https://example.com/another-editor', license: 'Apache-2.0', version: '9.9' }, 'arch-diagram-editor', 42, null, [], {}];
+    const anyEditor = [EDITOR, { name: 'another-editor', url: 'https://example.com/another-editor', license: 'Apache-2.0', version: '9.9' }, 'pJPD', 42, null, [], {}];
     eq('editor の中身が何でも誤りにせず、読んだ図 (変更点の差分の基準) も editor の無いときと同じ', anyEditor.map(v => baseOf(withEd(v)) === BASE), anyEditor.map(() => true));
     eq('…editor が先頭になくても同じ', baseOf(Object.assign(clone(DATA), { editor: 'old' })), BASE);
     const wfE = withFrame({ id: 'a', editor: { name: 'old' }, title: 't', nodes: [{ id: 'n' }] }, { x: 0, y: 0, w: 10, h: 20 });
@@ -428,7 +428,7 @@
     eq('書き戻す JSON は editor を先頭に移し、中身をこの版の値にする (ほかの並びはそのまま)', [Object.keys(we), we.editor], [['editor', 'id', 'title', 'frame', 'nodes'], EDITOR]);
     eq('…先頭にこの版の値が既にあれば、同じ JSON になる (書き戻すものが無い)', JSON.stringify(withEditor(we)), JSON.stringify(we));
     eq('書き戻す JSON の editor は 1 行', prettyJson(we).split('\n').slice(0, 3),
-      ['{', '  "editor": {"name":"arch-diagram-editor","url":"https://github.com/pollenjp/arch-diagram-editor","license":"MIT"},', '  "id": "a",']);
+      ['{', '  "editor": {"name":"pJPD","url":"https://github.com/pollenjp/pjpd","license":"MIT"},', '  "id": "a",']);
     // Opening the diagram again with another editor's "editor": the diff baseline stays, so the saved edits are not called
     // stale and Export Diff shows nothing; Export JSON writes this editor's "editor", not the one read.
     const base0 = BASE;
@@ -791,7 +791,7 @@
       JSON.stringify(checkOrthoAndNoPen(S)));
     eq('The page carries only the default sample, and no bundle of samples', [SAMPLES.filter(s => s.data).map(s => s.id), BUNDLED], [['webapp'], null]);
     // The other samples come from GitHub: here a fake fetch serves examples/*.json (window.__examples, put in by test.sh).
-    const RAWS = 'https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/', fetched = [];
+    const RAWS = 'https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/', fetched = [];
     window.fetch = (url, opt) => {
       url = String(url); fetched.push({ url, opt: opt || {} });
       const ex = url.startsWith(RAWS) && (window.__examples || {})[url.slice(RAWS.length).replace(/\.json$/, '')];
@@ -847,7 +847,7 @@
       document.querySelector('[data-n="web"] text.ctx-tag-t')?.textContent, 'END');
     nodeById('order').status = 'change';
     renderAll();
-    ok('English diff Markdown uses English headings', diffText().startsWith('## Architecture Diagram Changes'), diffText().slice(0, 60));
+    ok('English diff Markdown uses English headings', diffText().startsWith('## Diagram Changes'), diffText().slice(0, 60));
 
     langBtn.click();
     eq('Clicking LANG opens the menu with the current language checked and focused',
@@ -1027,7 +1027,7 @@
     document.getElementById('mOk').click();
     eq('Loading as new diagram switches META, KEY, nodes, and closes modal',
       [document.getElementById('modal').style.display, META.id, META.title, KEY, S.nodes.length],
-      ['none', 'custom-loaded', 'Custom Loaded Architecture', 'arch-diagram-editor:custom-loaded', 2]);
+      ['none', 'custom-loaded', 'Custom Loaded Architecture', 'pjpd:custom-loaded', 2]);
     eq('Custom kinds CSS variable and legend update on new diagram load',
       [getComputedStyle(document.documentElement).getPropertyValue('--k-customSvc').trim(),
        document.querySelector('[data-n="cn1"] rect.body').getAttribute('rx'),
@@ -1100,9 +1100,9 @@
       && [...tbo.children].every(x => shown(x) && inView(x) && rectOf(x).bottom <= rectOf(hdrEl()).bottom + 0.5
         && rectOf(x).top >= Math.max(...[...tb.children].map(y => rectOf(y).bottom))),
       JSON.stringify([...tbo.children].map(x => [x.id || x.className, Math.round(rectOf(x).top), getComputedStyle(x).visibility])));
-    eq('Expanded toolbar is remembered', localStorage.getItem('arch-diagram-editor:toolbar'), 'open');
+    eq('Expanded toolbar is remembered', localStorage.getItem('pjpd:toolbar'), 'open');
     bEx.click();
-    eq('Collapse: back to a single line', [bEx.getAttribute('aria-expanded'), Math.round(rectOf(hdrEl()).height), rectOf(tbo).height, localStorage.getItem('arch-diagram-editor:toolbar')],
+    eq('Collapse: back to a single line', [bEx.getAttribute('aria-expanded'), Math.round(rectOf(hdrEl()).height), rectOf(tbo).height, localStorage.getItem('pjpd:toolbar')],
       ['false', Math.round(h0), 0, null]);
     const app = document.getElementById('app');
     app.style.width = '3600px'; window.dispatchEvent(new Event('resize'));
@@ -1254,11 +1254,11 @@
   function compare() {
     // Runs on a compare.html generated by export.sh --compare, opened without ?lang= or ?theme= and with Japanese and dark saved in
     // localStorage (the saved choices are picked up automatically).
-    const LANG_KEY = 'arch-diagram-editor:lang', THEME_KEY = 'arch-diagram-editor:theme';
+    const LANG_KEY = 'pjpd:lang', THEME_KEY = 'pjpd:theme';
     const hdr = hdrEl(), themeBtn = document.getElementById('bThemeMenu'), themeMenu = document.getElementById('themeMenu');
     const langBtn = document.getElementById('bLangMenu'), langMenu = document.getElementById('langMenu');
     const ghBtn = document.getElementById('bGitHub'), ghLabel = ghBtn && ghBtn.querySelector('.gh-label');
-    const REPO_URL = 'https://github.com/pollenjp/arch-diagram-editor';
+    const REPO_URL = 'https://github.com/pollenjp/pjpd';
     eq('The old EN/JA toggle button is gone', document.getElementById('bLang'), null);
     ok('compare.html has the theme menu button, LANG menu button and GitHub link button', !!themeBtn && !!themeMenu && !!langBtn && !!langMenu && !!ghBtn);
     if (!themeBtn || !themeMenu || !langBtn || !langMenu || !ghBtn) return;
@@ -1276,7 +1276,7 @@
       && rectOf(langBtn).top - rectOf(hdr).top < 20;
 
     eq('Saved Japanese is picked up: html lang="ja", Japanese title and LANG: JA',
-      [document.documentElement.lang, document.title, textOf(langBtn), bAuto.textContent], ['ja', '構成図を見比べる', 'LANG: JA', '自動で切り替える']);
+      [document.documentElement.lang, document.title, textOf(langBtn), bAuto.textContent], ['ja', 'pJPD — 構成図を見比べる', 'LANG: JA', '自動で切り替える']);
     eq('Saved dark theme is picked up: data-theme="dark", dark colorScheme, dark background and dark icon',
       [THEME, document.documentElement.dataset.theme, document.documentElement.style.colorScheme,
        getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), shownThemeIcons(),
@@ -1369,7 +1369,7 @@
     keyOn(langItem('en'), 'Enter');
     eq('Enter on English switches to English, persists it, closes the menu and refocuses LANG',
       [document.documentElement.lang, document.title, localStorage.getItem(LANG_KEY), langMenu.hidden, langBtn.getAttribute('aria-expanded'), document.activeElement === langBtn, textOf(langBtn), bAuto.textContent],
-      ['en', 'Compare Architecture Diagrams', 'en', true, 'false', true, 'LANG: EN', 'Auto-switch']);
+      ['en', 'pJPD — Compare Diagrams', 'en', true, 'false', true, 'LANG: EN', 'Auto-switch']);
     eq('compare.html theme menu switches labels and tooltip to English',
       [themeBtn.title, themeBtn.getAttribute('aria-label'), themeMenu.getAttribute('aria-label'), ...[...themeMenu.querySelectorAll('[data-theme]')].map(textOf)],
       [I18N.en.themeTip(I18N.en.themeSystem), I18N.en.themeTip(I18N.en.themeSystem), I18N.en.themeMenu, 'System', 'Light', 'Dark']);
@@ -1507,7 +1507,7 @@
   // Standalone index.html opened with ?lang=ja#load=<gzip payload>
   async function hashGzip() {
     await hashLoad;
-    eq('#load= (gzip) opens the diagram as a new diagram', [META.id, META.title, S.nodes.map(n => n.id), KEY], [INCOMING_ID, 'URL で渡した図', ['u1', 'u2'], 'arch-diagram-editor:' + INCOMING_ID]);
+    eq('#load= (gzip) opens the diagram as a new diagram', [META.id, META.title, S.nodes.map(n => n.id), KEY], [INCOMING_ID, 'URL で渡した図', ['u1', 'u2'], 'pjpd:' + INCOMING_ID]);
     eq('Japanese labels survive gzip + base64url', nodeById('u1').label, '受け口');
     ok('Fragment is removed after loading', hashGone(), location.href);
     eq('?lang= stays after the fragment is removed', location.search, '?lang=ja');
@@ -1632,7 +1632,7 @@
     const count = () => textOf(document.getElementById('stepCount'));
     eq('#gh= asks raw.githubusercontent.com for the file, once', urls(), [START]);
     eq('The request carries no credentials and no referrer', [calls[0].opt.credentials, calls[0].opt.referrerPolicy], ['omit', 'no-referrer']);
-    eq('#gh= opens the file as a new diagram', [META.id, KEY, S.nodes.length > 0], ['steps-test', 'arch-diagram-editor:steps-test', true]);
+    eq('#gh= opens the file as a new diagram', [META.id, KEY, S.nodes.length > 0], ['steps-test', 'pjpd:steps-test', true]);
     eq('&step=2 opens step 2 of it', count(), '2 / 4');
     ok('Fragment is removed after loading', hashGone(), location.href);
     eq('?lang= stays', location.search, '?lang=ja');
@@ -1727,7 +1727,7 @@
     // Saved edits of the same id: the notice, and &step= waits for the choice
     files[RAW + 'example/diagrams/main/steps.json'] = files[START];
     loadSample(SAMPLES[0].id);
-    localStorage.setItem('arch-diagram-editor:steps-test', JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], nodes: [{ id: 'old', label: 'old edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], edges: [], layers: [] } }));
+    localStorage.setItem('pjpd:steps-test', JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], nodes: [{ id: 'old', label: 'old edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], edges: [], layers: [] } }));
     await navHash('#gh=example/diagrams/main/steps.json&step=3');
     const noticeEl = document.getElementById('notice');
     eq('Saved edits of the same id stay on screen behind the notice', [noticeEl.hidden, S.nodes.map(n => n.id), document.getElementById('nRestart').textContent],
@@ -2045,7 +2045,7 @@
     const sdOf = fr => new DOMParser().parseFromString(fr ? fr.srcdoc : '', 'text/html');
     const cspOf = fr => sdOf(fr).head.children[1]?.getAttribute('content');
     const bar = () => document.getElementById('detailScripts'), runBtn = () => document.getElementById('detailRun');
-    const OK_KEY = 'arch-diagram-editor/allowed-scripts', okList = () => JSON.parse(localStorage.getItem(OK_KEY) || '[]');
+    const OK_KEY = 'pjpd/allowed-scripts', okList = () => JSON.parse(localStorage.getItem(OK_KEY) || '[]');
     const SB = 'allow-popups allow-popups-to-escape-sandbox', SB_RUN = SB + ' allow-scripts';
     const waitMsg = async (m, ms = 4000) => { for (let t = 0; t < ms && !msgs.includes(m); t += 100) await sleep(100); return msgs.includes(m); };
     // Run scripts takes a press only DETAIL_RUN_DELAY ms after the button (re)appeared, and not a double-click's 2nd click.
@@ -2603,17 +2603,17 @@
     const saved = st => JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], edges: [], layers: [],
       nodes: [{ id: 'old', label: 'old edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], ...(st ? { steps: st } : {}) } });
     const oneStep = [{ id: 'only', title: '1 つだけ', text: '', nodes: ['old'], edges: [] }];
-    localStorage.setItem('arch-diagram-editor:steps-saved', saved(null));
+    localStorage.setItem('pjpd:steps-saved', saved(null));
     await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved' }) + '&step=2');
     eq('同じ id の前の編集が残っていて帯が出る間は、#step= をまだ当てず、エラーも出さない', [notice.hidden, errDlg().open, sBar().hidden], [false, false, true]);
     document.getElementById('nRestart').click();
     eq('「受け取った図で開く」で、受け取った図を手順 2 で開く', [notice.hidden, S.steps.length, count(), errDlg().open], [true, 4, '2 / 4', false]);
-    localStorage.setItem('arch-diagram-editor:steps-saved-2', saved(oneStep));
+    localStorage.setItem('pjpd:steps-saved-2', saved(oneStep));
     await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved-2' }) + '&step=3');
     eq('帯が出ている間は、前の編集の手順にも当てない', [notice.hidden, count(), errDlg().open], [false, '0 / 1', false]);
     document.getElementById('nKeep').click();
     eq('「前の編集を続ける」で、前の編集に無い手順なら位置はそのまま (エラーも出さない)', [notice.hidden, count(), errDlg().open], [true, '0 / 1', false]);
-    localStorage.setItem('arch-diagram-editor:steps-saved-3', saved(oneStep));
+    localStorage.setItem('pjpd:steps-saved-3', saved(oneStep));
     await navHash('#load=' + plainPayload({ ...doc, id: 'steps-saved-3' }) + '&step=1');
     document.getElementById('nKeep').click();
     eq('「前の編集を続ける」で、前の編集にもある手順ならその手順を開く', [count(), errDlg().open], ['1 / 1', false]);
@@ -2836,7 +2836,7 @@
   // answers 404), window.__fetches records each call, and window.__examples holds examples/*.json.
   async function samples() {
     setLang('ja');
-    const RAWS = 'https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/';
+    const RAWS = 'https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/';
     const files = window.__ghFiles, calls = window.__fetches, sel = document.getElementById('sSample');
     const pick = id => { sel.value = id; sel.dispatchEvent(new Event('change')); return sampleLoad; };
     const nb = id => nodeById(id), below = (a, b) => a.y + a.h <= b.y;
@@ -2847,7 +2847,7 @@
     eq('Every sample starts with "editor" as Export JSON writes it, the one the page carries too',
       [...Object.entries(window.__examples || {}), ['webapp (page)', SAMPLES[0].data]].filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
     eq('The default is on screen and chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-webapp', 'webapp', false]);
-    eq('A copy opened as a file reads the main branch of this repository', [SAMPLE_SRC, sampleUrl('network-site')], ['pollenjp/arch-diagram-editor/main', RAWS + 'network-site.json']);
+    eq('A copy opened as a file reads the main branch of this repository', [SAMPLE_SRC, sampleUrl('network-site')], ['pollenjp/pjpd/main', RAWS + 'network-site.json']);
     eq('The dropdown says where the samples come from', sel.title, I18N.ja.sampleTip);
 
     const loading = pick('network-site');
@@ -3070,7 +3070,7 @@
 
   // ---- Folding the panels: the grips (half-round, with a triangle) and the locks of the description panel and the side panel ----
   // fold, foldSaved and foldPhone run on scripts/fixtures/detail.json, foldSteps on scripts/fixtures/steps.json.
-  const FOLD_KEY_T = 'arch-diagram-editor/panels';
+  const FOLD_KEY_T = 'pjpd/panels';
   const gEl = id => document.getElementById(id);
   const tabOf = p => gEl(p === 'detail' ? 'foldDetail' : 'foldEdit');
   const lockOf = p => gEl(p === 'detail' ? 'lockDetail' : 'lockEdit');
@@ -3219,7 +3219,7 @@
     ok('…図が窓の右の端まで広がる', Math.abs(rectOf(cv).right - viewW()) < 1 && vbOk(), JSON.stringify(rectOf(cv)));
     clickNode('txt');
     eq('…箱を押しても、どちらの欄も出ない (印だけ)', [editShown(), dOpen(), waiting('edit'), waiting('detail')], [false, false, true, true]);
-    ok('No canvas-only state leaked into the saved edits', !Object.keys(localStorage).some(k => k.startsWith('arch-diagram-editor:') && /fold/.test(localStorage.getItem(k))), Object.keys(localStorage).join());
+    ok('No canvas-only state leaked into the saved edits', !Object.keys(localStorage).some(k => k.startsWith('pjpd:') && /fold/.test(localStorage.getItem(k))), Object.keys(localStorage).join());
   }
 
   // Steps and folding: the step text goes with the description panel; its lock is for clicks on nodes only.
@@ -3423,7 +3423,7 @@
     eq('つまみで畳んでも、線の説明は残る', [dOpen(), detailFor, gripD.classList.contains('waiting')], [false, { t: 'e', id: 'e-allow' }, true]);
     lockD.click();
     pressLabel('e-trust');
-    eq('lock なし: 畳んだ後に説明のある線を押すと、欄が出てその線の説明になる', [dOpen(), detailFor, JSON.parse(localStorage.getItem('arch-diagram-editor/panels')).detail],
+    eq('lock なし: 畳んだ後に説明のある線を押すと、欄が出てその線の説明になる', [dOpen(), detailFor, JSON.parse(localStorage.getItem('pjpd/panels')).detail],
       [true, { t: 'e', id: 'e-trust' }, { fold: false, lock: false }]);
     pressEdge('e-call');
     clickNode('role');
@@ -3695,7 +3695,69 @@
     eq('読み直した入れ子の図には変更点が無い', diffText(), T('diffNone'));
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested };
+  // Legacy localStorage key fallback: preferences and saved edits stored under arch-diagram-editor:* / pjp-arch-editor:* /
+  // arch-diagram-editor/panels / arch-diagram-editor/allowed-scripts are read when the new pjpd:* / pjpd/* keys are absent,
+  // and subsequent writes go to the new keys.
+  function legacyStorage() {
+    eq('Theme falls back to arch-diagram-editor:theme', [THEME, document.documentElement.dataset.theme], ['dark', 'dark']);
+    eq('Language falls back to arch-diagram-editor:lang', [LANG, document.documentElement.lang], ['ja', 'ja']);
+    eq('Toolbar open state falls back to arch-diagram-editor:toolbar', toolbarOpen, true);
+    eq('Panel fold/lock falls back to arch-diagram-editor/panels',
+      [editShown(), expanded('edit'), lockOf('edit').getAttribute('aria-pressed'), lockOf('detail').getAttribute('aria-pressed')],
+      [false, 'false', 'true', 'true']);
+    eq('Diagram saved state falls back to arch-diagram-editor:<name>', [KEY, S.nodes.map(n => n.id), document.getElementById('notice').hidden], ['pjpd:detail-test', ['legacy-node'], false]);
+    eq('Diagram view state falls back to arch-diagram-editor:<name>:view', [layerView.hiddenMode, stepView.mode, legendView], ['hide', 'cur', true]);
+
+    // pjp-arch-editor:<name> fallback (when both pjpd: and arch-diagram-editor: are absent)
+    localStorage.removeItem(KEY);
+    localStorage.removeItem('arch-diagram-editor:detail-test');
+    localStorage.setItem('pjp-arch-editor:detail-test', JSON.stringify({ v: 2, base: 'deadbeef', state: { groups: [], nodes: [{ id: 'older-node', label: 'older edit', sub: '', kind: 'service', x: 0, y: 0, w: 170, h: 60, status: 'new', note: '' }], edges: [], layers: [] } }));
+    loadSavedState();
+    eq('Diagram saved state falls back to pjp-arch-editor:<name>', S.nodes.map(n => n.id), ['older-node']);
+
+    // allowed-scripts fallback from arch-diagram-editor/allowed-scripts, and clearing removes both keys
+    const runHtml = INITIAL.nodes.find(n => n.id === 'run').detail;
+    localStorage.setItem('arch-diagram-editor/allowed-scripts', JSON.stringify([[diagramName(META), detailHash(runHtml)]]));
+    eq('Script permissions fall back to arch-diagram-editor/allowed-scripts', scriptsAllowed(runHtml), true);
+    allowScripts(runHtml, false);
+    eq('Revoking the last script permission clears both new and legacy keys',
+      [scriptsAllowed(runHtml), localStorage.getItem('pjpd/allowed-scripts'), localStorage.getItem('arch-diagram-editor/allowed-scripts')],
+      [false, null, null]);
+    allowScripts(runHtml, true);
+    eq('Granting a script permission writes to pjpd/allowed-scripts',
+      JSON.parse(localStorage.getItem('pjpd/allowed-scripts') || '[]'),
+      [[diagramName(META), detailHash(runHtml)]]);
+
+    // Writes go to the new pjpd:* / pjpd/* keys
+    setTheme('light');
+    setLang('en');
+    saveFold();
+    save();
+    saveLayerView();
+    eq('Theme, language, panels, state and view write to new pjpd keys',
+      [localStorage.getItem('pjpd:theme'), localStorage.getItem('pjpd:lang'), JSON.parse(localStorage.getItem('pjpd/panels') || 'null'), !!localStorage.getItem('pjpd:detail-test'), !!localStorage.getItem('pjpd:detail-test:view')],
+      ['light', 'en', { detail: { fold: false, lock: true }, edit: { fold: true, lock: true } }, true, true]);
+
+    // Collapsing the toolbar clears both pjpd:toolbar and arch-diagram-editor:toolbar so legacy state does not return
+    document.getElementById('bExpand').click();
+    eq('Collapsing toolbar clears both new and legacy toolbar keys',
+      [toolbarOpen, localStorage.getItem('pjpd:toolbar'), localStorage.getItem('arch-diagram-editor:toolbar')],
+      [false, null, null]);
+  }
+
+  // compare.html opened with only legacy arch-diagram-editor:lang / :theme keys in localStorage
+  function compareLegacy() {
+    eq('compare.html picks up legacy arch-diagram-editor:lang and :theme',
+      [document.documentElement.lang, THEME, document.documentElement.dataset.theme, document.title],
+      ['ja', 'dark', 'dark', 'pJPD — 構成図を見比べる']);
+    setLang('en');
+    setTheme('light');
+    eq('compare.html writes updated language and theme to pjpd:lang and pjpd:theme',
+      [localStorage.getItem('pjpd:lang'), localStorage.getItem('pjpd:theme'), document.title, document.documentElement.dataset.theme],
+      ['en', 'light', 'pJPD — Compare Diagrams', 'light']);
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, compareLegacy, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested, legacyStorage };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

@@ -1,14 +1,14 @@
-# arch-diagram-editor
+# pJPD (pollenJP Diagram)
 
 日本語版は [README.ja.md](README.ja.md) にあります。
 
-**Live Demo:** **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)**
+**Live Demo:** **[https://pollenjp.github.io/pjpd/](https://pollenjp.github.io/pjpd/)**
 
-Single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management. Open the web app, load your local `.json` diagram (via file picker, drag-and-drop, or paste), rearrange boxes and layers interactively, and export Markdown diffs, JSON, SVG, or PNG — all directly in your browser.
+**pJPD** (*pollenJP Diagram*) is a single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management. Open the web app, load your local `.json` diagram (via file picker, drag-and-drop, or paste), rearrange boxes and layers interactively, and export Markdown diffs, JSON, SVG, or PNG — all directly in your browser.
 
 > **100% Client-Side & Private.** Everything runs locally in your browser. Your diagram JSON is never uploaded to any server. The page goes out to the network only when you open a diagram from a public GitHub repository or choose a sample that the page does not carry, and then it only downloads that file. The green **🔒 LOCAL ONLY** badge in the editor's top-right corner says the same — hover over, focus, or tap it for details.
 
-![Animated preview of arch-diagram-editor running locally in a browser: a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim and connected base nodes highlight with END endpoint tags, before returning to the full view.](docs/images/readme-hero.en.svg)
+![Animated preview of pJPD (pollenJP Diagram) running locally in a browser: a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim and connected base nodes highlight with END endpoint tags, before returning to the full view.](docs/images/readme-hero.en.svg)
 
 ## Key Features
 
@@ -37,7 +37,7 @@ Single-file, zero-dependency interactive architecture diagram editor with PCB-st
 
 ### Use in your browser (recommended)
 
-1. Open **[https://pollenjp.github.io/arch-diagram-editor/](https://pollenjp.github.io/arch-diagram-editor/)** (or open `index.html` directly from a local clone).
+1. Open **[https://pollenjp.github.io/pjpd/](https://pollenjp.github.io/pjpd/)** (or open `index.html` directly from a local clone).
 2. Click **Load JSON** — or drag and drop any `.json` diagram file onto the page. (If a button is not visible, click **▾** at the right end of the toolbar to show them all.)
 3. Edit interactively:
    - Drag nodes or group headers; double-click empty space to add a node.
@@ -65,10 +65,10 @@ A script or tool that has a diagram JSON (for example, a coding agent that just 
 | `#step=<N>` | Opens step `N` of a diagram with [steps](docs/json-format.md#steps): `1` is the first step and `0` the whole diagram, the same numbers as the step bar. Alone it applies to the diagram already open; after `#load=`, `#file=` or `#gh=`, joined with `&`, it applies to the diagram passed there (for `#file=`, once the file is chosen). A number that is not a step of the diagram leaves the position as it is and shows an error. |
 
 ```text
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=<encoded absolute path>
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=<owner>/<repo>/<ref>/<path>
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=<payload>&step=2
+https://pollenjp.github.io/pjpd/?lang=en#load=<payload>
+https://pollenjp.github.io/pjpd/?lang=en#file=<encoded absolute path>
+https://pollenjp.github.io/pjpd/?lang=en#gh=<owner>/<repo>/<ref>/<path>
+https://pollenjp.github.io/pjpd/?lang=en#load=<payload>&step=2
 ```
 
 How it behaves:
@@ -87,11 +87,11 @@ Make a `#load=` URL:
 ```sh
 # Linux (GNU coreutils)
 payload=$(gzip -c diagram.json | basenc --base64url -w0 | tr -d =)
-xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=${payload}"
+xdg-open "https://pollenjp.github.io/pjpd/?lang=en#load=${payload}"
 
 # macOS (no basenc)
 payload=$(gzip -c diagram.json | base64 | tr '+/' '-_' | tr -d '=\n')
-open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=${payload}"
+open "https://pollenjp.github.io/pjpd/?lang=en#load=${payload}"
 ```
 
 ```powershell
@@ -101,19 +101,19 @@ $ms = [IO.MemoryStream]::new()
 $gz = [IO.Compression.GZipStream]::new($ms, [IO.Compression.CompressionMode]::Compress)
 $gz.Write($bytes, 0, $bytes.Length); $gz.Dispose()
 $payload = [Convert]::ToBase64String($ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=en#load=$payload"
+Start-Process "https://pollenjp.github.io/pjpd/?lang=en#load=$payload"
 ```
 
 Make a `#file=` URL:
 
 ```sh
 path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$PWD/diagram.json")
-xdg-open "https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=${path}"
+xdg-open "https://pollenjp.github.io/pjpd/?lang=en#file=${path}"
 ```
 
 ```powershell
 $path = [Uri]::EscapeDataString((Resolve-Path 'diagram.json').Path)
-Start-Process "https://pollenjp.github.io/arch-diagram-editor/?lang=en#file=$path"
+Start-Process "https://pollenjp.github.io/pjpd/?lang=en#file=$path"
 ```
 
 Browsers accept long URLs (Chrome and Edge up to 2 MB), but the command or OS API that hands the URL to the browser may cut it much shorter. If a `#load=` URL does not open the diagram, use `#file=`.
@@ -136,9 +136,9 @@ Accepted URLs:
 | `<owner>/<repo>/<ref>/<path>` (only in `#gh=`) | `example/diagrams/main/docs/system.json` |
 
 ```text
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=example/diagrams/main/docs/system.json
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=example/diagrams/main/docs/system.json&step=2
-https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=https://github.com/example/diagrams/blob/main/docs/system.json
+https://pollenjp.github.io/pjpd/?lang=en#gh=example/diagrams/main/docs/system.json
+https://pollenjp.github.io/pjpd/?lang=en#gh=example/diagrams/main/docs/system.json&step=2
+https://pollenjp.github.io/pjpd/?lang=en#gh=https://github.com/example/diagrams/blob/main/docs/system.json
 ```
 
 - `<ref>` is a branch, tag or commit SHA, in the same place as in GitHub's own URLs. `HEAD` means the default branch, and a branch name with `/` in it (`feature/new-flow`) works as it is. `?plain=1` and `#L10` at the end of a copied URL are ignored. In `#gh=`, a whole URL may also be encoded with `encodeURIComponent`, and characters such as spaces in the short form are written as `%20`.
@@ -152,7 +152,7 @@ The **Samples** dropdown opens the diagrams of [`examples/`](examples/). The pag
 
 | Page | Where the other samples come from |
 | --- | --- |
-| [GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/) | `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/<commit>/examples/<name>.json`, at the commit the page was deployed from (so the list and the files always match) |
+| [GitHub Pages](https://pollenjp.github.io/pjpd/) | `https://raw.githubusercontent.com/pollenjp/pjpd/<commit>/examples/<name>.json`, at the commit the page was deployed from (so the list and the files always match) |
 | `index.html` of a clone, opened as a file (`file://`) | The same address at `main` |
 | An HTML file built with `scripts/build.sh` / `build.ps1` | Nowhere: the file carries every `examples/*.json`, so the dropdown works without a network connection |
 
@@ -161,9 +161,9 @@ The **Samples** dropdown opens the diagrams of [`examples/`](examples/). The pag
 - Without a network connection (or when GitHub cannot be reached), the error says so and the diagram on screen stays as it is.
 - Choosing a sample sends nothing of your diagrams: it downloads one public file, without cookies or a referrer.
 
-**Site Network (Tree Layout)** ([`examples/network-site.json`](examples/network-site.json)) is a diagram that left to right does not suit: the wiring of a site from the internet through a gateway and a switch down to a virtualization host with its VMs, PCs and home appliances, laid out as a tree (`"layout": "tree"`) with the VLANs as groups and the physical wiring and what a VPN reaches as layers. [Open it on GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=pollenjp/arch-diagram-editor/main/examples/network-site.json).
+**Site Network (Tree Layout)** ([`examples/network-site.json`](examples/network-site.json)) is a diagram that left to right does not suit: the wiring of a site from the internet through a gateway and a switch down to a virtualization host with its VMs, PCs and home appliances, laid out as a tree (`"layout": "tree"`) with the VLANs as groups and the physical wiring and what a VPN reaches as layers. [Open it on GitHub Pages](https://pollenjp.github.io/pjpd/?lang=en#gh=pollenjp/pjpd/main/examples/network-site.json).
 
-**AWS Account and IAM Permissions (Nested Boundaries)** ([`examples/aws-iam.json`](examples/aws-iam.json)) draws a fictional AWS account (`111122223333`, the example account of the AWS documentation): account › region › VPC › availability zone › subnet as nested groups of kinds, laid out from `parent` alone; IAM trust (AssumeRole), allow and deny as kinds of lines and layers; the trust policy, the identity-based policy and the bucket policy as code descriptions; and steps from a request through AssumeRole to reading S3, and why a developer cannot read the bucket from outside the VPC endpoint. The icons are simple shapes of its own (no vendor icons). [Open it on GitHub Pages](https://pollenjp.github.io/arch-diagram-editor/?lang=en#gh=pollenjp/arch-diagram-editor/main/examples/aws-iam.json).
+**AWS Account and IAM Permissions (Nested Boundaries)** ([`examples/aws-iam.json`](examples/aws-iam.json)) draws a fictional AWS account (`111122223333`, the example account of the AWS documentation): account › region › VPC › availability zone › subnet as nested groups of kinds, laid out from `parent` alone; IAM trust (AssumeRole), allow and deny as kinds of lines and layers; the trust policy, the identity-based policy and the bucket policy as code descriptions; and steps from a request through AssumeRole to reading S3, and why a developer cannot read the bucket from outside the VPC endpoint. The icons are simple shapes of its own (no vendor icons). [Open it on GitHub Pages](https://pollenjp.github.io/pjpd/?lang=en#gh=pollenjp/pjpd/main/examples/aws-iam.json).
 
 ## Diagram JSON Format
 
@@ -174,8 +174,8 @@ Minimal example:
 ```json
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "my-service",
