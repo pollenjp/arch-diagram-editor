@@ -1,5 +1,5 @@
 {
-  "editor": {"name": "arch-diagram-editor", "url": "https://github.com/pollenjp/arch-diagram-editor", "license": "MIT"},
+  "editor": {"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"},
   "id": "example-aws-iam",
   "title": "架空の AWS アカウントの構成と IAM の権限",
   "source": {

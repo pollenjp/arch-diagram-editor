@@ -1,4 +1,4 @@
-﻿# Build a standalone architecture diagram editor HTML file from a diagram JSON
+﻿# Build a standalone pJPD (pollenJP Diagram) HTML file from a diagram JSON
 # and the shared template (index.html), with every examples/*.json as the
 # samples of the Samples dropdown. Byte-identical output to scripts/build.sh.
 #
@@ -11,8 +11,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$mark = '__ARCH_DIAGRAM_JSON__'
-$samplesMark = '__ARCH_SAMPLES_JSON__'
+$mark = '__PJPD_DIAGRAM_JSON__'
+$samplesMark = '__PJPD_SAMPLES_JSON__'
 $tplPath = Join-Path (Split-Path -Parent $PSCommandPath) '..\index.html'
 $examplesDir = Join-Path (Split-Path -Parent $PSCommandPath) '..\examples'
 if (-not (Test-Path -LiteralPath $JsonPath -PathType Leaf)) {

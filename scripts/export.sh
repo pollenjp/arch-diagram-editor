@@ -137,7 +137,7 @@ fi
 
 have() { command -v "$1" &>/dev/null; }
 
-browser=${ARCH_DIAGRAM_BROWSER:-${PJP_ARCH_EDITOR_BROWSER:-}}
+browser=${PJPD_BROWSER:-${ARCH_DIAGRAM_BROWSER:-${PJP_ARCH_EDITOR_BROWSER:-}}}
 if [[ -z ${browser} ]]; then
   for b in chromium chromium-browser google-chrome; do
     if have "${b}"; then
@@ -147,8 +147,8 @@ if [[ -z ${browser} ]]; then
   done
 fi
 if [[ -z ${browser} ]] || { [[ -n ${gif} ]] && ! have magick; }; then
-  if [[ -z ${ARCH_DIAGRAM_EXPORT_REEXEC:-} ]] && have nix && [[ -d ${flake_dir} ]]; then
-    export ARCH_DIAGRAM_EXPORT_REEXEC=1
+  if [[ -z ${PJPD_EXPORT_REEXEC:-} ]] && have nix && [[ -d ${flake_dir} ]]; then
+    export PJPD_EXPORT_REEXEC=1
     exec nix develop "path:${flake_dir}" --command "$0" "${args[@]}"
   fi
   echo "Chromium (and ImageMagick 'magick' for --gif) not found. With nix installed, this script re-execs into nix/ devShell." >&2
@@ -174,7 +174,7 @@ if [[ -n ${dest_dir} ]]; then
   mkdir -p -- "${dest_dir}"
 fi
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/arch-diagram-export.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/pjpd-export.XXXXXX")
 trap 'rm -rf -- "${work}"' EXIT
 runs=0
 
@@ -294,7 +294,7 @@ if [[ -n ${compare} ]]; then
     items+="${items:+,}{\"name\":\"${n}\",\"png\":\"data:image/png;base64,$(base64 -w0 <"${pngs[i]}")\"}"
   done
   tpl=$(<"${repo_dir}/assets/compare.html")
-  mark=__ARCH_COMPARE_IMAGES__
+  mark=__PJPD_COMPARE_IMAGES__
   cmp_path=${dest_dir:-$(dirname -- "${jsons[0]}")}/compare.html
   printf '%s%s%s\n' "${tpl%%"${mark}"*}" "[${items}]" "${tpl#*"${mark}"}" >"${cmp_path}"
   echo "${cmp_path}"

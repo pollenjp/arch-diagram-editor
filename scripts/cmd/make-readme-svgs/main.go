@@ -71,11 +71,11 @@ var languages = []langTexts{
 		lang:   "en",
 		file:   "readme-hero.en.svg",
 		readme: "README.md",
-		desc: "Animated preview of arch-diagram-editor running locally in a browser: " +
+		desc: "Animated preview of pJPD (pollenJP Diagram) running locally in a browser: " +
 			"a 4-layer E-Commerce architecture diagram is loaded from local JSON with PCB-style " +
 			"orthogonal auto-routing, then filtered to the Order Flow layer so inactive nodes dim " +
 			"and connected base nodes highlight with END endpoint tags, before returning to the full view.",
-		title:    "Architecture Diagram Editor — E-Commerce Platform",
+		title:    "pJPD — E-Commerce Platform",
 		bRoute:   "Auto-route",
 		bLoad:    "Load JSON",
 		langCode: "EN",
@@ -109,11 +109,11 @@ var languages = []langTexts{
 		lang:   "ja",
 		file:   "readme-hero.ja.svg",
 		readme: "README.ja.md",
-		desc: "ブラウザ内で完結する構成図エディタ arch-diagram-editor の動作イメージ。" +
+		desc: "ブラウザ内で完結する構成図エディタ pJPD (pollenJP Diagram) の動作イメージ。" +
 			"手元の JSON から 4 レイヤー構成の EC プラットフォーム図を読み込み、" +
 			"回路基板風の直交自動配線で整えたあと、Order Flow レイヤーを単独表示して対象外ノードを薄くし、" +
 			"接続先の共通ノードに「端点」タグを自動強調して全体表示へ戻る流れ。",
-		title:    "構成図エディタ — E-Commerce Platform",
+		title:    "pJPD — E-Commerce Platform",
 		bRoute:   "配線を整える",
 		bLoad:    "JSON を読む",
 		langCode: "JA",

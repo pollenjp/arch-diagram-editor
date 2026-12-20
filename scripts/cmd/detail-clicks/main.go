@@ -1,4 +1,4 @@
-// Command detail-clicks tests real clicks in the description panel of arch-diagram-editor
+// Command detail-clicks tests real clicks in the description panel of pJPD
 // (scripts/test.sh, section 9c).
 //
 // Drives headless Chromium over the DevTools protocol on a pipe (--remote-debugging-pipe),

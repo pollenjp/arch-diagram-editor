@@ -1,7 +1,7 @@
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "example-ecommerce-layers",

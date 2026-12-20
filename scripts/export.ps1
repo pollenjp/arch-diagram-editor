@@ -51,6 +51,7 @@ if ($Legend -and $NoLegend) { Fail '-Legend and -NoLegend cannot be used togethe
 # Images to compare keep the size of their frame: no legend unless -Legend asks for it.
 if (-not $Legend -and ($Align -or $Compare)) { $NoLegend = [switch]$true }
 
+if (-not $Browser) { $Browser = $env:PJPD_BROWSER }
 if (-not $Browser) { $Browser = $env:ARCH_DIAGRAM_BROWSER }
 if (-not $Browser) { $Browser = $env:PJP_ARCH_EDITOR_BROWSER }
 if (-not $Browser) {
@@ -91,7 +92,7 @@ if ($Out) {
   [void][IO.Directory]::CreateDirectory($Out)
 }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ('arch-diagram-export.' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('pjpd-export.' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [void][IO.Directory]::CreateDirectory($work)
 $script:runs = 0
 
@@ -243,7 +244,7 @@ try {
     }
     $tplPath = Join-Path $here '..\assets\compare.html'
     $tpl = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $tplPath).ProviderPath, $utf8).TrimEnd([char[]]"`r`n")
-    $mark = '__ARCH_COMPARE_IMAGES__'
+    $mark = '__PJPD_COMPARE_IMAGES__'
     $k = $tpl.IndexOf($mark)
     if ($k -lt 0) { Fail "Template missing placeholder ${mark}: $tplPath" }
     $cmpDir = if ($Out) { $Out } else { Split-Path -Parent $paths[0] }

@@ -191,15 +191,26 @@ func TestIndexPlaceholders(t *testing.T) {
 		t.Fatalf("read index.html: %v", err)
 	}
 	html := string(htmlBytes)
-	for _, mark := range []string{"__ARCH_DIAGRAM_JSON__", "__ARCH_SAMPLES_JSON__", "__ARCH_SAMPLES_SRC__"} {
+	for _, mark := range []string{"__PJPD_DIAGRAM_JSON__", "__PJPD_SAMPLES_JSON__", "__PJPD_SAMPLES_SRC__"} {
 		t.Run(mark, func(t *testing.T) {
 			if got := strings.Count(html, mark); got != 1 {
 				t.Fatalf("index.html must hold %s exactly once, got %d", mark, got)
 			}
 		})
 	}
-	if strings.Index(html, "__ARCH_DIAGRAM_JSON__") >= strings.Index(html, "__ARCH_SAMPLES_JSON__") {
-		t.Fatal("__ARCH_DIAGRAM_JSON__ must precede __ARCH_SAMPLES_JSON__")
+	if strings.Index(html, "__PJPD_DIAGRAM_JSON__") >= strings.Index(html, "__PJPD_SAMPLES_JSON__") {
+		t.Fatal("__PJPD_DIAGRAM_JSON__ must precede __PJPD_SAMPLES_JSON__")
+	}
+}
+
+func TestComparePlaceholder(t *testing.T) {
+	root := repoRoot(t)
+	htmlBytes, err := os.ReadFile(filepath.Join(root, "assets", "compare.html"))
+	if err != nil {
+		t.Fatalf("read assets/compare.html: %v", err)
+	}
+	if got := strings.Count(string(htmlBytes), "__PJPD_COMPARE_IMAGES__"); got != 1 {
+		t.Fatalf("assets/compare.html must hold __PJPD_COMPARE_IMAGES__ exactly once, got %d", got)
 	}
 }
 
@@ -209,7 +220,7 @@ func TestPagesWorkflowWritesSampleSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read pages.yml: %v", err)
 	}
-	want := `sed -i "s|__ARCH_SAMPLES_SRC__|${GITHUB_REPOSITORY}/${GITHUB_SHA}|" _site/index.html`
+	want := `sed -i "s|__PJPD_SAMPLES_SRC__|${GITHUB_REPOSITORY}/${GITHUB_SHA}|" _site/index.html`
 	if !strings.Contains(string(pagesBytes), want) {
 		t.Fatalf("pages.yml must contain %q", want)
 	}
@@ -255,6 +266,7 @@ func TestThemeMenuPresentInEditorAndCompare(t *testing.T) {
 			wants := []string{
 				`id="bThemeMenu"`,
 				`id="themeMenu"`,
+				"pjpd:theme",
 				"arch-diagram-editor:theme",
 				`data-theme="system"`,
 				`data-theme="light"`,
