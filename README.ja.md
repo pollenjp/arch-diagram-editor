@@ -276,11 +276,18 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
 ## 開発・テスト
 
 ```sh
-# 単体テスト (PowerShell スクリプトの UTF-8 BOM・見本 JSON の検証)
-python3 -m unittest discover -s scripts -v
+# 単体テスト (PowerShell スクリプトの UTF-8 BOM・見本 JSON・Go 補助ツールの検証)
+CGO_ENABLED=0 go test -v ./...
 
-# README 用の動く SVG が生成スクリプトと一致するか確認
-python3 docs/images/make_readme_svgs.py --check
+# README 用の動く SVG が生成ツールと一致するか確認
+go tool make-readme-svgs --check
+
+# Go 静的解析・Windows クロスビルド (ツール版は mise.toml で固定)
+test -z "$(gofmt -l .)"
+go vet ./...
+golangci-lint run
+govulncheck ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # ヘッドレス Chromium・CLI 互換・書き出しの全自動テスト
 ./scripts/test.sh
