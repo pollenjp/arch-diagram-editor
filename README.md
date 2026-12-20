@@ -276,11 +276,18 @@ If Chromium is not in `PATH` and [Nix](https://nixos.org/) is installed, `script
 ## Development & Testing
 
 ```sh
-# Unit tests (PowerShell UTF-8 BOM & example JSON validation)
-python3 -m unittest discover -s scripts -v
+# Unit tests (PowerShell UTF-8 BOM, example JSON validation, and Go helper tools)
+CGO_ENABLED=0 go test -v ./...
 
 # Verify README animated SVGs match generator
-python3 docs/images/make_readme_svgs.py --check
+go tool make-readme-svgs --check
+
+# Go static analysis and Windows cross-build (tools pinned in mise.toml)
+test -z "$(gofmt -l .)"
+go vet ./...
+golangci-lint run
+govulncheck ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # Full headless Chromium, CLI parity, and export test suite
 ./scripts/test.sh

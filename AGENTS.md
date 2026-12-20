@@ -13,19 +13,29 @@ Key paths:
 - `scripts/build.sh`, `scripts/build.ps1` — Embed a diagram JSON and every `examples/*.json` (as the samples) into `index.html` (must stay byte-identical across Bash and PowerShell).
 - `scripts/export.sh`, `scripts/export.ps1` — Headless Chromium/Edge SVG/PNG/compare/GIF exporter, with `--route` / `--write-json` to route edges before exporting and write the bends back (must stay byte-identical across Bash and PowerShell).
 - `scripts/editor-test.js`, `scripts/test.sh` — Headless Chromium end-to-end test suite.
-- `scripts/detail_clicks.py` — Real clicks (DevTools protocol over a pipe, standard library only) on the links and the Run scripts button of HTML descriptions; run by `scripts/test.sh`.
-- `scripts/test_build_ps1.py` — Verifies UTF-8 BOM on `scripts/*.ps1`, validates `examples/*.json`, and checks the placeholders of `index.html` that the build scripts and the GitHub Pages workflow fill in.
-- `docs/images/make_readme_svgs.py` — Generates animated SVGs for `README.md` and `README.ja.md`.
-- `nix/flake.nix`, `nix/flake.lock` — Reproducible devShell with Chromium, PowerShell, Python, ImageMagick, shellcheck, and shfmt.
+- `go.mod`, `mise.toml`, `mise.lock`, `.golangci.yml` — Pure Go (`CGO_ENABLED=0`) tooling configuration (`go tool`), pinned tool versions (7-day release age), and `golangci-lint` v2 config.
+- `scripts/cmd/detail-clicks/` — Real clicks (DevTools protocol over a pipe, standard library only; `go tool detail-clicks`) on the links and the Run scripts button of HTML descriptions; run by `scripts/test.sh`.
+- `scripts/cmd/pngcmp/` — PNG region pixel comparator (`go tool pngcmp`); run by `scripts/test.sh`.
+- `scripts/cmd/make-readme-svgs/` — Generates and checks animated SVGs for `README.md` and `README.ja.md` (`go tool make-readme-svgs`).
+- `scripts/cmd/test-helper/` — JSON and encoding helpers for `scripts/test.sh` (`go tool test-helper`).
+- `scripts/repo_test.go` — Verifies UTF-8 BOM on `scripts/*.ps1`, validates `examples/*.json`, and checks the placeholders of `index.html` that the build scripts and the GitHub Pages workflow fill in.
+- `nix/flake.nix`, `nix/flake.lock` — Reproducible devShell with Chromium, PowerShell, ImageMagick, shellcheck, and shfmt.
 
 ## Running Tests
 
 ```sh
-# Run unit tests (no Chromium required)
-python3 -m unittest discover -s scripts -v
+# Run Go unit tests (no Chromium required)
+CGO_ENABLED=0 go test -v ./...
 
-# Check README animated SVGs match generator script
-python3 docs/images/make_readme_svgs.py --check
+# Check README animated SVGs match generator
+go tool make-readme-svgs --check
+
+# Run Go static analysis and Windows cross-build
+test -z "$(gofmt -l .)"
+go vet ./...
+golangci-lint run
+govulncheck ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # Run shell lint (requires shellcheck and shfmt, or use nix devShell)
 nix develop path:./nix --command shellcheck -x scripts/*.sh
@@ -43,12 +53,12 @@ nix develop path:./nix --command shfmt -d scripts/*.sh
 - Keep all `scripts/*.ps1` files saved with a UTF-8 BOM (`EF BB BF`) for Windows PowerShell 5.1 compatibility.
 - Keep `scripts/build.sh` & `scripts/build.ps1` and `scripts/export.sh` & `scripts/export.ps1` byte-identical in output.
 - Keep `README.md` / `README.ja.md` and `docs/json-format.md` / `docs/json-format.ja.md` in sync when changing features or JSON schema.
-- Never edit `docs/images/readme-*.svg` by hand; update `docs/images/make_readme_svgs.py` and regenerate.
+- Never edit `docs/images/readme-*.svg` by hand; update `scripts/cmd/make-readme-svgs/` and regenerate with `go tool make-readme-svgs`.
 - All diagram processing in `index.html` must remain 100% client-side with zero network uploads. The only network access is opening a file of a public GitHub repository (`#gh=` and **Open from GitHub**, `githubRawUrl()` / `fetchGitHubJson()` in `index.html`) and reading a sample that the page does not carry when the viewer chooses it (`loadSample()` → `sampleUrl()`: `examples/<name>.json` of this repository at `SAMPLE_SRC`, the commit that GitHub Pages deployed or else `main`): it downloads from `raw.githubusercontent.com` only, only when the viewer asks, without credentials, and never handles tokens, OAuth or PATs. A built HTML never goes to the network for samples (`BUNDLED`). Keep the 🔒 LOCAL ONLY tooltip (`safeBody`), `mPrivacy` and the README in step with that. The `hashGh`, `samples`, `samplesStamped` and `samplesBuilt` suites of `scripts/test.sh` check it with a fake `fetch`.
-- Show HTML descriptions of nodes and edges (`detailFormat: "html"`) only through `makeDetailFrame()` in `index.html` (a sandboxed `<iframe srcdoc>` with `DETAIL_SANDBOX` / `DETAIL_SANDBOX_SCRIPTS`, `DETAIL_CSP` / `DETAIL_CSP_SCRIPTS` (also as its `csp` attribute) and `tameDetailDoc()`); never put description HTML into the editor page itself. Never add `allow-same-origin` to that frame, and let its scripts run only with the viewer's permission (`allowScripts()`, called only by the Run scripts button; never from the diagram JSON). The `detail` suite of `scripts/test.sh` checks the frame, its NetLog check fails if the frame reaches a `*.probe.invalid` host (also with scripts allowed), and `scripts/detail_clicks.py` clicks its links and Run scripts for real.
+- Show HTML descriptions of nodes and edges (`detailFormat: "html"`) only through `makeDetailFrame()` in `index.html` (a sandboxed `<iframe srcdoc>` with `DETAIL_SANDBOX` / `DETAIL_SANDBOX_SCRIPTS`, `DETAIL_CSP` / `DETAIL_CSP_SCRIPTS` (also as its `csp` attribute) and `tameDetailDoc()`); never put description HTML into the editor page itself. Never add `allow-same-origin` to that frame, and let its scripts run only with the viewer's permission (`allowScripts()`, called only by the Run scripts button; never from the diagram JSON). The `detail` suite of `scripts/test.sh` checks the frame, its NetLog check fails if the frame reaches a `*.probe.invalid` host (also with scripts allowed), and `go tool detail-clicks` (`scripts/cmd/detail-clicks/`) clicks its links and Run scripts for real.
 - Draw icons (`kinds[].icon`, `nodes[].icon`, `groupKinds[].icon`) only as images (`iconHref()` → `<image href="data:…">`): never put icon markup into the editor page or the side panel, and accept only SVG markup and `data:image/…` URIs (`okIcon()`), never another URL. The `expressive` suite of `scripts/test.sh` checks with a NetLog that an icon reaching for `*.probe.invalid` hosts loads nothing.
 - Store the newer fields of a diagram (edge `kind`, `detail` and `detailFormat` of edges, node `badges` and `icon`, group `kind`) in the state only when they are set, and keep the legend off by default for diagrams that use neither edge kinds nor group kinds (`legendDefaultOf()`), so that every other diagram keeps its fingerprint, its look and the pixels of its exported images.
 - Nesting of groups is read from their rects (`groupParents()`); `groups[].parent` only guides the automatic layouts and is dropped after them, as a node's `group` is. Only diagrams whose groups nest take the nested code: the drawing order (`groupsInDrawOrder()`), the nested layouts (`layoutNested()`, chosen by `autoLayout()`), the indented Export Diff and the path of groups (`groupPathText()`); a diagram without nesting draws, lays out and diffs exactly as before. The `nested` suite of `scripts/test.sh` checks them on `scripts/fixtures/nested.json`.
 - Keep the sample that `index.html` carries (`SAMPLES[0]`, `webapp`) identical to `examples/webapp.json`, and the ids of `SAMPLES` the same as the names of `examples/*.json` (the `detail` and `samples` suites compare them). A new example also needs its name in `I18N.*.samples`.
-- Write `"editor"` (the editor's name, repository and license: `EDITOR` in `index.html`, the only place that holds them) as the first key of every diagram JSON the editor writes: `exportData()` (Export JSON, its Copy and Download) and what the headless export hands back to `export.sh` / `export.ps1` (`withEditor()`, for `--align` and `--write-json`). Reading never looks at it, so it stays out of the state, the diff and the diff baseline. `examples/*.json` (and `SAMPLES[0]`) start with it too; `scripts/test_build_ps1.py` checks them against `EDITOR` and `LICENSE`, and the `tricky`, `standalone` and `samples` suites and the export tests of `scripts/test.sh` check the rest.
+- Write `"editor"` (the editor's name, repository and license: `EDITOR` in `index.html`, the only place that holds them) as the first key of every diagram JSON the editor writes: `exportData()` (Export JSON, its Copy and Download) and what the headless export hands back to `export.sh` / `export.ps1` (`withEditor()`, for `--align` and `--write-json`). Reading never looks at it, so it stays out of the state, the diff and the diff baseline. `examples/*.json` (and `SAMPLES[0]`) start with it too; `scripts/repo_test.go` checks them against `EDITOR` and `LICENSE`, and the `tricky`, `standalone` and `samples` suites and the export tests of `scripts/test.sh` check the rest.
 - Keep `"lr"` and `"keep"` diagrams laid out and routed as before. The layouts live in `layoutLR()`, `layoutTB()` and `layoutTree()` (`autoLayout()`); `"direction": "tb"` (layouts `"tb"` and `"tree"`) turns `routeEdges()` on its diagonal and lets labels slide (`edgeLabelPositions(…, slide)`), and is stored in the state only when set, so that the saved edits and diff baselines of other diagrams keep their fingerprints. The `layouts` suite checks them.

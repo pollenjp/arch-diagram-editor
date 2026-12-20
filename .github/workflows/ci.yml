@@ -20,11 +20,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Python unit tests (UTF-8 BOM & example JSONs)
-        run: python3 -m unittest discover -s scripts -v
+      - name: Setup Go tools via mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          minimum_release_age: "7d"
+          install_args: --locked
 
-      - name: README animated SVGs match generator script
-        run: python3 docs/images/make_readme_svgs.py --check
+      - name: Go format, static analysis, and Windows cross-build
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          golangci-lint run
+          govulncheck ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
+
+      - name: Go unit tests (UTF-8 BOM, example JSONs, and helper tools)
+        run: CGO_ENABLED=0 go test -v ./...
+
+      - name: README animated SVGs match generator
+        run: go tool make-readme-svgs --check
 
       - name: ShellCheck
         run: shellcheck -x scripts/*.sh

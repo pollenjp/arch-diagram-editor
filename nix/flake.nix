@@ -1,5 +1,5 @@
 {
-  description = "Development shell for arch-diagram-editor (headless Chromium, ImageMagick, PowerShell, Python, shellcheck)";
+  description = "Development shell for arch-diagram-editor (headless Chromium, ImageMagick, PowerShell, shellcheck)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -37,7 +37,6 @@
             packages = [
               pkgs.chromium
               pkgs.powershell
-              pkgs.python3
               pkgs.imagemagick
               pkgs.shellcheck
               pkgs.shfmt

@@ -6,12 +6,11 @@
 #   hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, fold, foldSaved, foldSteps, foldPhone, steps, stepsHash,
 #   stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, expressive, nested, compare, comparePhone)
 # - Node descriptions: no network traffic from the sandboxed description frame, with or without its scripts allowed
-#   (Chromium NetLog), and real clicks on its links and its Run scripts button (scripts/detail_clicks.py, CDP)
+#   (Chromium NetLog), and real clicks on its links and its Run scripts button (go tool detail-clicks, CDP)
 # - Icons: no network traffic from an icon that reaches for other hosts (Chromium NetLog)
 # - Export CLI tests (export.sh, export.ps1 byte-parity, --align, --compare, --gif, --layers, --hidden hide, --route, --write-json,
 #   also of a tree laid out top to bottom, and the "editor" first in what they write back)
 # - Build CLI tests (build.sh, build.ps1 byte-parity, BOM/CRLF handling, the samples a built HTML carries)
-# - Python unit tests (UTF-8 BOM on *.ps1, valid example JSONs)
 #
 #   scripts/test.sh
 #   ARCH_DIAGRAM_KEEP=1 scripts/test.sh
@@ -40,6 +39,18 @@ if [[ -z ${browser} ]]; then
   echo "Chromium not found. With nix installed, this script re-execs into nix/ devShell." >&2
   exit 1
 fi
+browser_bin=$(command -v "${browser}")
+
+if ! have go; then
+  if [[ -z ${ARCH_DIAGRAM_TEST_MISE_REEXEC:-} ]] && have mise; then
+    export ARCH_DIAGRAM_TEST_MISE_REEXEC=1
+    exec mise exec -C "${repo_dir}" -- "$0" "$@"
+  fi
+  echo "Go not found. Install Go (or mise with mise.toml) to run the test helpers." >&2
+  exit 1
+fi
+
+go_tool() { go -C "${repo_dir}" tool "$@"; }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/arch-diagram-test.XXXXXX")
 if [[ -z ${ARCH_DIAGRAM_KEEP:-} ]]; then
@@ -156,11 +167,7 @@ capture_alerts="window.__alerts=[];window.alert=m=>window.__alerts.push(String(m
 incoming_json='{"id":"url-incoming","title":"URL で渡した図","groups":[{"id":"ug","label":"受け取り"}],"nodes":[{"id":"u1","label":"受け口","kind":"service","group":"ug"},{"id":"u2","label":"保存先","kind":"db","group":"ug"}],"edges":[["u1","u2","書く"]]}'
 # Same bytes as `gzip -c x.json | basenc --base64url -w0 | tr -d =` (and without gzip for --plain).
 payload() {
-  python3 -c 'import base64, gzip, sys
-data = sys.stdin.buffer.read()
-if sys.argv[1] == "gzip":
-    data = gzip.compress(data)
-sys.stdout.write(base64.urlsafe_b64encode(data).decode().rstrip("="))' "$1" <<<"${incoming_json}"
+  go_tool test-helper payload "$1" <<<"${incoming_json}"
 }
 cp "${repo_dir}/index.html" "${work}/hash-gzip.html"
 inject "${work}/hash-gzip.html" hashGzip "${capture_alerts}"
@@ -229,7 +236,7 @@ echo "# note - With its scripts allowed, a description can still reach: ${residu
 #     inside the frame and a javascript: link still opens nothing; a page that a running script moves the frame to is not
 #     shown unless it agrees to the frame's CSP, and then it is held to it.
 echo "## detail-clicks"
-clicks=$(python3 "${repo_dir}/scripts/detail_clicks.py" "${browser}" "${work}/clicks" 2>"${work}/detail-clicks.stderr" || true)
+clicks=$(go_tool detail-clicks "${browser_bin}" "${work}/clicks" 2>"${work}/detail-clicks.stderr" || true)
 if [[ -z ${clicks} ]]; then
   echo "not ok - detail-clicks: no output (${work}/detail-clicks.stderr)"
   failed=$((failed + 1))
@@ -373,17 +380,16 @@ check "export.sh --align --compare runs" \
   "${repo_dir}/scripts/export.sh" "${export_flags[@]}" "${exp}/sh/webapp-before.json" "${exp}/sh/webapp-after.json"
 
 frame='"frame": {"x":10,"y":-15,"w":1550,"h":430},'
-pngcmp=${repo_dir}/scripts/pngcmp.py
 before_png=${exp}/sh/out/webapp-before.png
 after_png=${exp}/sh/out/webapp-after.png
 both_have_line() { grep -qxF "  $1" "$2" && grep -qxF "  $1" "$3"; }
 png_wh() { od -An -tx1 -j16 -N8 "$1" | tr -d ' \n'; }
 same_size() { [[ $(png_wh "$1") == "$(png_wh "$2")" && $(png_wh "$1") == "$3" ]]; }
-same_px() { python3 "${pngcmp}" "${before_png}" "${after_png}" "$@"; }
+same_px() { go_tool pngcmp "${before_png}" "${after_png}" "$@"; }
 differ_px() { ! same_px "$@"; }
 inked_px() {
   local captured
-  captured=$(python3 "${pngcmp}" "${before_png}" "${before_png}" "$@")
+  captured=$(go_tool pngcmp "${before_png}" "${before_png}" "$@")
   grep -q '^inked [1-9]' <<<"${captured}"
 }
 svg_plain() { ! grep -q 'var(' "$1" && grep -qF "$2" "$1"; }
@@ -491,11 +497,7 @@ check "--align leaves the legend out by default" no_legend "${exp}/legend-align/
 # nothing. The layer of webapp-layer-pos.json with its own positions gets layerPos.jobs.pts and keeps the shared pts.
 mkdir -p "${exp}/route"
 cp "${repo_dir}/examples/webapp.json" "${exp}/route/webapp.json"
-python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-for e in d["edges"]:
-    e.pop("layerPos", None)
-json.dump(d, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)' "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
+go_tool test-helper strip-layer-pos "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
 mkdir -p "${exp}/route-ps1"
 cp "${exp}/route/webapp.json" "${exp}/route/layer-pos.json" "${exp}/route-ps1/"
 route_log=${exp}/route/log
@@ -504,10 +506,7 @@ write_once() {
     && grep -qF 'webapp.json (updated positions (layout keep), pts)' "${route_log}"
 }
 lr_routed() {
-  python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-assert all("x" in o and "y" in o for o in d["nodes"] + d["groups"]), "positions"
-assert any(isinstance(e, dict) and e.get("pts") for e in d["edges"]), "pts"' "${exp}/route/webapp.json"
+  go_tool test-helper check-lr-routed "${exp}/route/webapp.json"
 }
 write_again_keeps() {
   cp "${exp}/route/webapp.json" "${exp}/route/webapp.first.json"
@@ -520,15 +519,7 @@ write_layer() {
     && grep -qF 'layer-pos.json (updated pts of layer jobs)' "${route_log}"
 }
 layer_pts_only() {
-  python3 -c 'import json, sys
-before = json.load(open(sys.argv[1], encoding="utf-8"))
-after = json.load(open(sys.argv[2], encoding="utf-8"))
-for b, a in zip(before["edges"], after["edges"]):
-    assert a.get("pts") == b.get("pts"), "shared pts changed: " + a["id"]
-    jobs = "jobs" in a.get("layers", [])
-    assert ("layerPos" in a) == jobs, "layerPos on " + a["id"]
-assert before["nodes"] == after["nodes"] and before["groups"] == after["groups"], "positions changed"' \
-    "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
+  go_tool test-helper check-layer-pts-only "${repo_dir}/examples/webapp-layer-pos.json" "${exp}/route/layer-pos.json"
 }
 write_layer_again_keeps() {
   cp "${exp}/route/layer-pos.json" "${exp}/route/layer-pos.first.json"
@@ -555,13 +546,7 @@ write_tree_once() {
     && grep -qF 'network-site.json (updated positions (layout keep), pts)' "${route_log}"
 }
 tree_kept() {
-  python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-keys = list(d)
-assert d["layout"] == "keep" and d["direction"] == "tb" and keys.index("direction") == keys.index("layout") + 1, keys
-assert d["roots"] == ["inet", "remote"], d["roots"]
-assert all("x" in o and "y" in o for o in d["nodes"] + d["groups"]), "positions"
-assert all(isinstance(e, dict) for e in d["edges"]) and any(e.get("pts") for e in d["edges"]), "pts"' "${exp}/route/network-site.json"
+  go_tool test-helper check-tree-kept "${exp}/route/network-site.json"
 }
 write_tree_again_keeps() {
   cp "${exp}/route/network-site.json" "${exp}/route/network-site.first.json"
@@ -578,12 +563,7 @@ check "A second --route --write-json of the tree writes nothing and draws the sa
 # the result is the JSON the earlier runs wrote. A second run writes nothing.
 # set_editor <from> <to> <"editor" as JSON, or - to leave it out>: <to> is <from> with its "editor" last, or without one.
 set_editor() {
-  python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-d.pop("editor", None)
-if sys.argv[3] != "-":
-    d["editor"] = json.loads(sys.argv[3])
-json.dump(d, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False)' "$@"
+  go_tool test-helper set-editor "$@"
 }
 write_editor_only() {
   set_editor "${exp}/route/webapp.first.json" "${exp}/route/editor-elsewhere.json" '{"name": "another-editor", "license": "Apache-2.0"}' \
@@ -712,14 +692,7 @@ else
 fi
 
 carries_samples() {
-  python3 -c 'import json, pathlib, re, sys
-html = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-m = re.search(r"<script type=\"application/json\" id=\"sample-data\">(.*?)</script>", html, re.S)
-bundle = json.loads(m.group(1))
-files = sorted(pathlib.Path(sys.argv[2]).glob("*.json"), key=lambda p: p.name.encode())
-assert list(bundle) == [p.stem for p in files], list(bundle)
-for p in files:
-    assert bundle[p.stem] == json.loads(p.read_text(encoding="utf-8")), p.name' "$1" "${repo_dir}/examples"
+  go_tool test-helper check-carries-samples "$1" "${repo_dir}/examples"
 }
 if carries_samples "${work}/crlf.html"; then
   echo "ok - A built HTML carries every examples/*.json as its samples (in byte order of the names)"
