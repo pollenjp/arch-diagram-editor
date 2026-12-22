@@ -2,20 +2,20 @@
 
 English: [json-format.md](json-format.md)
 
-見本ファイルは [`examples/`](../examples/) にあります。
-- `ecommerce-layers.json` — EC プラットフォーム (13 ノード・4 グループ・21 エッジ・4 レイヤー)
-- `webapp-layers.json` — 架空の Web アプリ (3 レイヤー付き)
-- `webapp.json` — 架空の Web アプリ (基本、`layout: "lr"`)
-- `webapp-before.json` / `webapp-after.json` — 変更前・変更後の組 (`layout: "keep"`)
-- `webapp-steps.json` — 写真を 1 枚上げる流れを 6 つの手順で辿る図 (`steps`)
-- `webapp-layer-pos.json` — レイヤー「非同期の処理」だけを見るときの置き場所を持つ図 (`layerPos`)
-- `network-site.json` — 拠点のネットワークを木の形に並べた図 (`layout: "tree"`・`roots`)。VLAN をグループで、物理の配線と VPN で届く先をレイヤーで分けている
-- `aws-iam.json` — 架空の AWS アカウントの図。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループで (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類とレイヤーで描き、IAM のポリシーをコードの説明に持たせ、AssumeRole から S3 の読み取りまでを手順で辿る
-- `gcp-vaultwarden.json` — Google Cloud 上で Vaultwarden を self-host 運用する架空の 2D 密集構成図 (`layout: "keep"`)。プロジェクト › リージョン › VPC の入れ子境界、月額コスト札と内訳表 (HTML の説明)、手順、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
-- `matrix-gcp.json` — Google Cloud 上の架空の Matrix (Tuwunel) チャット基盤の 2D 密集構成図。OIDC 認証・モバイル Push 通知経路・IAP SSH・月額コスト目安、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
-- `k8s-platform.json` — 架空の Kubernetes アプリ基盤 (`Cluster › Namespace / Control Plane`) の 2D 密集構成図。Ingress・API + HPA・非同期 Worker + CronJob・PostgreSQL StatefulSet + PVC・最小権限 RBAC・Default-Deny NetworkPolicy・YAML マニフェスト (`code` の説明)・自作の MIT SVG アイコンと `k8s/*` の `iconKey` を持つ
+見本ファイルは [`examples/`](../examples/) に日英ペア（英語版 `<id>.json`・日本語版 `<id>.ja.json` の計 24 ファイル）で揃っています。
+- `ecommerce-layers.ja.json` / `ecommerce-layers.json` — EC プラットフォーム (13 ノード・4 グループ・21 エッジ・4 レイヤー)
+- `webapp-layers.ja.json` / `webapp-layers.json` — 架空の Web アプリ (3 レイヤー付き)
+- `webapp.ja.json` / `webapp.json` — 架空の Web アプリ (基本、`layout: "lr"`)
+- `webapp-before.ja.json` & `webapp-after.ja.json` (および `.json`) — 変更前・変更後の組 (`layout: "keep"`)
+- `webapp-steps.ja.json` / `webapp-steps.json` — 写真を 1 枚上げる流れを 6 つの手順で辿る図 (`steps`)
+- `webapp-layer-pos.ja.json` / `webapp-layer-pos.json` — レイヤー「非同期の処理」(`jobs`) だけを見るときの置き場所を持つ図 (`layerPos`)
+- `network-site.ja.json` / `network-site.json` — 拠点のネットワークを木の形に並べた図 (`layout: "tree"`・`roots`)。VLAN をグループで、物理の配線と VPN で届く先をレイヤーで分けている
+- `aws-iam.ja.json` / `aws-iam.json` — 架空の AWS アカウントの図。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループで (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類とレイヤーで描き、IAM のポリシーをコードの説明に持たせ、AssumeRole から S3 の読み取りまでを手順で辿る
+- `gcp-vaultwarden.ja.json` / `gcp-vaultwarden.json` — Google Cloud 上で Vaultwarden を self-host 運用する架空の 2D 密集構成図 (`layout: "keep"`)。プロジェクト › リージョン › VPC の入れ子境界、月額コスト札と内訳表 (HTML の説明)、手順、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
+- `matrix-gcp.ja.json` / `matrix-gcp.json` — Google Cloud 上の架空の Matrix (Tuwunel) チャット基盤の 2D 密集構成図。OIDC 認証・モバイル Push 通知経路・IAP SSH・月額コスト目安、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
+- `k8s-platform.ja.json` / `k8s-platform.json` — 架空の Kubernetes アプリ基盤 (`Cluster › Namespace / Control Plane`) の 2D 密集構成図。Ingress・API + HPA・非同期 Worker + CronJob・PostgreSQL StatefulSet + PVC・最小権限 RBAC・Default-Deny NetworkPolicy・YAML マニフェスト (`code` の説明)・自作の MIT SVG アイコンと `k8s/*` の `iconKey` を持つ
 
-エディタの **「見本を選ぶ」** には、これらが全部並ぶ。ページに入っているのは `webapp.json` だけで、ほかは選んだときに GitHub から読む ([README](../README.ja.md#見本))。
+エディタの **「見本を選ぶ」** には、これらが全部並ぶ。ページには `webapp.json` と `webapp.ja.json` の日英両方が入っていて、ほかは選んだときに UI の言語に合わせて GitHub から読む ([README](../README.ja.md#見本))。
 
 ```json
 {

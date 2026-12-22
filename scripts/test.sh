@@ -105,8 +105,8 @@ run_page() {
   fi
 }
 
-# 1. Core interaction + auto-routing (webapp.json)
-"${build}" "${repo_dir}/examples/webapp.json" "${work}/interact.html" >/dev/null
+# 1. Core interaction + auto-routing (webapp.ja.json)
+"${build}" "${repo_dir}/examples/webapp.ja.json" "${work}/interact.html" >/dev/null
 inject "${work}/interact.html" interact
 run_page interact "${work}/interact.html" "?lang=ja"
 
@@ -125,8 +125,8 @@ run_page stale "${work}/stale.html" "?lang=ja"
 inject "${work}/broken.html" broken
 run_page broken "${work}/broken.html" "?lang=ja"
 
-# 5. Layer management + auto-routing integration (webapp-layers.json)
-"${build}" "${repo_dir}/examples/webapp-layers.json" "${work}/layers.html" >/dev/null
+# 5. Layer management + auto-routing integration (webapp-layers.ja.json)
+"${build}" "${repo_dir}/examples/webapp-layers.ja.json" "${work}/layers.html" >/dev/null
 inject "${work}/layers.html" layers
 run_page layers "${work}/layers.html" "?lang=ja"
 
@@ -288,10 +288,10 @@ run_page stepsStale "${work}/steps-stale.html" "?lang=ja#step=2"
 inject "${work}/steps-phone.html" stepsPhone
 run_page stepsPhone "${work}/steps-phone.html" "?lang=ja" 500,812
 
-# 9e. Per-layer positions (layerPos, examples/webapp-layer-pos.json): reading and checking them, which view draws which
+# 9e. Per-layer positions (layerPos, examples/webapp-layer-pos.ja.json): reading and checking them, which view draws which
 #     positions, moving / Auto-route / Layout L→R in a layer's view, the layer bar and side panel, Ctrl+Z, saving, Export
 #     JSON / Diff / Image, deleting a layer, and groups that wrap what they show with "Hide".
-"${build}" "${repo_dir}/examples/webapp-layer-pos.json" "${work}/layer-pos.html" >/dev/null
+"${build}" "${repo_dir}/examples/webapp-layer-pos.ja.json" "${work}/layer-pos.html" >/dev/null
 inject "${work}/layer-pos.html" layerPos
 run_page layerPos "${work}/layer-pos.html" "?lang=ja"
 
@@ -466,7 +466,7 @@ check "Re-running --align does not rewrite already aligned JSON" realign_keeps
 check "Diagram without frame exports using auto bounding box" "${repo_dir}/scripts/export.sh" --out "${exp}/lr" "${repo_dir}/examples/webapp.json"
 check "Broken JSON stops with validation error" broken_stops
 
-layers_json=${repo_dir}/examples/webapp-layers.json
+layers_json=${repo_dir}/examples/webapp-layers.ja.json
 check "export.sh --layers flow --no-base --hidden dim runs" \
   "${repo_dir}/scripts/export.sh" --layers flow --no-base --hidden dim --out "${exp}/sh/layers-dim" "${layers_json}"
 check "export.sh --layers flow --no-base --hidden hide runs" \
@@ -476,9 +476,9 @@ check "export.sh --lang en exports English endpoint tag (END)" \
 layers_dim_ok() { grep -q 'lv-context' "$1" && grep -q 'lv-dim' "$1" && grep -q '>端点</text>' "$1"; }
 layers_en_ok() { grep -q 'lv-context' "$1" && grep -q '>END</text>' "$1"; }
 layers_hide_ok() { grep -q 'lv-context' "$1" && ! grep -q 'data-n="idp"' "$1"; }
-check "Layer dim SVG includes lv-context, lv-dim, and 端点 tag" layers_dim_ok "${exp}/sh/layers-dim/webapp-layers.svg"
-check "Layer dim SVG with --lang en includes END tag" layers_en_ok "${exp}/sh/layers-en/webapp-layers.svg"
-check "Layer hide SVG omits hidden node (idp)" layers_hide_ok "${exp}/sh/layers-hide/webapp-layers.svg"
+check "Layer dim SVG includes lv-context, lv-dim, and 端点 tag" layers_dim_ok "${exp}/sh/layers-dim/webapp-layers.ja.svg"
+check "Layer dim SVG with --lang en includes END tag" layers_en_ok "${exp}/sh/layers-en/webapp-layers.ja.svg"
+check "Layer hide SVG omits hidden node (idp)" layers_hide_ok "${exp}/sh/layers-hide/webapp-layers.ja.svg"
 bad_layer_stops() {
   ! "${repo_dir}/scripts/export.sh" --layers nope --out "${exp}/bad-layer" "${layers_json}" 2>"${exp}/bad-layer.err" \
     && grep -q 'nope' "${exp}/bad-layer.err"
@@ -489,8 +489,8 @@ viewbox_of() { sed -n '/viewBox=/{s/.*viewBox="\([^"]*\)".*/\1/p;q;}' "$1"; }
 # Hidden nodes take no room: the hide view of flow is smaller than the dim view (which draws everything).
 hide_is_smaller() {
   local dim_box hide_box
-  dim_box=$(viewbox_of "${exp}/sh/layers-dim/webapp-layers.svg")
-  hide_box=$(viewbox_of "${exp}/sh/layers-hide/webapp-layers.svg")
+  dim_box=$(viewbox_of "${exp}/sh/layers-dim/webapp-layers.ja.svg")
+  hide_box=$(viewbox_of "${exp}/sh/layers-hide/webapp-layers.ja.svg")
   [[ -n ${dim_box} && -n ${hide_box} && ${dim_box} != "${hide_box}" ]] \
     && (($(cut -d' ' -f3 <<<"${hide_box}") * $(cut -d' ' -f4 <<<"${hide_box}") < $(cut -d' ' -f3 <<<"${dim_box}") * $(cut -d' ' -f4 <<<"${dim_box}")))
 }
@@ -634,8 +634,8 @@ if have pwsh; then
   check "export.ps1 -Layers flow -NoBase -Hidden dim runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
     -Out "${exp}/ps1/layers-dim" -Layers flow -NoBase -Hidden dim -Browser "${browser}" "${layers_json}"
   for ext in svg png; do
-    check "export.ps1 matches export.sh layer output (webapp-layers.${ext})" \
-      cmp -s "${exp}/sh/layers-dim/webapp-layers.${ext}" "${exp}/ps1/layers-dim/webapp-layers.${ext}"
+    check "export.ps1 matches export.sh layer output (webapp-layers.ja.${ext})" \
+      cmp -s "${exp}/sh/layers-dim/webapp-layers.ja.${ext}" "${exp}/ps1/layers-dim/webapp-layers.ja.${ext}"
   done
   check "export.ps1 -Legend runs" pwsh -NoProfile -NonInteractive -File "${repo_dir}/scripts/export.ps1" \
     -Out "${exp}/ps1/legend-on" -Legend -Browser "${browser}" "${expressive_json}"

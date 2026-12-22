@@ -635,8 +635,11 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 12 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['aws-iam', 'ecommerce-layers', 'gcp-vaultwarden', 'k8s-platform', 'label-column', 'matrix-gcp', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
+    eq('検査する図: examples の日英 24 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['aws-iam', 'aws-iam.ja', 'ecommerce-layers', 'ecommerce-layers.ja', 'gcp-vaultwarden', 'gcp-vaultwarden.ja',
+       'k8s-platform', 'k8s-platform.ja', 'label-column', 'matrix-gcp', 'matrix-gcp.ja', 'network-site', 'network-site.ja',
+       'webapp', 'webapp-after', 'webapp-after.ja', 'webapp-before', 'webapp-before.ja', 'webapp-layer-pos', 'webapp-layer-pos.ja',
+       'webapp-layers', 'webapp-layers.ja', 'webapp-steps', 'webapp-steps.ja', 'webapp.ja']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -783,13 +786,15 @@
     eq('Standalone mode starts without #load-error', document.getElementById('load-error'), null);
     eq('Standalone flag is true', STANDALONE, true);
     eq('App container is visible', document.getElementById('app').hidden, false);
-    eq('Default sample is webapp (9 nodes, 3 groups, 11 edges, no layers)',
-      [META.id, S.nodes.length, S.groups.length, S.edges.length, S.layers.length],
-      ['example-webapp', 9, 3, 11, 0]);
+    eq('Default sample is webapp in English (?lang=en: 9 nodes, 3 groups, 11 edges, no layers)',
+      [META.id, META.title, nodeById('user').label, S.nodes.length, S.groups.length, S.edges.length, S.layers.length],
+      ['example-webapp', 'Sample Web App', 'Browser', 9, 3, 11, 0]);
     ok('Default sample starts pre-routed orthogonally without node penetration',
       S.edges.some(e => e.pts && e.pts.length > 0) && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0,
       JSON.stringify(checkOrthoAndNoPen(S)));
-    eq('The page carries only the default sample, and no bundle of samples', [SAMPLES.filter(s => s.data).map(s => s.id), BUNDLED], [['webapp'], null]);
+    eq('The page carries only the default sample (in EN and JA), and no bundle of samples',
+      [SAMPLES.filter(s => s.data).map(s => [s.id, Object.keys(s.data).sort()]), BUNDLED],
+      [[['webapp', ['en', 'ja']]], null]);
     // The other samples come from GitHub: here a fake fetch serves examples/*.json (window.__examples, put in by test.sh).
     const RAWS = 'https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/', fetched = [];
     window.fetch = (url, opt) => {
@@ -797,6 +802,14 @@
       const ex = url.startsWith(RAWS) && (window.__examples || {})[url.slice(RAWS.length).replace(/\.json$/, '')];
       return Promise.resolve(ex ? new Response(JSON.stringify(ex), { status: 200 }) : new Response('404: Not Found', { status: 404 }));
     };
+    setLang('ja');
+    eq('Switching LANG on the unedited default sample swaps immediately to Japanese with zero network calls',
+      [META.title, nodeById('user').label, document.getElementById('notice').hidden, fetched.length],
+      ['架空の Web アプリ', 'ブラウザ', true, 0]);
+    setLang('en');
+    eq('Switching LANG back to English restores the English default sample with zero network calls',
+      [META.title, nodeById('user').label, document.getElementById('notice').hidden, fetched.length],
+      ['Sample Web App', 'Browser', true, 0]);
     const selSample = document.getElementById('sSample');
     const pick = async id => { selSample.value = id; selSample.dispatchEvent(new Event('change')); await sampleLoad; };
     await pick('ecommerce-layers');
@@ -2250,20 +2263,30 @@
     esc(); esc();
 
     // 10. The sample in the page and the bundle of a built HTML equal examples/*.json; the e-commerce sample carries a text
-    //     and an HTML description
-    eq('ページに入っている見本 (webapp) は examples/webapp.json と同じ', SAMPLES.filter(s => s.data).map(s => [s.id, JSON.stringify(canon(s.data)) === JSON.stringify(canon((window.__examples || {})[s.id]))]), [['webapp', true]]);
-    eq('見本の一覧は examples/*.json の名前と同じ', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
+    //     and an HTML description in both English and Japanese
+    eq('ページに入っている見本 (webapp) は日英とも examples/webapp*.json と同じ',
+      SAMPLES.filter(s => s.data).map(s => [
+        s.id,
+        JSON.stringify(canon(s.data.en)) === JSON.stringify(canon((window.__examples || {})[s.id])),
+        JSON.stringify(canon(s.data.ja)) === JSON.stringify(canon((window.__examples || {})[s.id + '.ja'])),
+      ]),
+      [['webapp', true, true]]);
+    eq('見本の一覧は examples/*.json の日英ペア (24 件) と一致する',
+      SAMPLES.flatMap(s => [s.id, s.id + '.ja']).sort(),
+      Object.keys(window.__examples || {}).sort());
     eq('作った HTML には examples/*.json が全部そのまま、ファイル名のバイト順に入る', Object.keys(BUNDLED || {}).map(k => [k, JSON.stringify(BUNDLED[k]) === JSON.stringify((window.__examples || {})[k])]),
       Object.keys(window.__examples || {}).map(k => k + '.json').sort().map(f => [f.slice(0, -5), true]));
-    const ec = window.__examples['ecommerce-layers'].nodes, ecN = id => ec.find(x => x.id === id);
-    eq('EC の見本 (ecommerce-layers) にテキストと HTML の説明がある', [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
-    eq('見本の HTML の説明もそのまま枠に入る (抜く物が無い)', tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead()}</head><body>${ecN('order').detail}</body></html>`, 'text/html')), 0);
-    const pay = ecN('pay');
-    eq('EC の見本に、スクリプトを使う HTML の説明が 1 つある (Payment API)', [pay.detailFormat, ec.filter(x => x.detailFormat === 'html' && detailHasScripts(x.detail)).map(x => x.id)], ['html', ['pay']]);
-    eq('見本のスクリプトの説明も、許したときはそのまま枠に入る (抜く物が無い)',
-      tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead(true)}</head><body>${pay.detail}</body></html>`, 'text/html'), true), 0);
-    eq('見本の HTML の説明のリンクは、新しいタブで開く形で書いてある', [...new DOMParser().parseFromString(ecN('order').detail + pay.detail, 'text/html').querySelectorAll('a')].map(a => [a.target, a.rel]),
-      [['_blank', 'noopener noreferrer'], ['_blank', 'noopener noreferrer']]);
+    for (const ecKey of ['ecommerce-layers', 'ecommerce-layers.ja']) {
+      const ec = window.__examples[ecKey].nodes, ecN = id => ec.find(x => x.id === id);
+      eq(`${ecKey}: EC の見本にテキストと HTML の説明がある`, [ecN('gw').detailFormat, !!ecN('gw').detail, ecN('order').detailFormat, !!ecN('order').detail], ['text', true, 'html', true]);
+      eq(`${ecKey}: 見本の HTML の説明もそのまま枠に入る (抜く物が無い)`, tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead()}</head><body>${ecN('order').detail}</body></html>`, 'text/html')), 0);
+      const pay = ecN('pay');
+      eq(`${ecKey}: EC の見本に、スクリプトを使う HTML の説明が 1 つある (Payment API)`, [pay.detailFormat, ec.filter(x => x.detailFormat === 'html' && detailHasScripts(x.detail)).map(x => x.id)], ['html', ['pay']]);
+      eq(`${ecKey}: 見本のスクリプトの説明も、許したときはそのまま枠に入る (抜く物が無い)`,
+        tameDetailDoc(new DOMParser().parseFromString(`<!doctype html><html><head>${detailHead(true)}</head><body>${pay.detail}</body></html>`, 'text/html'), true), 0);
+      eq(`${ecKey}: 見本の HTML の説明のリンクは、新しいタブで開く形で書いてある`, [...new DOMParser().parseFromString(ecN('order').detail + pay.detail, 'text/html').querySelectorAll('a')].map(a => [a.target, a.rel]),
+        [['_blank', 'noopener noreferrer'], ['_blank', 'noopener noreferrer']]);
+    }
 
     // 11. Where localStorage is blocked, a permission lasts while the page is open (the diagram is json-allows from 9)
     const st = Storage.prototype, saved = [st.getItem, st.setItem, st.removeItem];
@@ -2843,11 +2866,16 @@
     eq('Opening the page asks nothing from the network', calls.length, 0);
     eq('The dropdown lists the samples, the default first', [...sel.options].map(o => o.value),
       ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site', 'aws-iam', 'gcp-vaultwarden', 'matrix-gcp', 'k8s-platform']);
-    eq('…which are the files of examples/', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
-    eq('Every sample starts with "editor" as Export JSON writes it, the one the page carries too',
-      [...Object.entries(window.__examples || {}), ['webapp (page)', SAMPLES[0].data]].filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
-    eq('The default is on screen and chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-webapp', 'webapp', false]);
-    eq('A copy opened as a file reads the main branch of this repository', [SAMPLE_SRC, sampleUrl('network-site')], ['pollenjp/pjpd/main', RAWS + 'network-site.json']);
+    eq('…which correspond to the EN and JA pairs of examples/', SAMPLES.flatMap(s => [s.id, s.id + '.ja']).sort(), Object.keys(window.__examples || {}).sort());
+    eq('Every sample starts with "editor" as Export JSON writes it, both EN and JA in the page too',
+      [...Object.entries(window.__examples || {}), ['webapp.en (page)', SAMPLES[0].data.en], ['webapp.ja (page)', SAMPLES[0].data.ja]]
+        .filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
+    eq('The Japanese default sample is on screen (?lang=ja) and chosen in the dropdown',
+      [META.id, META.title, nb('user').label, sel.value, sel.disabled],
+      ['example-webapp', '架空の Web アプリ', 'ブラウザ', 'webapp', false]);
+    eq('A copy opened as a file reads the language-matched file from the main branch of this repository',
+      [SAMPLE_SRC, sampleUrl('network-site'), sampleUrl('network-site', 'en'), sampleUrl('network-site', 'ja')],
+      ['pollenjp/pjpd/main', RAWS + 'network-site.ja.json', RAWS + 'network-site.json', RAWS + 'network-site.ja.json']);
     eq('The dropdown says where the samples come from', sel.title, I18N.ja.sampleTip);
 
     const loading = pick('network-site');
@@ -2857,7 +2885,7 @@
     await loading;
     eq('The sample opens as a new diagram once it arrives', [META.id, S.nodes.length, S.groups.length, S.layers.map(l => l.id), sel.value, sel.disabled, sel.options[0].textContent],
       ['example-network-site', 15, 4, ['wire', 'vpn'], 'network-site', false, T('samplePlaceholder')]);
-    eq('The request carries no credentials and no referrer', [calls[0].url, calls[0].opt.credentials, calls[0].opt.referrerPolicy], [RAWS + 'network-site.json', 'omit', 'no-referrer']);
+    eq('The request carries no credentials and no referrer', [calls[0].url, calls[0].opt.credentials, calls[0].opt.referrerPolicy], [RAWS + 'network-site.ja.json', 'omit', 'no-referrer']);
     ok('The network sample is a tree from top to bottom, routed from bottoms to tops',
       S.direction === 'tb' && S.edges.every(e => below(nb(e.from), nb(e.to))) && S.edges.every(e => e.pts && e.pts.length ? e.pts[0].y > nb(e.from).y + nb(e.from).h - 1 : true)
       && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0, JSON.stringify(checkOrthoAndNoPen(S)));
@@ -2867,18 +2895,18 @@
     eq('A sample read once opens again from the copy', [META.id, calls.length], ['example-network-site', 1]);
 
     // Offline, and a file that is not there: the error says why, and the diagram on screen stays
-    files[RAWS + 'webapp-layers.json'] = 'network';
+    files[RAWS + 'webapp-layers.ja.json'] = 'network';
     await pick('webapp-layers');
     const e1 = takeError() || '';
     ok('Without the network: the error names the sample, the address and where the samples come from',
-      e1.includes(T('sampleFail', sampleName(SAMPLES.find(x => x.id === 'webapp-layers'))).trim()) && e1.includes(T('ghNetwork', RAWS + 'webapp-layers.json')) && e1.includes(T('sampleHint').trim()), e1);
+      e1.includes(T('sampleFail', sampleName(SAMPLES.find(x => x.id === 'webapp-layers'))).trim()) && e1.includes(T('ghNetwork', RAWS + 'webapp-layers.ja.json')) && e1.includes(T('sampleHint').trim()), e1);
     eq('…and the diagram on screen stays, chosen in the dropdown', [META.id, sel.value, sel.disabled], ['example-network-site', 'network-site', false]);
-    delete files[RAWS + 'webapp-steps.json'];
+    delete files[RAWS + 'webapp-steps.ja.json'];
     await pick('webapp-steps');
     const e2 = takeError() || '';
-    ok('A file that GitHub does not have answers 404', e2.includes(T('ghNotFound', RAWS + 'webapp-steps.json')), e2);
+    ok('A file that GitHub does not have answers 404', e2.includes(T('ghNotFound', RAWS + 'webapp-steps.ja.json')), e2);
     eq('…and the diagram on screen stays', META.id, 'example-network-site');
-    files[RAWS + 'webapp-layers.json'] = JSON.stringify(window.__examples['webapp-layers']);
+    files[RAWS + 'webapp-layers.ja.json'] = JSON.stringify(window.__examples['webapp-layers.ja']);
     await pick('webapp-layers');
     eq('Back online, the sample opens', [META.id, errDlg().open], ['example-webapp-layers', false]);
     for (const [sid, eid, prov, minKeys] of [
@@ -2895,9 +2923,15 @@
         && document.querySelectorAll('#cv g.node image.nicon').length === S.nodes.length,
         JSON.stringify({ id: META.id, nKeys, gKeys, ortho: checkOrthoAndNoPen(S) }));
     }
-    eq('Every request went to examples/ of this repository on raw.githubusercontent.com', calls.filter(c => !c.url.startsWith(RAWS)).map(c => c.url), []);
 
+    // Auto-follow on LANG switch while viewing an unedited sample (preserving step/view), cache reuse, offline safety,
+    // and non-destructive protection when edited or viewing external JSON.
+    goStep(2);
     setLang('en');
+    await sampleLoad;
+    eq('Switching LANG to EN on an unedited sample fetches and opens its English pair while preserving step position',
+      [META.id, META.title, stepView.cur, sel.value, calls[calls.length - 1].url],
+      ['example-k8s-platform', 'Sample Kubernetes App Platform (Web/API, Async Workers, Stateful DB, RBAC & NetworkPolicy)', 2, 'k8s-platform', RAWS + 'k8s-platform.json']);
     eq('The names of the samples follow the language', [...sel.options].slice(-5).map(o => o.textContent), [
       'Site Network (Tree Layout)',
       'AWS Account and IAM Permissions (Nested Boundaries)',
@@ -2908,6 +2942,69 @@
     ok('The LOCAL ONLY tooltip says that choosing a sample reads a file from GitHub (en and ja)',
       I18N.en.safeBody.includes('choose a sample') && I18N.en.safeBody.includes('raw.githubusercontent.com') && I18N.ja.safeBody.includes('見本を選んだとき') && I18N.ja.safeBody.includes('raw.githubusercontent.com'),
       I18N.en.safeBody);
+    const callsBeforeCachedToggle = calls.length;
+    setLang('ja');
+    await sampleLoad;
+    eq('Switching LANG back to JA swaps synchronously from cache without extra network requests',
+      [META.title, stepView.cur, calls.length],
+      ['架空の Kubernetes アプリ基盤 (Web/API・非同期 Worker・Stateful DB・RBAC / NetworkPolicy)', 2, callsBeforeCachedToggle]);
+
+    // Network failure during LANG auto-follow leaves the current diagram intact without breaking or popping an error modal
+    await pick('webapp-layers');
+    files[RAWS + 'webapp-layers.json'] = 'network';
+    setLang('en');
+    await sampleLoad;
+    eq('Offline failure on LANG auto-follow preserves the current diagram untouched',
+      [META.id, META.title, S.nodes.length, errDlg().open, sel.value],
+      ['example-webapp-layers', '架空の Web アプリ (レイヤー見本)', 10, false, 'webapp-layers']);
+    files[RAWS + 'webapp-layers.json'] = JSON.stringify(window.__examples['webapp-layers']);
+    setLang('ja');
+    setLang('en');
+    await sampleLoad;
+    eq('Once back online, LANG auto-follow swaps to the English sample',
+      [META.title, nb('user').label, sel.value],
+      ['Sample Web App (With Layers)', 'Browser', 'webapp-layers']);
+
+    // Editing a single node protects the diagram from being overwritten on LANG switch
+    push();
+    nb('api').label = 'Edited API Node';
+    renderAll();
+    const callsBeforeEditedToggle = calls.length;
+    setLang('ja');
+    await sampleLoad;
+    eq('Once edited, switching LANG updates UI chrome only and never overwrites user edits',
+      [LANG, nb('api').label, META.title, sel.value, calls.length],
+      ['ja', 'Edited API Node', 'Sample Web App (With Layers)', 'webapp-layers', callsBeforeEditedToggle]);
+
+    // Untouched auto-save of the default sample in the other language does not trigger a false stale notice on reload,
+    // while actual user edits are preserved and flagged normally.
+    await pick('webapp');
+    setLang('ja');
+    const rawEnInit = sampleInitialState(SAMPLES[0].data.en, true);
+    const enBase = fingerprint(JSON.stringify(rawEnInit));
+    const enInit = withLayers(rawEnInit);
+    localStorage.setItem('pjpd:example-webapp', JSON.stringify({ v: 2, base: enBase, state: enInit }));
+    STANDALONE = true;
+    loadSavedState();
+    eq('Untouched EN auto-save in localStorage is recognized on JA standalone startup without stale mismatch',
+      [savedBase === BASE, nb('user').label], [true, 'ブラウザ']);
+    const enEdited = clone(enInit);
+    enEdited.nodes[0].label = 'Saved User Edit';
+    localStorage.setItem('pjpd:example-webapp', JSON.stringify({ v: 2, base: enBase, state: enEdited }));
+    loadSavedState();
+    eq('Genuine user edits in the other language remain preserved with their original base',
+      [savedBase === enBase, savedBase !== BASE, nb('user').label], [true, true, 'Saved User Edit']);
+    await pick('webapp');
+
+    // External JSON is also never replaced on LANG switch
+    loadDocument({ id: 'ext-custom', title: 'External Custom Diagram', nodes: [{ id: 'x', label: 'Keep Me', kind: 'service', x: 0, y: 0 }] }, { mode: 'new', restoreSaved: false });
+    setLang('en');
+    await sampleLoad;
+    eq('External JSON is never replaced on LANG switch',
+      [META.id, META.title, nb('x').label, sel.value, calls.length],
+      ['ext-custom', 'External Custom Diagram', 'Keep Me', '', callsBeforeEditedToggle]);
+
+    eq('Every request went to examples/ of this repository on raw.githubusercontent.com', calls.filter(c => !c.url.startsWith(RAWS)).map(c => c.url), []);
     setLang('ja');
     eq('No native alert', alerts(), []);
   }
@@ -2916,10 +3013,16 @@
   // fake fetch as samples.
   async function samplesStamped() {
     const SRC = 'example/fork/0123456789abcdef0123456789abcdef01234567', RAWS = 'https://raw.githubusercontent.com/' + SRC + '/examples/';
-    eq('The deployed page reads the samples of its own commit', [SAMPLE_SRC, sampleUrl('webapp-layers')], [SRC, RAWS + 'webapp-layers.json']);
+    eq('The deployed page reads the language-matched samples of its own commit',
+      [SAMPLE_SRC, sampleUrl('webapp-layers'), sampleUrl('webapp-layers', 'en')],
+      [SRC, RAWS + 'webapp-layers.ja.json', RAWS + 'webapp-layers.json']);
     const sel = document.getElementById('sSample');
     sel.value = 'webapp-layers'; sel.dispatchEvent(new Event('change')); await sampleLoad;
-    eq('…and opens them from there', [META.id, window.__fetches.map(c => c.url)], ['example-webapp-layers', [RAWS + 'webapp-layers.json']]);
+    eq('…and opens the JA sample from there', [META.id, META.title, window.__fetches.map(c => c.url)],
+      ['example-webapp-layers', '架空の Web アプリ (レイヤー見本)', [RAWS + 'webapp-layers.ja.json']]);
+    setLang('en'); await sampleLoad;
+    eq('…and auto-follows LANG to the EN sample at the same stamped commit', [META.title, window.__fetches.map(c => c.url)],
+      ['Sample Web App (With Layers)', [RAWS + 'webapp-layers.ja.json', RAWS + 'webapp-layers.json']]);
   }
 
   // An HTML built by scripts/build.sh (examples/webapp-layers.json): it carries every sample (window.__examples holds
@@ -2932,10 +3035,20 @@
       Object.keys(ex).map(k => k + '.json').sort().map(f => [f.slice(0, -5), true]));
     eq('The dropdown says that the samples are in this HTML', sel.title, T('sampleTipBundled'));
     sel.value = 'network-site'; sel.dispatchEvent(new Event('change'));
-    eq('A sample opens at once, without the network', [META.id, sel.disabled, calls], ['example-network-site', false, []]);
+    eq('A sample opens at once in the active language, without the network',
+      [META.id, META.title, sel.disabled, calls],
+      ['example-network-site', '架空の拠点のネットワーク (木の形)', false, []]);
     await sampleLoad;
     eq('…as a tree from top to bottom, routed', [S.direction, S.edges.some(e => e.pts && e.pts.length), sel.value], ['tb', true, 'network-site']);
-    delete BUNDLED['webapp-after'];
+    setLang('en');
+    eq('In a built HTML, switching LANG on an unedited sample swaps immediately offline',
+      [META.title, nodeById('inet').label, sel.value, calls],
+      ['Sample Site Network (Tree Layout)', 'Internet', 'network-site', []]);
+    setLang('ja');
+    eq('Switching LANG back to JA swaps immediately back to the bundled Japanese sample',
+      [META.title, nodeById('inet').label, sel.value, calls],
+      ['架空の拠点のネットワーク (木の形)', 'インターネット', 'network-site', []]);
+    delete BUNDLED['webapp-after.ja'];
     sel.value = 'webapp-after'; sel.dispatchEvent(new Event('change')); await sampleLoad;
     const e1 = takeError() || '';
     ok('A sample that the HTML does not carry says so, without the network', e1.includes(T('sampleNotBundled', sampleName(SAMPLES.find(x => x.id === 'webapp-after')))) && !e1.includes(T('sampleHint').trim()) && calls.length === 0, e1);

@@ -2,20 +2,20 @@
 
 日本語版は [json-format.ja.md](json-format.ja.md) にあります。
 
-Examples live in [`examples/`](../examples/):
-- `ecommerce-layers.json` — 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges)
-- `webapp-layers.json` — 3-layer Web App
-- `webapp.json` — Basic Web App (`layout: "lr"`)
-- `webapp-before.json` / `webapp-after.json` — Before/after pair with fixed coordinates (`layout: "keep"`)
-- `webapp-steps.json` — One photo upload walked through in 6 steps (`steps`)
-- `webapp-layer-pos.json` — A diagram with positions of its own for when the layer "非同期の処理" (background jobs) is shown alone (`layerPos`)
-- `network-site.json` — The network of a site laid out as a tree (`layout: "tree"`, `roots`), with VLANs as groups and the physical wiring and what a VPN reaches as layers
-- `aws-iam.json` — A fictional AWS account: account › region › VPC › availability zone › subnet as nested groups of kinds (`parent`, `groupKinds`), IAM trust, allow and deny as kinds of lines and layers, IAM policies as code descriptions, and the steps from AssumeRole to reading S3
-- `gcp-vaultwarden.json` — A fictional self-hosted Vaultwarden architecture on Google Cloud in a compact 2D layout (`layout: "keep"`), with nested project / region / VPC boundaries, monthly cost badges, an HTML cost breakdown table, walkthrough steps, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
-- `matrix-gcp.json` — A fictional self-hosted Matrix (Tuwunel) architecture on Google Cloud in a compact 2D layout, with OIDC login, mobile push notification paths, IAP SSH, monthly cost estimates, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
-- `k8s-platform.json` — A fictional Kubernetes application platform (`Cluster › Namespace / Control Plane`) in a compact 2D layout, with Ingress, API + HPA, async queue workers + CronJob, PostgreSQL StatefulSet + PVC, least-privilege RBAC, default-deny NetworkPolicy, YAML `code` descriptions, MIT fallback SVGs and `k8s/*` `iconKey` identifiers
+Bilingual examples live in [`examples/`](../examples/) — each sample has an English `<id>.json` and a Japanese `<id>.ja.json` (24 files total):
+- `ecommerce-layers.json` / `ecommerce-layers.ja.json` — 4-layer E-Commerce Platform (13 nodes, 4 groups, 21 edges)
+- `webapp-layers.json` / `webapp-layers.ja.json` — 3-layer Web App
+- `webapp.json` / `webapp.ja.json` — Basic Web App (`layout: "lr"`)
+- `webapp-before.json` & `webapp-after.json` (and `.ja.json`) — Before/after pair with fixed coordinates (`layout: "keep"`)
+- `webapp-steps.json` / `webapp-steps.ja.json` — One photo upload walked through in 6 steps (`steps`)
+- `webapp-layer-pos.json` / `webapp-layer-pos.ja.json` — A diagram with positions of its own for when the layer "Async Jobs" (`jobs`) is shown alone (`layerPos`)
+- `network-site.json` / `network-site.ja.json` — The network of a site laid out as a tree (`layout: "tree"`, `roots`), with VLANs as groups and the physical wiring and what a VPN reaches as layers
+- `aws-iam.json` / `aws-iam.ja.json` — A fictional AWS account: account › region › VPC › availability zone › subnet as nested groups of kinds (`parent`, `groupKinds`), IAM trust, allow and deny as kinds of lines and layers, IAM policies as code descriptions, and the steps from AssumeRole to reading S3
+- `gcp-vaultwarden.json` / `gcp-vaultwarden.ja.json` — A fictional self-hosted Vaultwarden architecture on Google Cloud in a compact 2D layout (`layout: "keep"`), with nested project / region / VPC boundaries, monthly cost badges, an HTML cost breakdown table, walkthrough steps, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
+- `matrix-gcp.json` / `matrix-gcp.ja.json` — A fictional self-hosted Matrix (Tuwunel) architecture on Google Cloud in a compact 2D layout, with OIDC login, mobile push notification paths, IAP SSH, monthly cost estimates, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
+- `k8s-platform.json` / `k8s-platform.ja.json` — A fictional Kubernetes application platform (`Cluster › Namespace / Control Plane`) in a compact 2D layout, with Ingress, API + HPA, async queue workers + CronJob, PostgreSQL StatefulSet + PVC, least-privilege RBAC, default-deny NetworkPolicy, YAML `code` descriptions, MIT fallback SVGs and `k8s/*` `iconKey` identifiers
 
-The **Samples** dropdown of the editor lists them all: the page carries `webapp.json` and reads the others from GitHub when chosen (see the [README](../README.md#samples)).
+The **Samples** dropdown of the editor lists them all: the page carries `webapp.json` and `webapp.ja.json` and reads the language-matched file of the others from GitHub when chosen (see the [README](../README.md#samples)).
 
 ```json
 {
