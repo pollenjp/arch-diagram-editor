@@ -5,6 +5,8 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use crate::config::portable_file_name;
+
 /// Maximum prefix bytes inspected when classifying a plain `.json` file.
 pub const MAX_INSPECT_BYTES: usize = 16 * 1024;
 
@@ -34,7 +36,7 @@ impl FileKind {
 
 /// Returns `true` if `path` ends with `.pjpdjson` or `.pjpd.json` (ASCII case-insensitive).
 pub fn is_pjpd_extension(path: &Path) -> bool {
-    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+    let Some(name) = portable_file_name(path) else {
         return false;
     };
     let lower = name.to_ascii_lowercase();
@@ -43,7 +45,7 @@ pub fn is_pjpd_extension(path: &Path) -> bool {
 
 /// Returns `true` if `path` ends with `.json` (ASCII case-insensitive).
 pub fn is_json_extension(path: &Path) -> bool {
-    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+    let Some(name) = portable_file_name(path) else {
         return false;
     };
     name.to_ascii_lowercase().ends_with(".json")

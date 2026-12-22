@@ -87,10 +87,25 @@ pub fn save_config(path: &Path, cfg: &DispatcherConfig) -> io::Result<()> {
     fs::write(path, json)
 }
 
+/// Extracts the final path segment treating both `/` and `\` as path separators
+/// so Windows paths stored in config are handled identically on Linux and Windows.
+pub fn portable_file_name(path: &Path) -> Option<&str> {
+    let raw = path.to_str()?;
+    let trimmed = raw.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return None;
+    }
+    let last = trimmed.rsplit(['/', '\\']).next()?;
+    if last.is_empty() || (last.len() == 2 && last.ends_with(':')) {
+        return None;
+    }
+    Some(last)
+}
+
 /// Returns `true` if `candidate` appears to refer to `pjpd-open` itself,
 /// preventing an infinite dispatcher spawn loop.
 pub fn is_self_dispatcher(candidate: &Path, self_exe: Option<&Path>) -> bool {
-    if let Some(file_name) = candidate.file_name().and_then(|s| s.to_str()) {
+    if let Some(file_name) = portable_file_name(candidate) {
         let lower = file_name.to_ascii_lowercase();
         if lower == "pjpd-open.exe" || lower == "pjpd-open" {
             return true;
@@ -108,9 +123,7 @@ pub fn is_self_dispatcher(candidate: &Path, self_exe: Option<&Path>) -> bool {
 /// Returns `true` if `candidate` is Windows' built-in `OpenWith.exe` picker stub
 /// (returned by `AssocQueryStringW` when `.json` has no default editor assigned).
 pub fn is_windows_open_with_stub(candidate: &Path) -> bool {
-    candidate
-        .file_name()
-        .and_then(|s| s.to_str())
+    portable_file_name(candidate)
         .map(|n| n.eq_ignore_ascii_case("openwith.exe"))
         .unwrap_or(false)
 }
@@ -147,7 +160,7 @@ where
     }
     let tpl = parse_command_template(raw)?;
     let exe_path = Path::new(&tpl.executable);
-    if is_self_dispatcher(exe_path, self_exe) {
+    if is_self_dispatcher(exe_path, self_exe) || is_windows_open_with_stub(exe_path) {
         return None;
     }
     if !exists(exe_path) {
@@ -215,9 +228,36 @@ mod tests {
         assert!(command_is_open_with_stub(
             r#"C:\WINDOWS\system32\OpenWith.exe "%1""#
         ));
+        assert!(command_is_open_with_stub(
+            r#"/mnt/c/Windows/System32/OpenWith.exe "%1""#
+        ));
         assert!(!command_is_open_with_stub(
             r#""C:\Program Files\VS Code\Code.exe" "%1""#
         ));
+    }
+
+    #[test]
+    fn resolve_fallback_rejects_windows_open_with_stub() {
+        let cfg = DispatcherConfig {
+            fallback_command: Some(r#"C:\WINDOWS\system32\OpenWith.exe "%1""#.to_string()),
+            ..Default::default()
+        };
+        assert!(resolve_fallback(&cfg, None, |_| true).is_none());
+    }
+
+    #[test]
+    fn portable_file_name_handles_windows_and_posix_paths() {
+        assert_eq!(
+            portable_file_name(Path::new(r"C:\Program Files\pJPD\PJPD-OPEN.EXE")),
+            Some("PJPD-OPEN.EXE")
+        );
+        assert_eq!(
+            portable_file_name(Path::new("/usr/local/bin/pjpd-open")),
+            Some("pjpd-open")
+        );
+        assert_eq!(portable_file_name(Path::new(r"C:\")), None);
+        assert_eq!(portable_file_name(Path::new("/")), None);
+        assert_eq!(portable_file_name(Path::new("")), None);
     }
 
     #[test]
