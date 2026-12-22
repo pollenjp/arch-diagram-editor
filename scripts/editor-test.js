@@ -1802,7 +1802,7 @@
     const WANT = 'C:\\Users\\me\\Diagrams\\my diagram#1.json';
     const bar = document.getElementById('fileBar'), help = document.getElementById('fbHelp');
     eq('#file= shows the file bar with the path', [bar.hidden, document.getElementById('fbPath').textContent, document.getElementById('fbTitle').textContent], [false, WANT, T('fbTitle')]);
-    eq('#file= does not load anything by itself', META.id, SAMPLES[0].data.id);
+    eq('#file= does not load anything by itself', META.id, sampleDataOf(SAMPLES[0]).id);
     ok('Fragment is removed', hashGone(), location.href);
     eq('?lang= stays', location.search, '?lang=ja');
     const STEP = { win: 'fbStepWin', mac: 'fbStepMac', linux: 'fbStepLinux', other: 'fbStepOther' };
@@ -3656,9 +3656,9 @@
     ok('アイコンと凡例の入った画像を PNG にできる (canvas が汚れない)', typeof png === 'number' && png > 1000, png);
     loadDocument(Object.assign(clone(window.__expressive), { legend: false }), { mode: 'new', restoreSaved: false });
     eq('JSON の legend: false は既定で隠す。JSON を出すにも残る', [document.getElementById('legendBox').hidden, exportData().legend, legendOn()], [true, false, false]);
-    loadDocument(Object.assign(clone(SAMPLES[0].data), { legend: true }), { mode: 'new', restoreSaved: false });
+    loadDocument(Object.assign(clone(sampleDataOf(SAMPLES[0])), { legend: true }), { mode: 'new', restoreSaved: false });
     eq('線の種類を使わない図でも legend: true なら出す', [document.getElementById('legendBox').hidden, legendNames().slice(0, 2)], [false, ['利用者', '入口']]);
-    loadDocument(clone(SAMPLES[0].data), { mode: 'new', restoreSaved: false });
+    loadDocument(clone(sampleDataOf(SAMPLES[0])), { mode: 'new', restoreSaved: false });
     eq('線の種類を使わない図は既定で凡例を出さない (前の見た目のまま)', [document.getElementById('legendBox').hidden, bLegend.classList.contains('on')], [true, false]);
     setLang('en');
     eq('The button follows the language', [bLegend.textContent, legendClose.getAttribute('aria-label')], ['Legend', 'Hide the legend']);
@@ -4226,13 +4226,18 @@
   }
 
   const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, compareLegacy, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested, legacyStorage, iconPack };
+  // Keep a 1ms timer active while the suite runs so Chromium's --virtual-time-budget does not jump to expiry in a single
+  // idle step while awaiting non-network thread-pool tasks (File/Blob readers, CompressionStream/DecompressionStream, IDB).
+  const keepVirtualTime = setInterval(() => {}, 1);
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();
       await suites[window.ARCH_TEST]();
     } catch (e) {
       ok('No test runner exception', false, e && (e.stack || e));
+    } finally {
+      finish();
+      clearInterval(keepVirtualTime);
     }
-    finish();
   }, 300));
 })();

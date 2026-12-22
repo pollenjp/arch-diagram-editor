@@ -85,7 +85,7 @@ run_page() {
   dump=${work}/${suite_name}.dom.html
   url="file://${page}${query}"
   "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
-    --user-data-dir="${work}/profile-${suite_name}" --window-size="${size}" --virtual-time-budget=20000 \
+    --user-data-dir="${work}/profile-${suite_name}" --window-size="${size}" --virtual-time-budget=60000 \
     "${extra[@]}" --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
   result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
     | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
