@@ -76,6 +76,26 @@
     });
     return { nonOrtho, pen };
   };
+  const borderHugs = (st) => {
+    const hits = [];
+    st.edges.forEach(e => {
+      const a = st.nodes.find(n => n.id === e.from), b = st.nodes.find(n => n.id === e.to);
+      const poly = edgePoly(e, a, b, null);
+      for (let i = 0; i < poly.length - 1; i++) {
+        const p1 = poly[i], p2 = poly[i + 1], dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y);
+        const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x), y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
+        st.nodes.forEach(n => {
+          if (dx <= 0.5 && dy > 0.5 && (Math.abs(p1.x - n.x) <= 0.5 || Math.abs(p1.x - (n.x + n.w)) <= 0.5) && y1 > n.y + 0.5 && y0 < n.y + n.h - 0.5) {
+            hits.push(`${e.id} hugs ${Math.abs(p1.x - n.x) <= 0.5 ? 'L' : 'R'} of ${n.id} at x=${p1.x} y=${y0}..${y1}`);
+          }
+          if (dy <= 0.5 && dx > 0.5 && (Math.abs(p1.y - n.y) <= 0.5 || Math.abs(p1.y - (n.y + n.h)) <= 0.5) && x1 > n.x + 0.5 && x0 < n.x + n.w - 0.5) {
+            hits.push(`${e.id} hugs ${Math.abs(p1.y - n.y) <= 0.5 ? 'T' : 'B'} of ${n.id} at y=${p1.y} x=${x0}..${x1}`);
+          }
+        });
+      }
+    });
+    return hits;
+  };
   // The run to the arrowhead of edge e as drawn: the last straight piece from a bend into the box. null for a line that
   // has no bend before its end (a straight line, or the slanted line of an edge without bends).
   const headRun = (st, e) => {
@@ -353,6 +373,73 @@
     };
     autoRouteEdges(overlapSt);
     ok('重なったノード配置でも例外なく配線が完走する', overlapSt.edges[0].from === 'o1' && overlapSt.edges[0].to === 'o2');
+
+    // Tightly stacked vertical column (< 2 * BASE_PAD = 24px gap) must not collapse L/R padding to 0 and hug node sides
+    const tightVSt = {
+      groups: [],
+      nodes: [
+        { id: 's1', label: 'S1', sub: '', kind: 'service', x: 100, y: 60, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 's2', label: 'S2', sub: '', kind: 'service', x: 100, y: 130, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 's3', label: 'S3', sub: '', kind: 'service', x: 100, y: 200, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 's4', label: 'S4', sub: '', kind: 'service', x: 100, y: 270, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 't1', label: 'T1', sub: '', kind: 'service', x: 300, y: 60, w: 150, h: 56, status: 'keep', note: '' },
+        { id: 't2', label: 'T2', sub: '', kind: 'service', x: 300, y: 200, w: 150, h: 56, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'tv1', from: 's1', to: 't1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv2', from: 's2', to: 't1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv3', from: 's3', to: 't1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv4', from: 's4', to: 't1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv5', from: 's1', to: 't2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv6', from: 's2', to: 't2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'tv7', from: 's4', to: 't2', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(tightVSt);
+    eq('縦間隔 24px 未満の縦積みノード列で左右辺に接触・沿走しない', [checkOrthoAndNoPen(tightVSt), borderHugs(tightVSt)], [{ nonOrtho: 0, pen: 0 }, []]);
+
+    // Symmetric: tightly spaced horizontal row (< 24px gap) must not collapse T/B padding to 0 and hug top/bottom sides
+    const tightHSt = {
+      groups: [],
+      direction: 'tb',
+      nodes: [
+        { id: 'h1', label: 'H1', sub: '', kind: 'service', x: 60, y: 100, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'h2', label: 'H2', sub: '', kind: 'service', x: 234, y: 100, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'h3', label: 'H3', sub: '', kind: 'service', x: 408, y: 100, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'h4', label: 'H4', sub: '', kind: 'service', x: 582, y: 100, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'bot1', label: 'Bot1', sub: '', kind: 'service', x: 60, y: 196, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'bot2', label: 'Bot2', sub: '', kind: 'service', x: 408, y: 196, w: 160, h: 56, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'th1', from: 'h1', to: 'bot1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th2', from: 'h2', to: 'bot1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th3', from: 'h3', to: 'bot1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th4', from: 'h4', to: 'bot1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th5', from: 'h1', to: 'bot2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th6', from: 'h2', to: 'bot2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'th7', from: 'h4', to: 'bot2', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(tightHSt);
+    eq('横間隔 24px 未満の横並びノード列で上下辺に接触・沿走しない', [checkOrthoAndNoPen(tightHSt), borderHugs(tightHSt)], [{ nonOrtho: 0, pen: 0 }, []]);
+
+    // Zero-gap corner-aligned pair (gR === 0 with narrow vertical gap) must not collapse padding to 0 and hug sides
+    const cornerTouchSt = {
+      groups: [],
+      nodes: [
+        { id: 'c1', label: 'C1', sub: '', kind: 'service', x: 60, y: 60, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'c2', label: 'C2', sub: '', kind: 'service', x: 220, y: 130, w: 160, h: 56, status: 'keep', note: '' },
+        { id: 'ct1', label: 'CT1', sub: '', kind: 'service', x: 480, y: 60, w: 150, h: 56, status: 'keep', note: '' },
+        { id: 'ct2', label: 'CT2', sub: '', kind: 'service', x: 480, y: 170, w: 150, h: 56, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'ct_e1', from: 'c1', to: 'ct1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'ct_e2', from: 'c1', to: 'ct2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'ct_e3', from: 'c2', to: 'ct1', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(cornerTouchSt);
+    eq('角で X 端が揃い縦近接するペアでもノード辺に接触・沿走しない', [checkOrthoAndNoPen(cornerTouchSt), borderHugs(cornerTouchSt)], [{ nonOrtho: 0, pen: 0 }, []]);
 
     // Auto-route toggle ON
     esc();

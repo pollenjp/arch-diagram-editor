@@ -2319,21 +2319,21 @@ function routeEdges(st,sides){
       const ovX=Math.min(a.x+a.w,b.x+b.w)+BASE_PAD>Math.max(a.x,b.x)-BASE_PAD;
       if(ovY){
         const gR=b.x-(a.x+a.w), gL=a.x-(b.x+b.w);
-        if(gR<BASE_PAD*2+6&&gL<=0){
-          const p=gR<=0?0:gR<=4?Math.max(1,Math.floor(gR/2)):Math.max(2,Math.floor((gR-4)/2));
+        if(gR>0&&gR<BASE_PAD*2+6){
+          const p=gR<=4?Math.max(1,Math.floor(gR/2)):Math.max(2,Math.floor((gR-4)/2));
           if(p<pa.R)pa.R=p; if(p<pb.L)pb.L=p;
-        }else if(gL<BASE_PAD*2+6&&gR<=0){
-          const p=gL<=0?0:gL<=4?Math.max(1,Math.floor(gL/2)):Math.max(2,Math.floor((gL-4)/2));
+        }else if(gL>0&&gL<BASE_PAD*2+6){
+          const p=gL<=4?Math.max(1,Math.floor(gL/2)):Math.max(2,Math.floor((gL-4)/2));
           if(p<pa.L)pa.L=p; if(p<pb.R)pb.R=p;
         }
       }
       if(ovX){
         const gB=b.y-(a.y+a.h), gT=a.y-(b.y+b.h);
-        if(gB<BASE_PAD*2+6&&gT<=0){
-          const p=gB<=0?0:gB<=4?Math.max(1,Math.floor(gB/2)):Math.max(2,Math.floor((gB-4)/2));
+        if(gB>0&&gB<BASE_PAD*2+6){
+          const p=gB<=4?Math.max(1,Math.floor(gB/2)):Math.max(2,Math.floor((gB-4)/2));
           if(p<pa.B)pa.B=p; if(p<pb.T)pb.T=p;
-        }else if(gT<BASE_PAD*2+6&&gB<=0){
-          const p=gT<=0?0:gT<=4?Math.max(1,Math.floor(gT/2)):Math.max(2,Math.floor((gT-4)/2));
+        }else if(gT>0&&gT<BASE_PAD*2+6){
+          const p=gT<=4?Math.max(1,Math.floor(gT/2)):Math.max(2,Math.floor((gT-4)/2));
           if(p<pa.T)pa.T=p; if(p<pb.B)pb.B=p;
         }
       }
@@ -2467,10 +2467,10 @@ function routeEdges(st,sides){
     let room=Infinity;
     obs.forEach(r=>{
       if(r.id===n.id)return;
-      if(side==='L'&&pin.y>r.y0&&pin.y<r.y1&&r.x0<n.x)room=Math.min(room,n.x-r.x1);
-      else if(side==='R'&&pin.y>r.y0&&pin.y<r.y1&&r.x1>n.x+n.w)room=Math.min(room,r.x0-(n.x+n.w));
-      else if(side==='T'&&pin.x>r.x0&&pin.x<r.x1&&r.y0<n.y)room=Math.min(room,n.y-r.y1);
-      else if(side==='B'&&pin.x>r.x0&&pin.x<r.x1&&r.y1>n.y+n.h)room=Math.min(room,r.y0-(n.y+n.h));
+      if(side==='L'&&pin.y>r.y0&&pin.y<r.y1&&r.n.x<n.x)room=Math.min(room,n.x-r.x1);
+      else if(side==='R'&&pin.y>r.y0&&pin.y<r.y1&&r.n.x+r.n.w>n.x+n.w)room=Math.min(room,r.x0-(n.x+n.w));
+      else if(side==='T'&&pin.x>r.x0&&pin.x<r.x1&&r.n.y<n.y)room=Math.min(room,n.y-r.y1);
+      else if(side==='B'&&pin.x>r.x0&&pin.x<r.x1&&r.n.y+r.n.h>n.y+n.h)room=Math.min(room,r.y0-(n.y+n.h));
     });
     return room;
   }
