@@ -34,17 +34,14 @@ jobs:
           govulncheck ./...
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
-      - name: Go unit tests (UTF-8 BOM, example JSONs, and helper tools)
+      - name: Go unit tests (example JSONs and CLI packages)
         run: CGO_ENABLED=0 go test -v ./...
 
       - name: README animated SVGs match generator
         run: go tool make-readme-svgs --check
 
-      - name: ShellCheck
-        run: shellcheck -x scripts/*.sh
-
-      - name: Headless Chromium & CLI parity tests
-        run: ./scripts/test.sh
+      - name: Headless Chromium & CLI E2E tests
+        run: go tool test
 
   rust-core:
     name: Rust Core Tests (Linux)

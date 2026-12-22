@@ -1,4 +1,4 @@
-package main
+package detailclicks
 
 import (
 	"context"
@@ -28,7 +28,6 @@ func TestMakeDiagramAndServer(t *testing.T) {
 	}
 
 	client := &http.Client{}
-	// Normal opened page has no Allow-CSP-From header.
 	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/opened?from=link", port))
 	if err != nil {
 		t.Fatalf("GET /opened: %v", err)
@@ -45,7 +44,6 @@ func TestMakeDiagramAndServer(t *testing.T) {
 		t.Fatalf("unexpected Allow-CSP-From on /opened: %q", got)
 	}
 
-	// /moved-ok sets Allow-CSP-From: *.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/moved-ok", port), nil)
 	if err != nil {
 		t.Fatal(err)

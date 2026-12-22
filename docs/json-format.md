@@ -86,7 +86,7 @@ The **Samples** dropdown of the editor lists them all: the page carries `webapp.
   - `license` is the license of the editor, not of the diagram.
 - **Writing**
   - Export JSON (shown, copied or downloaded) always writes `editor` as the first key, with the values of the editor that writes it.
-  - `scripts/export.sh --align` and `--write-json` (`export.ps1 -Align` and `-WriteJson`) put it first in the JSON they write back, too.
+  - `go tool export --align` and `--write-json` put it first in the JSON they write back, too.
   - A JSON without `editor`, with other values in it or with it in another place is written back with it first even when nothing else changes, and a second run writes nothing.
 - **Reading**
   - The editor does not look at `editor`: a JSON reads the same with it, without it or with any other value in it.
@@ -484,8 +484,8 @@ The legend tells what the kinds of boxes and lines of a diagram mean.
 - **In images**
   - The legend goes below the drawing, at its right, and the image grows by it; `frame` stays the frame of the drawing.
   - Export Image has **Include the legend**, which starts as the legend on screen.
-  - `scripts/export.sh --legend` and `--no-legend` (`export.ps1 -Legend` and `-NoLegend`) draw it or leave it out; without either, as the diagram says.
-  - Images to compare (`--align`, `--compare`, `--gif`; `-Align`, `-Compare`) leave it out unless `--legend` asks for it, so that they keep the size of their frame (`--align` measures the drawing alone).
+  - `go tool export --legend` and `--no-legend` draw it or leave it out; without either, as the diagram says.
+  - Images to compare (`--align`, `--compare`, `--gif`) leave it out unless `--legend` asks for it, so that they keep the size of their frame (`--align` measures the drawing alone).
 - **Export JSON**
   - Writes `legend` when the JSON has it.
 
@@ -533,7 +533,7 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
   - A view of exactly one layer (only that chip selected in the layer bar, whether "Base" is on or off) is drawn with that layer's positions.
   - What has a `layerPos` for that layer sits there; everything else sits at its shared position (`x`, `y`, `w`, `h`, `pts`).
   - All layers, two or more layers together and "Base" alone are drawn with the shared positions (so that nodes placed for different layers do not land on each other).
-  - `scripts/export.sh` and `scripts/export.ps1` do the same: with exactly one layer in `--layers` (`-Layers`), they draw that layer's positions.
+  - `go tool export` does the same: with exactly one layer in `--layers`, it draws that layer's positions.
 - **Moving things in the editor**
   - Nodes, groups (their size too) and bends moved while one layer is shown alone go to that layer's `layerPos`; the shared positions stay as they are.
   - In such a view, **Auto-route**, **Auto** and the Layout buttons (**Layout L→R**, **Layout T→B**, **Layout Tree**) arrange only what the view shows (not what it dims or hides), into the layer's positions.
@@ -617,7 +617,7 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
   - Export JSON and Load JSON keep `steps` (written after `edges`), and so do the edits saved in this browser.
   - Export Diff lists added, removed and changed steps (title, text, nodes, edges, order) without quoting the text.
   - Export Image draws the highlighting of the current step as shown on screen.
-  - `scripts/export.sh` and `scripts/export.ps1` draw the whole diagram without step highlighting.
+  - `go tool export` draws the whole diagram without step highlighting.
 
 ## Kinds
 
@@ -635,7 +635,7 @@ Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db`
 Setting the same `frame` across before/after diagrams ensures identical coordinates land on identical pixels in SVG and PNG exports:
 
 - PNG dimensions are `round(w * scale)` × `round(h * scale)`.
-- `scripts/export.sh --align before.json after.json` computes the union bounding box across all inputs and writes the shared `frame` back to each JSON.
+- `go tool export --align before.json after.json` computes the union bounding box across all inputs and writes the shared `frame` back to each JSON.
 
 ## Validation
 

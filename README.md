@@ -28,7 +28,7 @@
 - **Legend** — A legend of the kinds of boundaries, boxes and lines, colored layers and status marks that the diagram shows sits in the bottom-right corner (**Legend** in the toolbar shows and hides it) and goes below exported images (`--legend`). It shows by default for diagrams that use edge kinds or group kinds, or as `"legend"` says; other diagrams look and export as before. See [Legend](docs/json-format.md#legend-legend).
 - **Interactive editing** — Drag nodes (5px snap) and groups (header moves contained nodes), marquee or Shift+click multi-select, connect edges (`E`), wrap groups (`G`), reconnect edge endpoints, add/remove bend points by double-clicking, duplicate (`Ctrl+D`), and undo (`Ctrl+Z`).
 - **Markdown Diff & clean SVG/PNG export** — Generate a structured Markdown summary of all changes against the initial diagram (**Export Diff**), or export crisp white-background SVG/PNG images (**Export Image**) with aligned coordinate frames for before/after comparisons.
-- **Bilingual UI & samples (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. While viewing an unedited sample, switching `EN ⇄ JA` automatically switches the diagram to the matching language version (once you edit the diagram or open your own JSON, your diagram and edits are preserved untouched). The before/after viewer (`compare.html`) written by `export.sh --compare` has the same menu.
+- **Bilingual UI & samples (English / Japanese)** — Automatically detects `?lang=en|ja`, saved preference, or browser language; switch anytime from the **LANG** menu (`LANG: EN ▾`) in the top-right corner. While viewing an unedited sample, switching `EN ⇄ JA` automatically switches the diagram to the matching language version (once you edit the diagram or open your own JSON, your diagram and edits are preserved untouched). The before/after viewer (`compare.html`) written by `go tool export --compare` has the same menu.
 - **Light / Dark theme** — Follows your OS color scheme by default (**System**), or switch anytime to **Light** or **Dark** from the theme menu next to **LANG** (or via `?theme=system|light|dark`). The choice is shared with `compare.html` via `localStorage`; exported SVG/PNG images always keep a clean white-background light palette.
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`) or at a file in a public GitHub repository (`#gh=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url) and [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository).
@@ -82,7 +82,7 @@ How it behaves:
 - A broken payload or invalid JSON shows the same error list as **Load JSON**, and the current diagram stays.
 - Errors appear in a dialog on the page: the text can be selected, **Copy** puts the whole message on the clipboard (if the browser refuses, the text is selected for `Ctrl+C`), and **Close** or `Esc` closes it.
 - Without `?lang=`, the language is detected as usual (saved preference, then browser language). Changing only the fragment of an open tab loads the new diagram too.
-- Local copies work the same way: `index.html` opened via `file://`, and HTML files built with `scripts/build.sh` / `build.ps1` (the received diagram replaces the embedded one in that tab; reload without the fragment to see the embedded one again).
+- Local copies work the same way: `index.html` opened via `file://`, and HTML files built with `go tool build` (the received diagram replaces the embedded one in that tab; reload without the fragment to see the embedded one again).
 
 Make a `#load=` URL:
 
@@ -156,7 +156,7 @@ The **Samples** dropdown opens the 12 bilingual diagrams of [`examples/`](exampl
 | --- | --- |
 | [GitHub Pages](https://pollenjp.github.io/pjpd/) | `https://raw.githubusercontent.com/pollenjp/pjpd/<commit>/examples/<id>[.ja].json`, at the commit the page was deployed from (so the list and the files always match) |
 | `index.html` of a clone, opened as a file (`file://`) | The same address at `main` |
-| An HTML file built with `scripts/build.sh` / `build.ps1` | Nowhere: the file carries every `examples/*.json` (all 24 EN/JA files), so the dropdown and `EN ⇄ JA` sample switching work without a network connection |
+| An HTML file built with `go tool build` | Nowhere: the file carries every `examples/*.json` (all 24 EN/JA files), so the dropdown and `EN ⇄ JA` sample switching work without a network connection |
 
 - Switching `LANG` (`EN ⇄ JA`) while viewing an **unedited** sample automatically swaps to that sample's English or Japanese file (preserving your active layer filter and walkthrough step). Once you edit the diagram or open your own JSON, switching `LANG` changes only the UI chrome and never overwrites your diagram.
 - While a sample is on its way, the dropdown is off and says **Loading sample…**; the diagram on screen stays until the sample arrives.
@@ -212,7 +212,7 @@ Minimal example:
 }
 ```
 
-`editor`, the first key, names the editor that opens the JSON, its repository and its license (the editor's license, not the diagram's), for whoever is handed only the JSON. The editor writes it first in every JSON it writes (**Export JSON**, and `export.sh --align` / `--write-json` below) and does not look at it when reading, so a JSON written by hand or by an agent should start with it too. See [Editor](docs/json-format.md#editor-editor).
+`editor`, the first key, names the editor that opens the JSON, its repository and its license (the editor's license, not the diagram's), for whoever is handed only the JSON. The editor writes it first in every JSON it writes (**Export JSON**, and `go tool export --align` / `--write-json` below) and does not look at it when reading, so a JSON written by hand or by an agent should start with it too. See [Editor](docs/json-format.md#editor-editor).
 
 `detail` is an optional description that opens when the node (or edge) is clicked: plain text by default, HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them), or code with `"detailFormat": "code"` (JSON shown indented and colored). `edgeKinds` and an edge's `kind` draw lines by kind (allow, deny, trust, …), `badges` and `icon` mark boxes, and `legend` shows a legend (see [Edge kinds](docs/json-format.md#edge-kinds-edgekinds)). `steps` is an optional walk through the diagram, one step at a time. Without coordinates, the nodes are laid out left to right; `"layout": "tb"` or `"layout": "tree"` lays them out top to bottom or as a tree instead (see [Layouts](docs/json-format.md#layouts)).
 
@@ -255,18 +255,13 @@ On Windows 10/11, after `pjpd register --json-dispatcher`, select **pJPD JSON Di
 
 ## Local CLI Tools (Optional)
 
-You can also embed a JSON diagram into a standalone HTML file or export SVG/PNG images headlessly from the command line.
+Pure Go (`CGO_ENABLED=0`) CLI tools run identically across Linux, macOS, and Windows via `go tool` (Go 1.24+; pinned in `mise.toml`).
 
 ### Build a standalone HTML file
 
 ```sh
-# Linux / macOS
-./scripts/build.sh examples/ecommerce-layers.json out.html
-```
-
-```powershell
-# Windows (PowerShell 5.1 / 7)
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-layers.json out.html
+# Linux / macOS / Windows
+go tool build examples/ecommerce-layers.json out.html
 ```
 
 The built file also carries every `examples/*.json` of the repository as its samples, so it never goes to the network for them.
@@ -274,33 +269,27 @@ The built file also carries every `examples/*.json` of the repository as its sam
 ### Headless SVG / PNG / Compare / GIF export
 
 ```sh
-# Export SVG and 2x PNG
-./scripts/export.sh --out dist examples/ecommerce-layers.json
+# Export SVG and 2x PNG (uses Chromium/Chrome on Linux & macOS, Microsoft Edge or Chrome on Windows)
+go tool export --out dist examples/ecommerce-layers.json
 
 # Export a specific layer with dimmed context endpoints
-./scripts/export.sh --layers flow --no-base --hidden dim --out dist examples/ecommerce-layers.json
+go tool export --layers flow --no-base --hidden dim --out dist examples/ecommerce-layers.json
 
 # Align before/after frames pixel-for-pixel and generate compare.html + compare.gif
-./scripts/export.sh --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
+go tool export --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
 
 # Auto-route before exporting and write the routed bends back into the diagram JSON (a second run rewrites nothing)
-./scripts/export.sh --route --write-json --out dist my-diagram.json
+go tool export --route --write-json --out dist my-diagram.json
 
 # One layer alone: drawn with that layer's positions, no room left for hidden nodes, bends written to layerPos
-./scripts/export.sh --layers jobs --hidden hide --route --write-json --out dist/jobs my-diagram.json
+go tool export --layers jobs --hidden hide --route --write-json --out dist/jobs my-diagram.json
 
 # Draw the legend below the image (--no-legend leaves it out)
-./scripts/export.sh --legend --out dist my-diagram.json
+go tool export --legend --out dist my-diagram.json
 ```
 
-```powershell
-# Windows (uses Edge or Chrome; byte-identical output to export.sh)
-powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Align -Compare -Out dist examples/webapp-before.json examples/webapp-after.json
-powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -Out dist my-diagram.json
-```
-
-- **`--route` (`-Route`)** — Applies the same routing as **Auto-route** in the exported view before drawing (`--align` measures the frame after it, too).
-- **`--write-json` (`-WriteJson`, together with `--route`)** — Writes the routed bends back into the diagram JSON.
+- **`--route`** — Applies the same routing as **Auto-route** in the exported view before drawing (`--align` measures the frame after it, too).
+- **`--write-json` (together with `--route`)** — Writes the routed bends back into the diagram JSON.
   - In a view of the shared positions they go to each edge's `pts`; in a view of one layer alone, to that layer's `layerPos.<id>.pts`.
   - The JSON is written only when something changed, and `<name>.html` next to it is rebuilt if there is one (as `--align` does with the frame).
   - Like `--align`, it rewrites the file with one line per top-level field and per array item.
@@ -309,18 +298,18 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
   - Routes also depend on how wide the edge labels are, so write the bends back from one environment (browser and fonts); the devShell in `nix/` pins the fonts.
 - **`editor`** — The JSON that `--align` or `--write-json` writes back starts with [`editor`](docs/json-format.md#editor-editor), as Export JSON does.
   - A JSON without it, or with another one, gets it once, even when nothing else changes.
-- **`--legend` / `--no-legend` (`-Legend` / `-NoLegend`)** — Draws the [legend](docs/json-format.md#legend-legend) below the image, or leaves it out.
+- **`--legend` / `--no-legend`** — Draws the [legend](docs/json-format.md#legend-legend) below the image, or leaves it out.
   - Without either, the image has a legend when the diagram says `"legend": true`, or else when it uses edge kinds or group kinds.
   - The image grows by the legend. Images to compare (`--align`, `--compare`, `--gif`) have none unless `--legend` asks for it, so that they keep the size of their frame.
 - **`--hidden hide`** — Hidden nodes, groups and edges take no room in the image.
   - With exactly one layer in `--layers`, the image is drawn with that layer's positions ([`layerPos`](docs/json-format.md#per-layer-positions-layerpos)) and group frames shrink to the nodes they show.
 
-If Chromium is not in `PATH` and [Nix](https://nixos.org/) is installed, `scripts/export.sh` and `scripts/test.sh` automatically enter the devShell in [`nix/`](nix/) (`nix develop path:./nix`).
+On Linux and macOS, if Chromium is not in `PATH` and [Nix](https://nixos.org/) is installed, `go tool export` and `go tool test` automatically enter the devShell in [`nix/`](nix/) (`nix develop path:./nix`).
 
 ## Development & Testing
 
 ```sh
-# Unit tests (PowerShell UTF-8 BOM, example JSON validation, and Go helper tools)
+# Unit tests (example JSON validation, placeholders, and Go CLI packages)
 CGO_ENABLED=0 go test -v ./...
 
 # Verify README animated SVGs match generator
@@ -333,8 +322,8 @@ golangci-lint run
 govulncheck ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
-# Full headless Chromium, CLI parity, and export test suite
-./scripts/test.sh
+# Full headless Chromium/Edge, security NetLog/CDP, and CLI export test suite
+go tool test
 
 # Rust desktop workspace (format, lint, tests, and release build on Windows)
 cargo fmt --manifest-path app/Cargo.toml --all --check

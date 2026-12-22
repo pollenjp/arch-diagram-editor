@@ -625,8 +625,8 @@ const I18N={
     sampleTip:'見本の図に切り替える (既定の見本は日英ともこのページに入っていて、ほかは UI の言語に合わせて GitHub のこの repo の examples/ から読む)',
     sampleTipBundled:'見本の図に切り替える (どれも日英ともこの HTML に入っている)',
     sampleFail:n=>`見本「${n}」を開けませんでした (今の図はそのままです):\n`,
-    sampleHint:'\n既定の見本は日英ともこのページに入っていて、ほかの見本は選んだときに UI の言語に合わせて GitHub (raw.githubusercontent.com) から読みます。ネットにつながらない所では、scripts/build.sh (build.ps1) で作った HTML を開くと、日英の見本も全部入っています。',
-    sampleNotBundled:n=>`この HTML には見本「${n}」が入っていません (scripts/build.sh で作ったときの examples/ に無かった)`,
+    sampleHint:'\n既定の見本は日英ともこのページに入っていて、ほかの見本は選んだときに UI の言語に合わせて GitHub (raw.githubusercontent.com) から読みます。ネットにつながらない所では、go tool build で作った HTML を開くと、日英の見本も全部入っています。',
+    sampleNotBundled:n=>`この HTML には見本「${n}」が入っていません (go tool build で作ったときの examples/ に無かった)`,
     samples:{
       'ecommerce-layers':'EC プラットフォーム (4 レイヤー)',
       'webapp-layers':'Web アプリ (レイヤー付き)',
@@ -900,8 +900,8 @@ const I18N={
     sampleTip:'Switch to a sample diagram (the default sample is in this page in English and Japanese; the others are read in the current language from examples/ of this repository on GitHub)',
     sampleTipBundled:'Switch to a sample diagram (all of them are in this HTML in both languages)',
     sampleFail:n=>`Could not open the sample "${n}" (the diagram on screen stays as it is):\n`,
-    sampleHint:'\nThis page carries the default sample in English and Japanese; the others are read in the current language from GitHub (raw.githubusercontent.com) when chosen. Without a network connection, open an HTML built by scripts/build.sh (build.ps1): it carries all the samples in both languages.',
-    sampleNotBundled:n=>`This HTML does not carry the sample "${n}" (examples/ did not have it when scripts/build.sh built it)`,
+    sampleHint:'\nThis page carries the default sample in English and Japanese; the others are read in the current language from GitHub (raw.githubusercontent.com) when chosen. Without a network connection, open an HTML built by go tool build: it carries all the samples in both languages.',
+    sampleNotBundled:n=>`This HTML does not carry the sample "${n}" (examples/ did not have it when go tool build built it)`,
     samples:{
       'ecommerce-layers':'E-Commerce Platform (4 Layers)',
       'webapp-layers':'Web App (With Layers)',
@@ -1151,7 +1151,7 @@ const hasJapanese=obj=>/[\u3040-\u30ff\u3400-\u9fff]/.test(JSON.stringify(obj||'
 // ---- The editor in the diagram JSON ("editor") ----
 // Every diagram JSON this editor writes starts with "editor": the editor that opens it, where it lives and its license (the
 // editor's, not the diagram's), for whoever is handed only the JSON. Export JSON (shown, copied, downloaded) writes it, and
-// so do scripts/export.sh and export.ps1 when they write a diagram back (--align, --write-json). Reading never looks at it:
+// so does go tool export when it writes a diagram back (--align, --write-json). Reading never looks at it:
 // a diagram reads the same with or without it, whatever it holds, and what it held is not written back.
 const EDITOR=Object.freeze({name:'pJPD',url:'https://github.com/pollenjp/pjpd',license:'MIT'});
 // d (a diagram JSON object) with this editor's "editor" as its first key, in place of any "editor" it had.
@@ -1160,7 +1160,7 @@ function withEditor(d){return Object.fromEntries([['editor',{...EDITOR}],...Obje
 // ---- Samples (the "Samples" dropdown) ----
 // Each sample has an English file (examples/<id>.json) and a Japanese file (examples/<id>.ja.json). The page carries the
 // default sample ("webapp") in both languages (identical to examples/webapp.json and examples/webapp.ja.json) so that it
-// opens immediately in LANG without going to the network. An HTML built by scripts/build.sh (build.ps1) carries every
+// opens immediately in LANG without going to the network. An HTML built by go tool build carries every
 // examples/*.json (<script id="sample-data">, keys "<id>" and "<id>.ja") and never goes to the network for samples; the page
 // itself (GitHub Pages, a clone opened as a file) reads the language-matched file from GitHub the way #gh= does (SAMPLE_SRC,
 // sampleUrl).
@@ -1256,7 +1256,7 @@ const SAMPLES=[
 ];
 
 // ---- Diagram data & schema ----
-// Diagram JSON can be embedded into <script id="diagram-data"> via scripts/build.sh (build.ps1),
+// Diagram JSON can be embedded into <script id="diagram-data"> via go tool build,
 // or loaded directly in the browser when opened standalone (e.g. GitHub Pages).
 const DEFAULT_KINDS={
   actor:{color:'#ffffff',dark:'#1e2734'},
@@ -1298,7 +1298,7 @@ let txtCtx=null;
 const txtCache=new Map();
 
 let STANDALONE=false;
-// The samples an HTML built by scripts/build.sh carries ({"<id>": <EN>, "<id>.ja": <JA>} from examples/*.json), or null on
+// The samples an HTML built by go tool build carries ({"<id>": <EN>, "<id>.ja": <JA>} from examples/*.json), or null on
 // the page itself (GitHub Pages, a clone opened as a file), which reads them from GitHub.
 const BUNDLED=(()=>{const t=document.getElementById('sample-data').textContent.trim().replace(/^\uFEFF/,'');
   if(!t||/^__(?:PJPD|ARCH)_SAMPLES_/.test(t))return null;
@@ -2908,7 +2908,7 @@ function bendsOf(ids){return S.edges.filter(e=>e.pts&&e.pts.length&&ids.has(e.fr
 function shiftBends(list,dx,dy){list.forEach(b=>{b.e.pts=b.orig.map(p=>({x:p.x+dx,y:p.y+dy}))})}
 
 // ---- Per-layer positions (layerPos) ----
-// A view that shows exactly one layer (its chip alone, with or without the common items; export.sh --layers <id>) draws
+// A view that shows exactly one layer (its chip alone, with or without the common items; go tool export --layers <id>) draws
 // that layer's positions: an item with layerPos[<id>] sits there, every other item at its shared position (x, y, w, h,
 // pts). Every other view (all layers, two or more, the common items only) draws the shared positions. With "Hide", the
 // groups without their own rect in the layer wrap the nodes they show (fitGroups).
@@ -3924,7 +3924,7 @@ function contentBox(st,lv){
 const LIGHT={ink:'#1e293b',muted:'#64748b',edge:'#475569',groupline:'#94a3b8',group:'#f8fafc',new:'#16a34a',change:'#ea580c',remove:'#dc2626',ctx:'#0891b2',ctxBg:'#ecfeff',
   step:'#ca8a04',stepHl:'#facc15'};
 // ---- Legend: what the kinds of boxes and lines (and colored layers and status marks) of the drawing mean ----
-// On screen in the bottom-right corner of the canvas; in images (Export Image, export.sh --legend) below the drawing,
+// On screen in the bottom-right corner of the canvas; in images (Export Image, go tool export --legend) below the drawing,
 // at its right. Shown by default when the JSON says "legend": true, or, without "legend", when the diagram uses edge
 // kinds (whose colors and marks need a key); every diagram without them looks and exports as before.
 let legendView=null; // the viewer's choice for this diagram (saved with the layer view), or null: the diagram's default
@@ -6200,7 +6200,7 @@ if(DESKTOP){
 }
 </script>
 <script>
-// Headless export entrypoint for scripts/export.sh and scripts/export.ps1:
+// Headless export entrypoint for go tool export:
 //   file://…/<diagram>.html#pjp-export;scale=2[;frame=x,y,w,h][;layers=a,b][;base=0|1][;hidden=dim|hide][;lang=ja|en]
 //     [;legend=0|1][;route[;write]][;measure]
 // Also accepts #arch-export with identical parameters. The diagram is drawn as the view draws it in the editor (the
@@ -6232,7 +6232,7 @@ if(DESKTOP){
       const hiddenMode=opt.hidden||'dim';
       visOpt={all:false,active,showBase,hiddenMode,lang:expLang};
     }
-    if(opt.write&&!opt.route)throw new Error('write needs route (export.sh --write-json needs --route)');
+    if(opt.write&&!opt.route)throw new Error('write needs route (go tool export --write-json needs --route)');
     if(opt.legend!==undefined&&opt.legend!=='0'&&opt.legend!=='1')throw new Error('legend must be 0 or 1: '+opt.legend);
     const withLegend=opt.legend===undefined?legendDefaultOf(INITIAL):opt.legend==='1';
     // The diagram in the positions of the view (a layer's own when it is shown alone), routed there with route.

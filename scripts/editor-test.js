@@ -1,5 +1,5 @@
 // Headless Chromium test suite for pJPD (pollenJP Diagram).
-// Injected before </body> by scripts/test.sh and executed with --dump-dom.
+// Injected before </body> by go tool test and executed with --dump-dom.
 (() => {
   const out = [];
   const ok = (name, cond, detail) => out.push((cond ? 'ok' : 'not ok') + ' - ' + name + (cond ? '' : ' :: ' + (detail ?? '')));

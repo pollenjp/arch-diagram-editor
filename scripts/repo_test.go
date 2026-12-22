@@ -1,5 +1,5 @@
-// Package scripts_test verifies PowerShell script encoding (UTF-8 BOM),
-// examples/*.json validity, bilingual EN/JA pair parity, "editor" header metadata,
+// Package scripts_test verifies that no legacy shell/PowerShell scripts remain under scripts/,
+// and checks examples/*.json validity, bilingual EN/JA pair parity, "editor" header metadata,
 // index.html placeholders and SAMPLES sync, GitHub Pages workflow stamping,
 // GitHub link attributes, and theme switcher markup.
 package scripts_test
@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,7 +17,6 @@ import (
 	"strings"
 	"testing"
 	"unicode"
-	"unicode/utf8"
 )
 
 func repoRoot(t *testing.T) string {
@@ -53,31 +53,33 @@ func parseEditorFromIndex(t *testing.T, root string) (map[string]string, []strin
 	return editor, keys
 }
 
-func TestPS1FilesHaveUTF8BOM(t *testing.T) {
+func TestNoShellOrPowerShellScriptsRemain(t *testing.T) {
 	root := repoRoot(t)
-	files, err := filepath.Glob(filepath.Join(root, "scripts", "*.ps1"))
+	scriptsDir := filepath.Join(root, "scripts")
+	var found []string
+	err := filepath.WalkDir(scriptsDir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(d.Name()))
+		if ext == ".sh" || ext == ".ps1" {
+			rel, relErr := filepath.Rel(root, path)
+			if relErr != nil {
+				rel = path
+			}
+			found = append(found, filepath.ToSlash(rel))
+		}
+		return nil
+	})
 	if err != nil {
-		t.Fatalf("glob scripts/*.ps1: %v", err)
+		t.Fatalf("walk scripts/: %v", err)
 	}
-	slices.Sort(files)
-	if len(files) == 0 {
-		t.Fatal("No scripts/*.ps1 files found")
-	}
-	bom := []byte{0xef, 0xbb, 0xbf}
-	for _, f := range files {
-		name := filepath.Base(f)
-		t.Run(name, func(t *testing.T) {
-			data, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatalf("read %s: %v", name, err)
-			}
-			if !bytes.HasPrefix(data, bom) {
-				t.Fatalf("%s is missing UTF-8 BOM (EF BB BF)", name)
-			}
-			if !utf8.Valid(data[3:]) {
-				t.Fatalf("%s contains invalid UTF-8 after BOM", name)
-			}
-		})
+	if len(found) > 0 {
+		slices.Sort(found)
+		t.Fatalf("legacy .sh/.ps1 scripts found under scripts/ (all CLI/test tooling under scripts/ must be pure Go): %v", found)
 	}
 }
 

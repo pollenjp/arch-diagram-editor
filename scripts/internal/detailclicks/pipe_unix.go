@@ -1,6 +1,6 @@
 //go:build unix
 
-package main
+package detailclicks
 
 import (
 	"context"
@@ -8,7 +8,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 )
+
+// PipeSupported reports whether --remote-debugging-pipe (fd 3/4) is available on this OS.
+const PipeSupported = true
 
 func startChromiumPipe(ctx context.Context, exe, userDataDir string, log io.Writer) (*exec.Cmd, *os.File, *os.File, error) {
 	cmdR, cmdW, err := os.Pipe()
@@ -34,6 +38,9 @@ func startChromiumPipe(ctx context.Context, exe, userDataDir string, log io.Writ
 		"about:blank",
 	}
 	cmd := exec.CommandContext(ctx, exe, args...) //nolint:gosec // G702: browser executable path is provided by CLI caller
+	if runtime.GOOS == "linux" {
+		cmd.Env = append(os.Environ(), "DBUS_SESSION_BUS_ADDRESS=disabled:")
+	}
 	cmd.Stdin = nil
 	cmd.Stdout = log
 	cmd.Stderr = log
