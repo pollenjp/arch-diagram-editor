@@ -1,5 +1,6 @@
-// Command test-helper provides JSON and encoding helpers used by scripts/test.sh.
-package main
+// Package testutil provides ordered JSON manipulation, URL #load= encoding,
+// and verification helpers used by the pJPD end-to-end test suite.
+package testutil
 
 import (
 	"bytes"
@@ -8,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -82,34 +82,24 @@ func marshalNoEscape(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-func cmdPayload(args []string, stdin io.Reader, stdout io.Writer) error {
-	if len(args) != 1 || (args[0] != "gzip" && args[0] != "plain") {
-		return errors.New("usage: test-helper payload <gzip|plain>")
-	}
-	data, err := io.ReadAll(stdin)
-	if err != nil {
-		return err
-	}
-	if args[0] == "gzip" {
+// EncodePayload encodes raw diagram JSON as raw URL-safe base64 (optionally gzipped) for #load=.
+func EncodePayload(data []byte, compress bool) (string, error) {
+	if compress {
 		var buf bytes.Buffer
 		gw := gzip.NewWriter(&buf)
 		if _, err := gw.Write(data); err != nil {
-			return err
+			return "", err
 		}
 		if err := gw.Close(); err != nil {
-			return err
+			return "", err
 		}
 		data = buf.Bytes()
 	}
-	_, err = io.WriteString(stdout, base64.RawURLEncoding.EncodeToString(data))
-	return err
+	return base64.RawURLEncoding.EncodeToString(data), nil
 }
 
-func cmdStripLayerPos(args []string) error {
-	if len(args) != 2 {
-		return errors.New("usage: test-helper strip-layer-pos <in.json> <out.json>")
-	}
-	inPath, outPath := args[0], args[1]
+// StripLayerPos removes layerPos from every edge object in inPath and writes the result to outPath.
+func StripLayerPos(inPath, outPath string) error {
 	raw, err := os.ReadFile(inPath)
 	if err != nil {
 		return err
@@ -183,11 +173,9 @@ func hasNonEmptyPts(m map[string]any) bool {
 	return ok && len(pts) > 0
 }
 
-func cmdCheckLRRouted(args []string) error {
-	if len(args) != 1 {
-		return errors.New("usage: test-helper check-lr-routed <file.json>")
-	}
-	raw, err := os.ReadFile(args[0])
+// CheckLRRouted verifies that all nodes/groups have x/y coordinates and at least one edge has pts.
+func CheckLRRouted(path string) error {
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -210,10 +198,9 @@ func cmdCheckLRRouted(args []string) error {
 	return errors.New("pts")
 }
 
-func cmdCheckLayerPtsOnly(args []string) error {
-	if len(args) != 2 {
-		return errors.New("usage: test-helper check-layer-pts-only <before.json> <after.json>")
-	}
+// CheckLayerPtsOnly verifies that routing the "jobs" layer only populated layerPos on "jobs" edges
+// without altering shared pts, nodes, or groups.
+func CheckLayerPtsOnly(beforePath, afterPath string) error {
 	readObj := func(path string) (map[string]any, error) {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -225,11 +212,11 @@ func cmdCheckLayerPtsOnly(args []string) error {
 		}
 		return m, nil
 	}
-	before, err := readObj(args[0])
+	before, err := readObj(beforePath)
 	if err != nil {
 		return err
 	}
-	after, err := readObj(args[1])
+	after, err := readObj(afterPath)
 	if err != nil {
 		return err
 	}
@@ -274,11 +261,10 @@ func cmdCheckLayerPtsOnly(args []string) error {
 	return nil
 }
 
-func cmdCheckTreeKept(args []string) error {
-	if len(args) != 1 {
-		return errors.New("usage: test-helper check-tree-kept <file.json>")
-	}
-	raw, err := os.ReadFile(args[0])
+// CheckTreeKept verifies that routing a tree diagram preserved direction "tb" right after layout "keep",
+// its roots, positions, and edge bends.
+func CheckTreeKept(path string) error {
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -310,27 +296,21 @@ func cmdCheckTreeKept(args []string) error {
 	if !ok {
 		return errors.New("missing edges")
 	}
-	anyPts := false
 	for _, e := range edges {
 		m, ok := e.(map[string]any)
 		if !ok {
 			return errors.New("edge is not an object")
 		}
 		if hasNonEmptyPts(m) {
-			anyPts = true
+			return nil
 		}
 	}
-	if !anyPts {
-		return errors.New("pts")
-	}
-	return nil
+	return errors.New("pts")
 }
 
-func cmdSetEditor(args []string) error {
-	if len(args) != 3 {
-		return errors.New("usage: test-helper set-editor <from.json> <to.json> <editor-json|->")
-	}
-	fromPath, toPath, editorArg := args[0], args[1], args[2]
+// SetEditor rewrites fromPath to toPath removing "editor" (when editorArg == "-")
+// or placing editorArg at the end of the JSON object.
+func SetEditor(fromPath, toPath, editorArg string) error {
 	raw, err := os.ReadFile(fromPath)
 	if err != nil {
 		return err
@@ -361,11 +341,8 @@ func cmdSetEditor(args []string) error {
 
 var sampleDataRe = regexp.MustCompile(`(?s)<script type="application/json" id="sample-data">(.*?)</script>`)
 
-func cmdCheckCarriesSamples(args []string) error {
-	if len(args) != 2 {
-		return errors.New("usage: test-helper check-carries-samples <built.html> <examples-dir>")
-	}
-	htmlPath, examplesDir := args[0], args[1]
+// CheckCarriesSamples verifies that builtHTML embeds every examplesDir/*.json in byte order of file names.
+func CheckCarriesSamples(htmlPath, examplesDir string) error {
 	htmlBytes, err := os.ReadFile(htmlPath)
 	if err != nil {
 		return err
@@ -382,15 +359,13 @@ func cmdCheckCarriesSamples(args []string) error {
 	if err != nil {
 		return err
 	}
-	var names []string
+	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
 			names = append(names, e.Name())
 		}
 	}
-	slices.SortFunc(names, func(a, b string) int {
-		return bytes.Compare([]byte(a), []byte(b))
-	})
+	slices.Sort(names)
 
 	wantKeys := make([]string, len(names))
 	for i, n := range names {
@@ -421,39 +396,4 @@ func cmdCheckCarriesSamples(args []string) error {
 		}
 	}
 	return nil
-}
-
-func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) < 1 {
-		_, _ = fmt.Fprintln(stderr, "Usage: test-helper <subcommand> [args...]")
-		return 2
-	}
-	var err error
-	switch args[0] {
-	case "payload":
-		err = cmdPayload(args[1:], stdin, stdout)
-	case "strip-layer-pos":
-		err = cmdStripLayerPos(args[1:])
-	case "check-lr-routed":
-		err = cmdCheckLRRouted(args[1:])
-	case "check-layer-pts-only":
-		err = cmdCheckLayerPtsOnly(args[1:])
-	case "check-tree-kept":
-		err = cmdCheckTreeKept(args[1:])
-	case "set-editor":
-		err = cmdSetEditor(args[1:])
-	case "check-carries-samples":
-		err = cmdCheckCarriesSamples(args[1:])
-	default:
-		err = fmt.Errorf("unknown subcommand: %s", args[0])
-	}
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
-	}
-	return 0
-}
-
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

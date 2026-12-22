@@ -28,7 +28,7 @@ English: [README.md](README.md)
 - **凡例** — 図が使う境界・箱・線の種類、色のあるレイヤー、変更の印を並べた凡例を、キャンバスの右下に出し（ツールバーの **「凡例」** で出し入れ）、書き出す画像の下にも足せます（`--legend`）。線の種類か境界の種類を使う図では既定で出し、`"legend"` があればそれに従います。ほかの図の見た目と書き出しは前と同じです。詳しくは「[凡例](docs/json-format.ja.md#凡例-legend)」。
 - **直感的な編集操作** — ノード移動（5px スナップ）・グループ移動（帯のドラッグで中の箱ごと移動）・範囲選択・`Shift`+クリック複数選択・線の接続（`E`）・グループ作成/囲み（`G`）・線端の付け替え・ダブルクリックでの関節追加/削除・複製（`Ctrl+D`）・元に戻す（`Ctrl+Z`）に対応。
 - **変更点 Markdown & SVG / PNG 書き出し** — 元の図との差分を会話に貼れる Markdown で出力する **「変更点を出す」**、白背景のクリーンな SVG/PNG を保存する **「画像を出す」**（同一 `frame` での before/after 画素一致対応）を備えています。
-- **日英切替対応 (UI・見本とも EN / JA)** — `?lang=ja|en`・保存済み設定・ブラウザ言語から自動判定し、画面右上の **LANG** メニュー（`LANG: JA ▾`）からいつでも切り替えられます。未編集の見本を表示している間は `JA ⇄ EN` の切り替えに合わせて見本の図も同じ言語版へ自動で切り替わります（1 つでも編集した後や手元の JSON を開いているときは編集内容を壊さず UI だけを切り替えます）。`export.sh --compare` が書き出す見比べ用の `compare.html` にも同じメニューがあります。
+- **日英切替対応 (UI・見本とも EN / JA)** — `?lang=ja|en`・保存済み設定・ブラウザ言語から自動判定し、画面右上の **LANG** メニュー（`LANG: JA ▾`）からいつでも切り替えられます。未編集の見本を表示している間は `JA ⇄ EN` の切り替えに合わせて見本の図も同じ言語版へ自動で切り替わります（1 つでも編集した後や手元の JSON を開いているときは編集内容を壊さず UI だけを切り替えます）。`go tool export --compare` が書き出す見比べ用の `compare.html` にも同じメニューがあります。
 - **ライト / ダークテーマ切替** — 既定は OS の設定に追従（**システム**）し、**LANG** の隣のテーマメニュー（または `?theme=system|light|dark`）からいつでも **ライト** / **ダーク** へ切り替えられます。選択は `localStorage` で `compare.html` と共有され、SVG/PNG 書き出し画像は常に白背景のライト配色を保ちます。
 - **1 行に収まるツールバー** — ツールバーは折り返しません。入りきらないボタンは右端の **▾** の先にあり、押すと下の行に全部並びます（広げたかどうかはこのブラウザに残ります）。
 - **URL で図を渡して開く** — 図の JSON を持つ script や道具（図の JSON を書いたコーディングエージェントなど）は、URL の fragment（`#load=…`）に図を入れて、読み込んだ状態のエディタを開けます。手元のファイルを指す口（`#file=…`）と、public な GitHub の repo のファイルを指す口（`#gh=…`）もあります。fragment はブラウザの外へ出ません。詳しくは「[URL で図を渡して開く](#url-で図を渡して開く)」と「[public な GitHub の repo の図を開く](#public-な-github-の-repo-の図を開く)」。
@@ -82,7 +82,7 @@ https://pollenjp.github.io/pjpd/?lang=ja#load=<payload>&step=2
 - 壊れた payload・誤った JSON は **「JSON を読む」** と同じ誤りの一覧で出し、今の図はそのまま残ります。
 - 誤りはページの中の知らせに出ます。文は選んで写せ、**「コピー」** で知らせの文の全体をクリップボードに入れます (ブラウザが断ったときは文を選んだ状態にするので `Ctrl+C` で写せます)。**「閉じる」** か `Esc` で閉じます。
 - `?lang=` が無ければ、言語はいつもどおり（保存した設定、次にブラウザの言語）で決まります。開いているタブの fragment だけを替えても、新しい図を読みます。
-- 手元の写しでも同じに動きます。`file://` で開いた `index.html` と、`scripts/build.sh` / `build.ps1` で組んだ HTML（そのタブでは受け取った図が埋め込みの図に代わります。fragment なしで開き直すと埋め込みの図に戻ります）。
+- 手元の写しでも同じに動きます。`file://` で開いた `index.html` と、`go tool build` で組んだ HTML（そのタブでは受け取った図が埋め込みの図に代わります。fragment なしで開き直すと埋め込みの図に戻ります）。
 
 `#load=` の URL を作る:
 
@@ -156,7 +156,7 @@ https://pollenjp.github.io/pjpd/?lang=ja#gh=https://github.com/example/diagrams/
 | --- | --- |
 | [GitHub Pages](https://pollenjp.github.io/pjpd/) | `https://raw.githubusercontent.com/pollenjp/pjpd/<commit>/examples/<id>[.ja].json`。commit はそのページを出した commit なので、一覧とファイルが食い違わない |
 | clone した `index.html` をファイルとして開いたとき（`file://`） | 同じアドレスの `main` |
-| `scripts/build.sh` / `build.ps1` で組んだ HTML | どこにも取りに行かない。`examples/*.json`（日英 24 ファイルすべて）を持っているので、ネットにつながらなくても選択と言語追従が動く |
+| `go tool build` で組んだ HTML | どこにも取りに行かない。`examples/*.json`（日英 24 ファイルすべて）を持っているので、ネットにつながらなくても選択と言語追従が動く |
 
 - **未編集の見本** を表示している間に **LANG**（`JA ⇄ EN`）を切り替えると、選択中のレイヤーや手順の位置を保ったまま同じ見本の切替先言語版へ自動で差し替わります。図を 1 つでも編集した後や手元の JSON を開いているときは、編集内容を壊さないよう UI の文言だけを切り替えます。
 - 見本を取ってくる間は、選ぶ欄が止まって **「見本を読み込み中…」** と出ます。届くまで、画面の図はそのままです。
@@ -212,7 +212,7 @@ https://pollenjp.github.io/pjpd/?lang=ja#gh=https://github.com/example/diagrams/
 }
 ```
 
-先頭の `editor` は、JSON だけを渡された人に向けて、この JSON を開くエディタの名前・repo・license（図の中身ではなく、エディタの license）を示します。エディタは書き出す JSON のすべてで先頭に書き（**「JSON を出す」** と、下の `export.sh` の `--align`・`--write-json`）、読むときは見ないので、手やエージェントで書く JSON にも先頭に書いてください（「[エディタ](docs/json-format.ja.md#エディタ-editor)」）。
+先頭の `editor` は、JSON だけを渡された人に向けて、この JSON を開くエディタの名前・repo・license（図の中身ではなく、エディタの license）を示します。エディタは書き出す JSON のすべてで先頭に書き（**「JSON を出す」** と、下の `go tool export` の `--align`・`--write-json`）、読むときは見ないので、手やエージェントで書く JSON にも先頭に書いてください（「[エディタ](docs/json-format.ja.md#エディタ-editor)」）。
 
 `detail` は箱（や線）を押したときに開く説明（任意）です。既定はテキストで、`"detailFormat": "html"` にすると HTML として閉じた枠（sandbox の iframe）の中だけに出し（スクリプトは見る人が許したときだけ動きます）、`"detailFormat": "code"` にするとコードとして出します（JSON は字下げして色分け）。`edgeKinds` と線の `kind` で線を種類（許可・拒否・信頼など）ごとに描き、`badges` と `icon` で箱に印を付け、`legend` で凡例を出せます（「[線の種類](docs/json-format.ja.md#線の種類-edgekinds)」）。`steps` は図を 1 つずつ辿る手順（任意）です。座標が無ければ箱は左→右に並び、`"layout": "tb"` か `"layout": "tree"` にすると上→下か木の形に並びます（「[自動配置](docs/json-format.ja.md#自動配置-layout)」）。
 
@@ -255,18 +255,13 @@ Windows 10/11 では、`pjpd register --json-dispatcher` の実行後に **設�
 
 ## ローカル CLI ツール (任意)
 
-図の JSON を 1 ファイル HTML に埋め込んで配布したり、ヘッドレスブラウザで SVG/PNG や before/after 比較 HTML を一括書き出しすることもできます。
+純 Go（`CGO_ENABLED=0`）の CLI ツールにより、Linux・macOS・Windows で同じ `go tool` コマンド（Go 1.24 以降。`mise.toml` で版固定）を使って 1 ファイル HTML の組み立てやヘッドレス書き出しができます。
 
 ### 1 ファイル HTML を組む
 
 ```sh
-# Linux / macOS
-./scripts/build.sh examples/ecommerce-layers.json out.html
-```
-
-```powershell
-# Windows (PowerShell 5.1 / 7)
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-layers.json out.html
+# Linux / macOS / Windows
+go tool build examples/ecommerce-layers.json out.html
 ```
 
 組んだ HTML には、repo の `examples/*.json` も全部見本として入るので、見本を取りにネットへ出ません。
@@ -274,33 +269,27 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 examples/ecommerce-la
 ### ヘッドレスで SVG / PNG / 比較 HTML / GIF を書き出す
 
 ```sh
-# SVG と 2 倍 PNG を書き出す
-./scripts/export.sh --out dist examples/ecommerce-layers.json
+# SVG と 2 倍 PNG を書き出す (Linux / macOS は Chromium / Chrome、Windows は Edge / Chrome を自動検出)
+go tool export --out dist examples/ecommerce-layers.json
 
 # 特定レイヤーを薄表示 (dim) で書き出す
-./scripts/export.sh --layers flow --no-base --hidden dim --out dist examples/ecommerce-layers.json
+go tool export --layers flow --no-base --hidden dim --out dist examples/ecommerce-layers.json
 
 # before / after の枠を揃えて compare.html と compare.gif を生成する
-./scripts/export.sh --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
+go tool export --align --compare --gif --out dist examples/webapp-before.json examples/webapp-after.json
 
 # 配線を整えてから書き出し、整えた関節を図の JSON に書き戻す（2 回目からは JSON を書き換えない）
-./scripts/export.sh --route --write-json --out dist my-diagram.json
+go tool export --route --write-json --out dist my-diagram.json
 
 # レイヤーを 1 つだけ: そのレイヤーの配置で描き、隠した箱の分の空白を残さず、関節は layerPos に書き戻す
-./scripts/export.sh --layers jobs --hidden hide --route --write-json --out dist/jobs my-diagram.json
+go tool export --layers jobs --hidden hide --route --write-json --out dist/jobs my-diagram.json
 
 # 画像の下に凡例を描く（--no-legend で描かない）
-./scripts/export.sh --legend --out dist my-diagram.json
+go tool export --legend --out dist my-diagram.json
 ```
 
-```powershell
-# Windows (Edge / Chrome を使用。export.sh と同一バイト列を出力)
-powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Align -Compare -Out dist examples/webapp-before.json examples/webapp-after.json
-powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -Out dist my-diagram.json
-```
-
-- **`--route`（`-Route`）** — 書き出す見え方で「配線を整える」と同じ処理を当ててから描きます（`--align` の枠も、整えた後で測ります）。
-- **`--write-json`（`-WriteJson`。`--route` と組む）** — 整えた関節を元の JSON に書き戻します。
+- **`--route`** — 書き出す見え方で「配線を整える」と同じ処理を当ててから描きます（`--align` の枠も、整えた後で測ります）。
+- **`--write-json`（`--route` と組む）** — 整えた関節を元の JSON に書き戻します。
   - 全体の見え方なら各線の `pts` に、レイヤーを 1 つだけ選んだ見え方ならそのレイヤーの `layerPos.<id>.pts` に書きます。
   - 中身が変わったときだけ書き、隣に `<名前>.html` があれば組み直します（`--align` の枠と同じ）。
   - 書くときは `--align` と同じく、最上位の欄ごと・配列の要素ごとに 1 行の形で書き直します。
@@ -309,18 +298,18 @@ powershell -ExecutionPolicy Bypass -File scripts/export.ps1 -Route -WriteJson -O
   - 配線は線のラベルの字の幅でも変わるので、書き戻しは同じ環境（ブラウザとフォント）で流してください（`nix/` の devShell はフォントを固定します）。
 - **`editor`** — `--align` と `--write-json` が書き戻す JSON の先頭には、「JSON を出す」と同じく [`editor`](docs/json-format.ja.md#エディタ-editor) が入ります。
   - `editor` の無い JSON・ほかの値を持つ JSON には、ほかに変わる所が無くても 1 回だけ書きます。
-- **`--legend` / `--no-legend`（`-Legend` / `-NoLegend`）** — 画像の下に[凡例](docs/json-format.ja.md#凡例-legend)を描く・描かないを決めます。
+- **`--legend` / `--no-legend`** — 画像の下に[凡例](docs/json-format.ja.md#凡例-legend)を描く・描かないを決めます。
   - どちらも無ければ、図に `"legend": true` があるか、`legend` が無くて線の種類か境界の種類を使う図のときに凡例を描きます。
   - 画像は凡例の分だけ広がります。見比べる画像（`--align`・`--compare`・`--gif`）には、`--legend` が無ければ描きません（枠の大きさのままにするため）。
 - **`--hidden hide`** — 隠した箱・グループ・線は、画像の範囲に入りません。
   - `--layers` にレイヤーを 1 つだけ渡すと、そのレイヤーの配置（[`layerPos`](docs/json-format.ja.md#レイヤーごとの配置-layerpos)）で描き、グループの枠を見えている箱に合わせて縮めます。
 
-`PATH` に Chromium が無くても、[Nix](https://nixos.org/) があれば `scripts/export.sh` と `scripts/test.sh` は [`nix/`](nix/) の devShell (`nix develop path:./nix`) へ自動で入り直します。
+Linux・macOS では、`PATH` に Chromium が無くても [Nix](https://nixos.org/) があれば `go tool export` と `go tool test` は [`nix/`](nix/) の devShell (`nix develop path:./nix`) へ自動で入り直します。
 
 ## 開発・テスト
 
 ```sh
-# 単体テスト (PowerShell スクリプトの UTF-8 BOM・見本 JSON・Go 補助ツールの検証)
+# 単体テスト (見本 JSON・テンプレート予約語・Go CLI パッケージの検証)
 CGO_ENABLED=0 go test -v ./...
 
 # README 用の動く SVG が生成ツールと一致するか確認
@@ -333,8 +322,8 @@ golangci-lint run
 govulncheck ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
-# ヘッドレス Chromium・CLI 互換・書き出しの全自動テスト
-./scripts/test.sh
+# ヘッドレス Chromium/Edge・セキュリティ NetLog/CDP・CLI 書き出しの全自動テスト
+go tool test
 
 # Rust デスクトップアプリのワークスペース検証 (フォーマット・静的解析・テスト・Windows リリースビルド)
 cargo fmt --manifest-path app/Cargo.toml --all --check

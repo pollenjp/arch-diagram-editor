@@ -1,5 +1,5 @@
 {
-  description = "Development shell for pJPD (headless Chromium, ImageMagick, PowerShell, shellcheck)";
+  description = "Development shell for pJPD (headless Chromium and ImageMagick)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -36,10 +36,7 @@
           default = pkgs.mkShellNoCC {
             packages = [
               pkgs.chromium
-              pkgs.powershell
               pkgs.imagemagick
-              pkgs.shellcheck
-              pkgs.shfmt
             ];
             shellHook = ''
               export FONTCONFIG_FILE=${fontsConfFor pkgs}

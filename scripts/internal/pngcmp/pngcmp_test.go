@@ -1,4 +1,4 @@
-package main
+package pngcmp
 
 import (
 	"bytes"
@@ -39,14 +39,12 @@ func TestPngcmpSameDifferAndErrors(t *testing.T) {
 			imgB.SetNRGBA(x, y, white)
 		}
 	}
-	// Put 3 non-white pixels inside region (2, 2, 4, 4).
 	imgA.SetNRGBA(2, 2, blue)
 	imgA.SetNRGBA(3, 3, blue)
 	imgA.SetNRGBA(4, 4, red)
 	imgB.SetNRGBA(2, 2, blue)
 	imgB.SetNRGBA(3, 3, blue)
 	imgB.SetNRGBA(4, 4, red)
-	// Put a different pixel outside the region, and another translucent pixel with same RGB but different alpha.
 	imgB.SetNRGBA(0, 0, red)
 	imgB.SetNRGBA(4, 4, color.NRGBA{R: 220, G: 38, B: 38, A: 64})
 
@@ -56,7 +54,7 @@ func TestPngcmpSameDifferAndErrors(t *testing.T) {
 	writeTestPNG(t, pathB, imgB)
 
 	var stdout, stderr bytes.Buffer
-	code := run([]string{pathA, pathB, "2", "2", "4", "4"}, &stdout, &stderr)
+	code := Run([]string{pathA, pathB, "2", "2", "4", "4"}, &stdout, &stderr)
 	if code != 0 {
 		t.Fatalf("same region: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
@@ -64,10 +62,9 @@ func TestPngcmpSameDifferAndErrors(t *testing.T) {
 		t.Fatalf("unexpected stdout: %q", stdout.String())
 	}
 
-	// Compare full image where (0,0) differs -> 1 px diff.
 	stdout.Reset()
 	stderr.Reset()
-	code = run([]string{pathA, pathB, "0", "0", "10", "10"}, &stdout, &stderr)
+	code = Run([]string{pathA, pathB, "0", "0", "10", "10"}, &stdout, &stderr)
 	if code != 1 {
 		t.Fatalf("differ region: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
@@ -75,10 +72,9 @@ func TestPngcmpSameDifferAndErrors(t *testing.T) {
 		t.Fatalf("unexpected stdout: %q", stdout.String())
 	}
 
-	// Out of bounds -> exit 2.
 	stdout.Reset()
 	stderr.Reset()
-	code = run([]string{pathA, pathB, "8", "8", "5", "5"}, &stdout, &stderr)
+	code = Run([]string{pathA, pathB, "8", "8", "5", "5"}, &stdout, &stderr)
 	if code != 2 {
 		t.Fatalf("out of bounds: expected exit 2, got %d", code)
 	}
@@ -86,10 +82,9 @@ func TestPngcmpSameDifferAndErrors(t *testing.T) {
 		t.Fatalf("unexpected stderr: %q", stderr.String())
 	}
 
-	// Bad argument count -> exit 2.
 	stdout.Reset()
 	stderr.Reset()
-	code = run([]string{pathA, pathB}, &stdout, &stderr)
+	code = Run([]string{pathA, pathB}, &stdout, &stderr)
 	if code != 2 {
 		t.Fatalf("bad argc: expected exit 2, got %d", code)
 	}
