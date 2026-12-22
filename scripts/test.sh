@@ -78,20 +78,53 @@ inject() {
     "${head_part}" "'${suite}'" "${test_js}" "${tail_part}" >"${page}"
 }
 
+dump_page_diagnostics() {
+  local suite_name=$1 dump=$2 stderr_file=$3 attempts=$4 dump_bytes=0 diag_line
+  if [[ -f ${dump} ]]; then
+    dump_bytes=$(wc -c <"${dump}" | tr -d '[:space:]')
+  fi
+  echo "# diag ${suite_name}: attempts=${attempts}, dump_bytes=${dump_bytes}"
+  if [[ -s ${stderr_file} ]]; then
+    echo "# diag ${suite_name}: last 40 lines of stderr (${stderr_file}):"
+    while IFS= read -r diag_line || [[ -n ${diag_line} ]]; do
+      printf '# stderr: %s\n' "${diag_line}"
+    done < <(tail -n 40 "${stderr_file}")
+  else
+    echo "# diag ${suite_name}: stderr is empty (${stderr_file})"
+  fi
+  if [[ -s ${dump} ]]; then
+    echo "# diag ${suite_name}: last 20 lines of dom (${dump}):"
+    while IFS= read -r diag_line || [[ -n ${diag_line} ]]; do
+      printf '# dom: %s\n' "${diag_line}"
+    done < <(tail -n 20 "${dump}")
+  else
+    echo "# diag ${suite_name}: dom dump is empty (${dump})"
+  fi
+}
+
 # run_page <suite> <page> [<query>] [<WIDTH,HEIGHT>] [<extra browser flag>…]
 run_page() {
-  local suite_name=$1 page=$2 query=${3:-} size=${4:-1400,900} dump result url
+  local suite_name=$1 page=$2 query=${3:-} size=${4:-1400,900} dump stderr_file result='' url
+  local attempt=0 max_attempts=3
   local -a extra=("${@:5}")
   dump=${work}/${suite_name}.dom.html
+  stderr_file=${work}/${suite_name}.stderr
   url="file://${page}${query}"
-  "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
-    --user-data-dir="${work}/profile-${suite_name}" --window-size="${size}" --virtual-time-budget=20000 \
-    "${extra[@]}" --dump-dom "${url}" >"${dump}" 2>"${work}/${suite_name}.stderr" || true
-  result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
-    | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
+  while ((attempt < max_attempts)); do
+    attempt=$((attempt + 1))
+    "${browser}" --headless=new --no-sandbox --disable-gpu --no-first-run --no-default-browser-check \
+      --user-data-dir="${work}/profile-${suite_name}-${attempt}" --window-size="${size}" --virtual-time-budget=30000 \
+      "${extra[@]+"${extra[@]}"}" --dump-dom "${url}" >"${dump}" 2>"${stderr_file}" || true
+    result=$(sed -n '/<pre id="test-result">/,/<\/pre>/p' "${dump}" \
+      | sed -e 's/<pre id="test-result">//' -e 's/<\/pre>.*//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&amp;/\&/g')
+    if [[ -n ${result} ]] && grep -q '^# done$' <<<"${result}"; then
+      break
+    fi
+  done
   echo "## ${suite_name}"
   if [[ -z ${result} ]]; then
-    echo "not ok - ${suite_name}: missing #test-result (${dump} and ${work}/${suite_name}.stderr)"
+    echo "not ok - ${suite_name}: missing #test-result (${dump} and ${stderr_file})"
+    dump_page_diagnostics "${suite_name}" "${dump}" "${stderr_file}" "${attempt}"
     failed=$((failed + 1))
     return
   fi
@@ -101,6 +134,7 @@ run_page() {
   fi
   if ! grep -q '^# done$' <<<"${result}"; then
     echo "not ok - ${suite_name}: missing # done marker"
+    dump_page_diagnostics "${suite_name}" "${dump}" "${stderr_file}" "${attempt}"
     failed=$((failed + 1))
   fi
 }

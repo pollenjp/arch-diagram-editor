@@ -367,6 +367,7 @@ svg#cv.panning{cursor:grabbing}
 .lm-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 .lm-add input[type=text]{flex:1 1 140px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 .lm-add input[type=color]{width:32px;height:30px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.ro-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;color:var(--muted);background:var(--bg);border:1px solid var(--line);white-space:nowrap;flex-shrink:0}
 </style>
 <script>(()=>{let t='';try{const q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='light'||q==='dark'||q==='system')t=q}catch(e){}if(!t)try{const s=(localStorage.getItem('pjpd:theme')||localStorage.getItem('arch-diagram-editor:theme')||'').toLowerCase();if(s==='light'||s==='dark'||s==='system')t=s}catch(e){}if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}else document.documentElement.style.colorScheme='light dark'})()</script>
 </head>
@@ -588,6 +589,12 @@ const I18N={
     bImg:'画像を出す', bImgTip:'図の全体を SVG・PNG で保存する (白背景。選択の枠などは入れない)',
     bJson:'JSON を出す', bJsonTip:'今の図を JSON としてコピー・保存する',
     bLoad:'JSON を読む', bLoadTip:'手元の JSON ファイル・貼り付け・public な GitHub の repo のファイルから図を読み込む (ドラッグ＆ドロップ可)',
+    bOpen:'開く', bOpenTip:'手元の図ファイルを開く (Ctrl+O)',
+    bSave:'保存', bSaveTip:'手元のファイルへ上書き保存 (Ctrl+S / Ctrl+Shift+S で別名保存)',
+    bSaveAs:'別名保存', bSaveAsTip:'新しいファイルへ保存 (Ctrl+Shift+S)',
+    desktopReadOnly:'読取専用', desktopReadOnlyTip:'見本または読取専用ファイルです。保存 (Ctrl+S) は別名保存になります',
+    desktopOpenFail:'ファイルを開けませんでした:\n', desktopSaveFail:'ファイルを保存できませんでした:\n',
+    sampleTipDesktop:'同梱の見本図 (.pjpdjson) を読取専用で開く',
     bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
     bLegend:'凡例', bLegendTip:'図の右下に凡例 (箱・線の種類など) を出す・隠す (この図ごとに、このブラウザに覚える)',
@@ -857,6 +864,12 @@ const I18N={
     bImg:'Export Image', bImgTip:'Save diagram as SVG or PNG (white background, clean output)',
     bJson:'Export JSON', bJsonTip:'Copy or download current diagram as JSON',
     bLoad:'Load JSON', bLoadTip:'Load a local .json file, paste JSON, or open a file of a public GitHub repository (drag & drop also supported)',
+    bOpen:'Open', bOpenTip:'Open a local diagram file (Ctrl+O)',
+    bSave:'Save', bSaveTip:'Save to the current file (Ctrl+S / Ctrl+Shift+S for Save As)',
+    bSaveAs:'Save As', bSaveAsTip:'Save diagram to a new file (Ctrl+Shift+S)',
+    desktopReadOnly:'Read-Only', desktopReadOnlyTip:'Bundled sample or read-only file. Pressing Ctrl+S opens Save As.',
+    desktopOpenFail:'Could not open file:\n', desktopSaveFail:'Could not save file:\n',
+    sampleTipDesktop:'Open a bundled read-only sample diagram (.pjpdjson)',
     bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
     bLegend:'Legend', bLegendTip:'Show or hide the legend (kinds of boxes, lines and more) in the bottom-right corner (remembered for this diagram in this browser)',
@@ -1897,7 +1910,8 @@ let view={x:0,y:0,k:1}, sel=null, connectMode=false, connectSrc=null, autoRoute=
 const cv=document.getElementById('cv'), panel=document.getElementById('panel'), hint=document.getElementById('hint');
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:canonical()}))}catch(e){}pruneScriptPermissions()}
+let desktopHooks=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:2,base:savedBase,saved:new Date().toISOString(),state:canonical()}))}catch(e){}pruneScriptPermissions();if(desktopHooks)desktopHooks.onSave()}
 function newId(p){const used=new Set([...S.nodes,...S.edges,...S.groups].map(o=>o.id));let id;do{id=p+(seq++)}while(used.has(id));return id}
 function push(){hist.push(JSON.stringify(canonical())); if(hist.length>200)hist.shift()}
 function undo(){if(!hist.length)return; S=JSON.parse(hist.pop()); if(!Array.isArray(S.layers))S.layers=[];
@@ -3228,11 +3242,13 @@ function updateTitle(){
   document.title=META.title?`${META.title} — ${base}`:base;
   h.textContent=META.title?`${base} — ${META.title}`:base;
   h.title=h.textContent;
+  if(desktopHooks)desktopHooks.onTitle();
 }
 // The dropdown shows the sample on screen (by its diagram id, among the samples whose JSON the page has) and is off while a
 // sample comes from GitHub.
 function updateSampleSelect(){
   const s=document.getElementById('sSample');
+  if(desktopHooks){desktopHooks.onUpdateSampleSelect(s);return}
   const cur=META.id?SAMPLES.find(x=>{const d=sampleDataOf(x);return d&&String(d.id??'')===META.id})?.id||'':'';
   s.innerHTML=`<option value="">${esc(T(sampleBusy?'sampleBusy':'samplePlaceholder'))}</option>`
     +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===cur&&!sampleBusy?' selected':''}>${esc(sampleName(x))}</option>`).join('');
@@ -3298,6 +3314,7 @@ function applyChromeLang(){
   document.getElementById('lmClose').textContent=T('modalClose');
   document.getElementById('dropTitle').textContent=T('dropTitle');
   document.getElementById('dropSub').textContent=T('dropSub');
+  if(desktopHooks)desktopHooks.onLang();
   layoutToolbar();
   if(!safeTip.hidden)placeSafeTip();
 }
@@ -3700,16 +3717,18 @@ function loadDocument(rawData,opt={}){
   updateIconPackUi();
   renderAll();
   fit();
+  if(desktopHooks)desktopHooks.onNewDocument();
 }
 function withLayers(st){if(!Array.isArray(st.layers))st.layers=[];return st}
 // Opens sample id as a new diagram. The sample the page carries, and every sample of a built HTML, opens at once; another
 // comes from GitHub (sampleUrl; once per page, later choices use the copy). Resolves true once it is open (false for an
 // unknown id), or rejects with the error list and leaves the diagram on screen as it is.
 function sampleDataOf(item){return item.data||(BUNDLED&&BUNDLED[item.id])||sampleCache.get(item.id)||null}
-function sampleName(item){return (item&&I18N[LANG].samples[item.id])||(item&&item.id)||''}
+function sampleName(item){return (item&&I18N[LANG].samples[item.id])||(item&&item.title)||(item&&item.id)||''}
 function loadSample(sampleId){
   const item=SAMPLES.find(x=>x.id===sampleId);
   if(!item)return Promise.resolve(false);
+  if(desktopHooks)return desktopHooks.loadSample(item);
   const open=d=>{if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
     loadDocument(clone(d),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false});return true};
   const have=sampleDataOf(item);
@@ -5847,6 +5866,170 @@ renderAll();requestAnimationFrame(fit);
 if(!/^#(?:pjpd|pjp|arch)-export(;|$)/.test(decodeURIComponent(location.hash)))restoreIconPackDb();
 // Resolves once a #load= / #file= / #gh= fragment present at startup has been handled (tests await it).
 let hashLoad=openFromHash();
+
+// ---- Desktop App Bridge (Tauri v2) ----
+// Active only inside the native Tauri desktop app (window.__TAURI__.core).
+// Completely inert in browsers, GitHub Pages, file://, standalone built HTML, and headless exports.
+const DESKTOP=(typeof window!=='undefined'&&window.__TAURI__&&window.__TAURI__.core)?window.__TAURI__:null;
+if(DESKTOP){
+  const autoRouteIds=new Set(SAMPLES.filter(x=>x.autoRoute).map(x=>x.id));
+  const desktopDoc={path:null,readOnly:true,dirty:false,exampleId:'webapp',savedSnap:null};
+  const snapNow=()=>JSON.stringify(canonical());
+
+  const bOpen=document.createElement('button');bOpen.id='bOpen';bOpen.type='button';
+  const bSave=document.createElement('button');bSave.id='bSave';bSave.type='button';
+  const bLoadEl=document.getElementById('bLoad');
+  const loadIdx=TOOLS.indexOf(bLoadEl);
+  if(loadIdx>=0){
+    bLoadEl.parentElement.insertBefore(bOpen,bLoadEl);
+    bLoadEl.parentElement.insertBefore(bSave,bLoadEl);
+    TOOLS.splice(loadIdx,0,bOpen,bSave);
+  }else{
+    toolbar.append(bOpen,bSave);
+    TOOLS.push(bOpen,bSave);
+  }
+  const roBadge=document.createElement('span');roBadge.id='roBadge';roBadge.className='ro-badge';roBadge.hidden=true;
+  const appTitleEl=document.getElementById('appTitle');
+  appTitleEl.insertAdjacentElement('afterend',roBadge);
+
+  function syncDesktopTitle(){
+    const base=T('appTitle');
+    const name=desktopDoc.path?baseName(desktopDoc.path):(META.title||base);
+    const mark=desktopDoc.dirty?'* ':'';
+    const ro=desktopDoc.readOnly?` [${T('desktopReadOnly')}]`:'';
+    const full=`${mark}${name}${ro} — ${base}`;
+    document.title=full;
+    roBadge.hidden=!desktopDoc.readOnly;
+    roBadge.textContent=T('desktopReadOnly');
+    roBadge.title=T('desktopReadOnlyTip');
+    bSave.textContent=T(desktopDoc.path&&!desktopDoc.readOnly?'bSave':'bSaveAs');
+    bSave.title=T(desktopDoc.path&&!desktopDoc.readOnly?'bSaveTip':'bSaveAsTip');
+    DESKTOP.core.invoke('set_window_title',{title:full}).catch(()=>{});
+  }
+
+  function applyDesktopLang(){
+    bOpen.textContent=T('bOpen');bOpen.title=T('bOpenTip');
+    syncDesktopTitle();
+  }
+
+  function openLoadedDiagram(res,opt={}){
+    const parsed=JSON.parse(String(res.content||'').replace(/^\uFEFF/,''));
+    loadDocument(parsed,{mode:'new',autoRoute:!!opt.autoRoute,restoreSaved:false});
+    desktopDoc.path=res.path||null;
+    desktopDoc.readOnly=!!res.readOnly;
+    desktopDoc.exampleId=res.exampleId||null;
+    desktopDoc.savedSnap=snapNow();
+    desktopDoc.dirty=false;
+    updateSampleSelect();
+    syncDesktopTitle();
+  }
+
+  async function desktopOpen(){
+    try{
+      const res=await DESKTOP.core.invoke('open_file_dialog');
+      if(res)openLoadedDiagram(res);
+    }catch(e){showError(T('desktopOpenFail')+errList(e))}
+  }
+
+  async function desktopSaveAs(){
+    try{
+      const content=prettyJson(exportData());
+      const defaultName=desktopDoc.path&&!desktopDoc.readOnly?baseName(desktopDoc.path):(fileBase()+'.pjpdjson');
+      const savedPath=await DESKTOP.core.invoke('save_file_dialog',{defaultName,content});
+      if(!savedPath)return;
+      desktopDoc.path=savedPath;
+      desktopDoc.readOnly=false;
+      desktopDoc.exampleId=null;
+      desktopDoc.savedSnap=snapNow();
+      desktopDoc.dirty=false;
+      INITIAL=clone(canonical());BASE=fingerprint(JSON.stringify(INITIAL));savedBase=BASE;
+      updateSampleSelect();
+      syncDesktopTitle();
+    }catch(e){showError(T('desktopSaveFail')+errList(e))}
+  }
+
+  async function desktopSave(){
+    if(!desktopDoc.path||desktopDoc.readOnly){await desktopSaveAs();return}
+    try{
+      const content=prettyJson(exportData());
+      await DESKTOP.core.invoke('save_diagram_file',{path:desktopDoc.path,content});
+      desktopDoc.savedSnap=snapNow();
+      desktopDoc.dirty=false;
+      INITIAL=clone(canonical());BASE=fingerprint(JSON.stringify(INITIAL));savedBase=BASE;
+      syncDesktopTitle();
+    }catch(e){showError(T('desktopSaveFail')+errList(e))}
+  }
+
+  bOpen.onclick=desktopOpen;
+  bSave.onclick=desktopSave;
+
+  document.addEventListener('keydown',ev=>{
+    if(errDialog.open)return;
+    const mod=ev.ctrlKey||ev.metaKey;
+    if(!mod)return;
+    const k=ev.key.toLowerCase();
+    if(k==='s'){ev.preventDefault();if(ev.shiftKey)desktopSaveAs();else desktopSave();return}
+    if(k==='o'&&!ev.shiftKey){ev.preventDefault();desktopOpen()}
+  });
+
+  desktopHooks={
+    onTitle:syncDesktopTitle,
+    onLang:applyDesktopLang,
+    onNewDocument:()=>{
+      desktopDoc.path=null;desktopDoc.readOnly=false;desktopDoc.exampleId=null;
+      desktopDoc.savedSnap=snapNow();desktopDoc.dirty=false;syncDesktopTitle();
+    },
+    onSave:()=>{
+      if(desktopDoc.savedSnap===null)return;
+      const nextDirty=snapNow()!==desktopDoc.savedSnap;
+      if(nextDirty!==desktopDoc.dirty){desktopDoc.dirty=nextDirty;syncDesktopTitle()}
+    },
+    onUpdateSampleSelect:s=>{
+      const cur=desktopDoc.exampleId||'';
+      s.innerHTML=`<option value="">${esc(T(sampleBusy?'sampleBusy':'samplePlaceholder'))}</option>`
+        +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===cur&&!sampleBusy?' selected':''}>${esc(sampleName(x))}</option>`).join('');
+      s.disabled=sampleBusy;
+      s.title=T('sampleTipDesktop');
+    },
+    loadSample:async item=>{
+      const res=await DESKTOP.core.invoke('load_example',{id:item.id});
+      openLoadedDiagram(res,{autoRoute:!!item.autoRoute});
+      return true;
+    }
+  };
+
+  if(DESKTOP.event&&typeof DESKTOP.event.listen==='function'){
+    DESKTOP.event.listen('tauri://drag-drop',async ev=>{
+      const paths=ev&&ev.payload&&Array.isArray(ev.payload.paths)?ev.payload.paths:[];
+      const p=paths[0];
+      if(!p)return;
+      try{
+        const res=await DESKTOP.core.invoke('read_diagram_file',{path:p});
+        openLoadedDiagram(res);
+        closeModal();
+      }catch(e){showError(T('desktopOpenFail')+errList(e))}
+    }).catch(()=>{});
+  }
+
+  applyDesktopLang();
+  layoutToolbar();
+
+  (async()=>{
+    try{
+      const exList=await DESKTOP.core.invoke('list_examples');
+      if(Array.isArray(exList)&&exList.length){
+        SAMPLES.length=0;
+        exList.forEach(m=>SAMPLES.push({id:m.id,title:m.title,autoRoute:autoRouteIds.has(m.id)}));
+        updateSampleSelect();
+      }
+    }catch(e){}
+    try{
+      const initFile=await DESKTOP.core.invoke('get_initial_file');
+      if(initFile){openLoadedDiagram(initFile)}
+      else{desktopDoc.savedSnap=snapNow();syncDesktopTitle()}
+    }catch(e){showError(T('desktopOpenFail')+errList(e))}
+  })();
+}
 </script>
 <script>
 // Headless export entrypoint for scripts/export.sh and scripts/export.ps1:

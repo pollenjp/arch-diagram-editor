@@ -33,6 +33,7 @@ English: [README.md](README.md)
 - **1 行に収まるツールバー** — ツールバーは折り返しません。入りきらないボタンは右端の **▾** の先にあり、押すと下の行に全部並びます（広げたかどうかはこのブラウザに残ります）。
 - **URL で図を渡して開く** — 図の JSON を持つ script や道具（図の JSON を書いたコーディングエージェントなど）は、URL の fragment（`#load=…`）に図を入れて、読み込んだ状態のエディタを開けます。手元のファイルを指す口（`#file=…`）と、public な GitHub の repo のファイルを指す口（`#gh=…`）もあります。fragment はブラウザの外へ出ません。詳しくは「[URL で図を渡して開く](#url-で図を渡して開く)」と「[public な GitHub の repo の図を開く](#public-な-github-の-repo-の図を開く)」。
 - **見本ギャラリー** — ヘッダーの **「見本を選ぶ…」** から、[`examples/`](examples/) の 12 種類の見本図（既定は 9 ノード・3 グループ・11 エッジの基本の Web アプリ）を切り替えられます。**「Web アプリ (手順つき)」** は写真を 1 枚上げる流れを 6 つの手順で辿る見本、**「Web アプリ (レイヤーごとの配置)」** はレイヤー「非同期の処理」だけを選ぶとそのレイヤーの配置に並び替わる見本、**「拠点のネットワーク (木の形)」** はネットワークを木の形に並べた見本で、2D 密集配置のクラウド・コンテナ構成図（**Google Cloud の Vaultwarden 構成**・**Google Cloud の Matrix チャット基盤**・**Kubernetes アプリ基盤**）では入れ子の境界・月額試算・マニフェスト例とともに `iconKey` による公式アイコンパック差し替えを試せます。ページに入っているのは既定の 1 つだけで、ほかは選んだときに GitHub から読みます（「[見本](#見本)」）。
+- **ローカルデスクトップアプリ (任意・Windows / Tauri v2)** — [`app/`](app/) をビルドすると、Windows エクスプローラーから `.pjpdjson`（および pJPD の `.json`）をダブルクリックで直接開き、そのまま上書き保存（`Ctrl+S` / `Ctrl+Shift+S`、1 ファイル = 1 ウィンドウ）できます。見本はインストール先の `examples/*.pjpdjson` からオフラインで読取専用ロードされます。詳しくは「[デスクトップアプリ (Windows / Tauri v2)](#デスクトップアプリ-windows--tauri-v2)」。
 
 ## 使い方
 
@@ -214,6 +215,43 @@ https://pollenjp.github.io/pjpd/?lang=ja#gh=https://github.com/example/diagrams/
 
 `detail` は箱（や線）を押したときに開く説明（任意）です。既定はテキストで、`"detailFormat": "html"` にすると HTML として閉じた枠（sandbox の iframe）の中だけに出し（スクリプトは見る人が許したときだけ動きます）、`"detailFormat": "code"` にするとコードとして出します（JSON は字下げして色分け）。`edgeKinds` と線の `kind` で線を種類（許可・拒否・信頼など）ごとに描き、`badges` と `icon` で箱に印を付け、`legend` で凡例を出せます（「[線の種類](docs/json-format.ja.md#線の種類-edgekinds)」）。`steps` は図を 1 つずつ辿る手順（任意）です。座標が無ければ箱は左→右に並び、`"layout": "tb"` か `"layout": "tree"` にすると上→下か木の形に並びます（「[自動配置](docs/json-format.ja.md#自動配置-layout)」）。
 
+## デスクトップアプリ (Windows / Tauri v2)
+
+`app/` には、Rust と Tauri v2（Windows の WebView2 を利用）で動く任意のローカルデスクトップアプリを同梱しています（Node.js / npm は不要）。バイナリにはルートの [`index.html`](index.html) のみを埋め込み、ルートの [`examples/*.json`](examples/) は外部ファイル `examples/*.pjpdjson` として配置して起動後に読取専用で動的ロードします。
+
+### ワークスペースのバイナリ
+
+| バイナリ | 役割 |
+| --- | --- |
+| `pjpd-app.exe` | ネイティブデスクトップエディタ（1 ファイル = 1 ウィンドウ、`Ctrl+O` で開く、`Ctrl+S` で上書き保存、`Ctrl+Shift+S` で別名保存、ドラッグ＆ドロップ、読取専用の見本ロード）。 |
+| `pjpd-open.exe` | コンソール画面を出さない `.json` ディスパッチャ。`*.pjpdjson`・`*.pjpd.json` および先頭 16 KiB に `"editor": {"name": "pJPD"}` を持つ通常の `.json` を `pjpd-app.exe` で開き、その他の `.json` は退避済みの既定アプリへ転送します（無限ループ防止ガードと Windows「プログラムから開く」フォールバック付き）。 |
+| `pjpd.exe` | ユーザー単位（`HKCU`・管理者権限不要）の関連付け管理 CLI（`register` / `unregister` / `status` / `open <file>`）。 |
+
+### ソースからビルド (Windows)
+
+```powershell
+cargo build --manifest-path app/Cargo.toml --release --workspace
+```
+
+### Windows エクスプローラー関連付けの登録 (`HKCU`)
+
+```powershell
+# 書き込まずに予定の HKCU レジストリ項目を確認
+.\app\target\release\pjpd.exe register --dry-run
+
+# .pjpdjson 直接関連付け・.json の「プログラムから開く」候補・右クリック「Open with pJPD」を登録
+.\app\target\release\pjpd.exe register
+
+# 任意: .json ディスパッチャも登録 (既存の .json 既定アプリを %APPDATA%\pjpd\dispatcher.json へ自動退避)
+.\app\target\release\pjpd.exe register --json-dispatcher
+
+# 登録・フォールバック状態の確認 / pJPD の HKCU 登録を削除
+.\app\target\release\pjpd.exe status
+.\app\target\release\pjpd.exe unregister
+```
+
+Windows 10/11 では、`pjpd register --json-dispatcher` の実行後に **設定 → アプリ → 既定のアプリ** で `.json` の既定アプリに **pJPD JSON Dispatcher** を 1 回選択してください（`--open-settings` で設定画面を開けます）。フォールバック先が未設定または無効な場合、`pjpd-open.exe` は Windows 標準の「プログラムから開く」ダイアログを開きます（候補に **pJPD** も表示されます）。
+
 ## ローカル CLI ツール (任意)
 
 図の JSON を 1 ファイル HTML に埋め込んで配布したり、ヘッドレスブラウザで SVG/PNG や before/after 比較 HTML を一括書き出しすることもできます。
@@ -296,6 +334,12 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # ヘッドレス Chromium・CLI 互換・書き出しの全自動テスト
 ./scripts/test.sh
+
+# Rust デスクトップアプリのワークスペース検証 (フォーマット・静的解析・テスト・Windows リリースビルド)
+cargo fmt --manifest-path app/Cargo.toml --all --check
+cargo clippy --manifest-path app/Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --manifest-path app/Cargo.toml --workspace
+cargo build --manifest-path app/Cargo.toml --release --workspace
 ```
 
 ## ライセンス
