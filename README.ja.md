@@ -228,6 +228,30 @@ https://pollenjp.github.io/pjpd/?lang=ja#gh=https://github.com/example/diagrams/
 | `pjpd-open.exe` | コンソール画面を出さない `.json` ディスパッチャ。`*.pjpdjson`・`*.pjpd.json` および先頭 16 KiB に `"editor": {"name": "pJPD"}` を持つ通常の `.json` を `pjpd-app.exe` で開き、その他の `.json` は退避済みの既定アプリへ転送します（無限ループ防止ガードと Windows「プログラムから開く」フォールバック付き）。 |
 | `pjpd.exe` | ユーザー単位（`HKCU`・管理者権限不要）の関連付け管理 CLI（`register` / `unregister` / `status` / `open <file>`）。 |
 
+### GitHub Releases からダウンロード (推奨)
+
+ビルド済みの Windows x64 配布物を **[GitHub Releases](https://github.com/pollenjp/pjpd/releases)** で公開しています。まったく同じ 1:1 のファイル構成（`pjpd-app.exe`・`pjpd-open.exe`・`pjpd.exe`・`examples/*.pjpdjson`・`README.md`・`README.ja.md`・`LICENSE`）を持つ 2 形式を用意しており、それぞれに `.sha256` チェックサムファイルを添付しています:
+
+- **`pjpd-windows-x86_64.msi`** — ユーザー単位の Windows インストーラ（管理者権限不要・UAC 画面なし・既定のインストール先は `%LOCALAPPDATA%\Programs\pJPD`・未署名）。
+  - カスタムインストール画面で各機能を選択できます: **pJPD**（本体・見本・`.pjpdjson` および `.json` の「プログラムから開く」登録・必須）、**Register `.json` dispatcher**（**既定で ON** — `pjpd.exe register --json-dispatcher` を実行し既存の `.json` ハンドラを `%APPDATA%\pjpd\dispatcher.json` へ退避。`.pjpdjson` と右クリックのみにしたい場合はチェックを外せます）、**Add to user PATH**（既定で ON）、**Start Menu shortcut**（既定で ON）、**Desktop shortcut**（任意）。
+  - **Register `.json` dispatcher** を有効にしてインストールしたあと、Windows 10/11 では **設定 → アプリ → 既定のアプリ → `.json`** で **pJPD JSON Dispatcher** を 1 回選択してください（Windows が `.json` の `UserChoice` をハッシュ保護しているため、既定アプリの切替は設定画面での 1 回の操作が必要です）。
+- **`pjpd-windows-x86_64.zip`** — 同一ファイル構成のポータブル版アーカイブ。任意のフォルダへ展開して利用できます。エクスプローラー関連付けが必要な場合は `pjpd.exe register`（または `pjpd.exe register --json-dispatcher`）を実行してください。
+
+ダウンロードした配布物を実行する前に、PowerShell で SHA-256 チェックサムを検証してください:
+
+```powershell
+$file = 'pjpd-windows-x86_64.msi' # または 'pjpd-windows-x86_64.zip'
+$expected = ((Get-Content -LiteralPath "$file.sha256") -split '\s+')[0].ToLower()
+$actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected, got $actual" }
+"SHA-256 OK: $actual"
+```
+
+### アンインストール (Windows)
+
+- **MSI 版**: **設定 → アプリ → インストールされているアプリ → pJPD → アンインストール** から削除します。アンインストール時に `pjpd.exe unregister` が自動実行され、`HKCU` のファイル関連付け・ユーザー `PATH`・ショートカット・本体ファイルがまとめて削除されます（再インストールに備え `%APPDATA%\pjpd\dispatcher.json` は保持されます）。
+- **ポータブル ZIP 版**: 関連付けを登録していた場合は先に `pjpd.exe unregister` を実行し、そのあと展開フォルダを削除してください。
+
 ### ソースからビルド (Windows)
 
 ```powershell

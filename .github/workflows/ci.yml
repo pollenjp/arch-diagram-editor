@@ -40,6 +40,12 @@ jobs:
       - name: README animated SVGs match generator
         run: go tool make-readme-svgs --check
 
+      - name: ShellCheck
+        run: shellcheck -x .github/scripts/*.sh
+
+      - name: Release notes check
+        run: bash .github/scripts/release-notes.sh >/dev/null
+
       - name: Headless Chromium & CLI E2E tests
         run: go tool test
 
@@ -55,7 +61,7 @@ jobs:
 
   rust-windows:
     name: Desktop App & Windows Integration (Rust)
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,3 +86,9 @@ jobs:
           .\app\target\release\pjpd.exe register --dry-run
           .\app\target\release\pjpd.exe register --json-dispatcher --dry-run
           .\app\target\release\pjpd.exe unregister --dry-run
+
+      - name: Build and verify Windows ZIP and MSI packages
+        shell: pwsh
+        run: |
+          ./.github/scripts/windows-dist.ps1 -BinDir app\target\release -Out dist
+          ./.github/scripts/windows-msi.ps1 -BinDir app\target\release -Out dist

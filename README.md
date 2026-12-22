@@ -228,6 +228,30 @@ Minimal example:
 | `pjpd-open.exe` | Windowless `.json` dispatcher: opens `*.pjpdjson`, `*.pjpd.json`, and plain `.json` files whose top-level `"editor": {"name": "pJPD"}` in `pjpd-app.exe`, and forwards all other `.json` files to your saved fallback app (with loop guard and Windows **Open With** dialog fallback). |
 | `pjpd.exe` | Console CLI for per-user (`HKCU`, no Administrator required) file association setup: `register`, `unregister`, `status`, and `open <file>`. |
 
+### Download from GitHub Releases (recommended)
+
+Prebuilt Windows x64 packages are published on **[GitHub Releases](https://github.com/pollenjp/pjpd/releases)** in two formats with an identical 1:1 file layout (`pjpd-app.exe`, `pjpd-open.exe`, `pjpd.exe`, `examples/*.pjpdjson`, `README.md`, `README.ja.md`, `LICENSE`), each accompanied by a `.sha256` checksum file:
+
+- **`pjpd-windows-x86_64.msi`** — Per-user Windows Installer (no Administrator privileges / no UAC prompt; installs to `%LOCALAPPDATA%\Programs\pJPD` by default; unsigned).
+  - Features selectable in the installer's custom setup screen: **pJPD** (core files and `.pjpdjson` / `.json` Open With associations, required), **Register `.json` dispatcher** (**enabled by default** — runs `pjpd.exe register --json-dispatcher` and captures your existing `.json` handler into `%APPDATA%\pjpd\dispatcher.json`; uncheck if you only want `.pjpdjson` and right-click Open With), **Add to user PATH** (enabled by default), **Start Menu shortcut** (enabled by default), and **Desktop shortcut** (opt-in).
+  - After installing with **Register `.json` dispatcher** enabled, select **pJPD JSON Dispatcher** once as the default app for `.json` in **Settings → Apps → Default apps** (Windows 10/11 hash-protects `.json` `UserChoice`, so this final choice must be made in Windows Settings).
+- **`pjpd-windows-x86_64.zip`** — Portable archive with the exact same directory tree. Extract it anywhere and run `pjpd.exe register` (or `pjpd.exe register --json-dispatcher`) if you want Windows File Explorer integration.
+
+Verify the SHA-256 checksum in PowerShell before running the downloaded asset:
+
+```powershell
+$file = 'pjpd-windows-x86_64.msi' # or 'pjpd-windows-x86_64.zip'
+$expected = ((Get-Content -LiteralPath "$file.sha256") -split '\s+')[0].ToLower()
+$actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected, got $actual" }
+"SHA-256 OK: $actual"
+```
+
+### Uninstall (Windows)
+
+- **MSI install**: Open **Settings → Apps → Installed apps → pJPD → Uninstall**. Uninstallation automatically runs `pjpd.exe unregister` to remove pJPD's per-user `HKCU` file associations, removes the user `PATH` entry and shortcuts, and deletes the installed files (`%APPDATA%\pjpd\dispatcher.json` is left intact in case you reinstall).
+- **Portable ZIP**: Run `pjpd.exe unregister` first if you registered file associations, then delete the extracted folder.
+
 ### Build from source (Windows)
 
 ```powershell

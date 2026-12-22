@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Per-user Windows Installer (MSI) for pJPD (WiX Toolset v3).
+  Design: docs/superpowers/specs/2026-12-22-windows-release-installer-design.md
+
+  Built by .github/scripts/windows-msi.ps1 with:
+    candle.exe -nologo -wx -arch x64 -dProductVersion=<X.Y.Z> -dStageDir=<stage> -dLicenseRtf=<rtf> -dAppIcon=<ico> -out <work>\ installer\windows\pjpd.wxs <work>\examples.wxs
+    light.exe -nologo -wx -ext WixUIExtension -ext WixUtilExtension -sice:ICE91 -out <out>\pjpd-windows-x86_64.msi <work>\pjpd.wixobj <work>\examples.wixobj
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="pJPD"
+           Language="1033"
+           Version="$(var.ProductVersion)"
+           Manufacturer="pollenjp"
+           UpgradeCode="9D7E5A8F-8BAC-4036-A4ED-A199916314FC">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             Description="pJPD Windows installer"
+             Comments="Interactive architecture diagram editor with Windows File Explorer integration" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  Schedule="afterInstallInitialize" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Default level 100: Level 1 features install by default; Level 1000 features are opt-in. -->
+    <Property Id="INSTALLLEVEL" Value="100" />
+    <Icon Id="PjpdIcon.ico" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="PjpdIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/pollenjp/pjpd" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/pollenjp/pjpd#readme" />
+
+    <!--
+      Remember Property Pattern for INSTALLFOLDER so uninstall, modify, repair, and upgrade restore
+      a custom install directory (and RemoveEnvironmentStrings / pjpd.exe unregister target the
+      exact install path), while still honoring an explicit command-line INSTALLFOLDER=... override.
+    -->
+    <Property Id="REMEMBERED_INSTALLFOLDER">
+      <RegistrySearch Id="RememberedInstallFolderSearch"
+                      Root="HKCU"
+                      Key="Software\pollenjp\pJPD"
+                      Name="InstallDir"
+                      Type="raw"
+                      Win64="yes" />
+    </Property>
+    <CustomAction Id="SaveCmdLineInstallFolder"
+                  Property="CMDLINE_INSTALLFOLDER"
+                  Value="[INSTALLFOLDER]"
+                  Execute="firstSequence" />
+    <CustomAction Id="RestoreRememberedInstallFolder"
+                  Property="INSTALLFOLDER"
+                  Value="[REMEMBERED_INSTALLFOLDER]"
+                  Execute="firstSequence" />
+    <CustomAction Id="RestoreCmdLineInstallFolder"
+                  Property="INSTALLFOLDER"
+                  Value="[CMDLINE_INSTALLFOLDER]"
+                  Execute="firstSequence" />
+
+    <!--
+      Per-user HKCU file association registration and unregistration via WixQuietExec64
+      (no flashing console window). Impersonate="yes" is required so pjpd.exe writes to HKCU.
+    -->
+    <CustomAction Id="SetRegisterWithDispatcherCmd"
+                  Property="RegisterWithDispatcher"
+                  Value="&quot;[INSTALLFOLDER]pjpd.exe&quot; register --json-dispatcher"
+                  Execute="immediate" />
+    <CustomAction Id="RegisterWithDispatcher"
+                  BinaryKey="WixCA"
+                  DllEntry="WixQuietExec64"
+                  Execute="deferred"
+                  Return="check"
+                  Impersonate="yes" />
+
+    <CustomAction Id="SetRegisterCoreOnlyCmd"
+                  Property="RegisterCoreOnly"
+                  Value="&quot;[INSTALLFOLDER]pjpd.exe&quot; register"
+                  Execute="immediate" />
+    <CustomAction Id="RegisterCoreOnly"
+                  BinaryKey="WixCA"
+                  DllEntry="WixQuietExec64"
+                  Execute="deferred"
+                  Return="check"
+                  Impersonate="yes" />
+
+    <CustomAction Id="SetUnregisterPjpdCmd"
+                  Property="UnregisterPjpd"
+                  Value="&quot;[INSTALLFOLDER]pjpd.exe&quot; unregister"
+                  Execute="immediate" />
+    <CustomAction Id="UnregisterPjpd"
+                  BinaryKey="WixCA"
+                  DllEntry="WixQuietExec64"
+                  Execute="deferred"
+                  Return="ignore"
+                  Impersonate="yes" />
+
+    <InstallUISequence>
+      <Custom Action="SaveCmdLineInstallFolder" Before="AppSearch">INSTALLFOLDER</Custom>
+      <Custom Action="RestoreRememberedInstallFolder" After="AppSearch">REMEMBERED_INSTALLFOLDER AND NOT CMDLINE_INSTALLFOLDER</Custom>
+      <Custom Action="RestoreCmdLineInstallFolder" After="RestoreRememberedInstallFolder">CMDLINE_INSTALLFOLDER</Custom>
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="SaveCmdLineInstallFolder" Before="AppSearch">INSTALLFOLDER</Custom>
+      <Custom Action="RestoreRememberedInstallFolder" After="AppSearch">REMEMBERED_INSTALLFOLDER AND NOT CMDLINE_INSTALLFOLDER</Custom>
+      <Custom Action="RestoreCmdLineInstallFolder" After="RestoreRememberedInstallFolder">CMDLINE_INSTALLFOLDER</Custom>
+
+      <!-- Remove HKCU file associations on full uninstall (skipped during MajorUpgrade). -->
+      <Custom Action="SetUnregisterPjpdCmd" Before="UnregisterPjpd">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="UnregisterPjpd" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+
+      <!-- Register HKCU file associations after files are installed. -->
+      <Custom Action="SetRegisterWithDispatcherCmd" After="InstallFiles">&amp;JsonDispatcher=3</Custom>
+      <Custom Action="RegisterWithDispatcher" After="SetRegisterWithDispatcherCmd">&amp;JsonDispatcher=3</Custom>
+      <Custom Action="SetRegisterCoreOnlyCmd" After="RegisterWithDispatcher">&amp;Core=3 AND NOT (&amp;JsonDispatcher=3)</Custom>
+      <Custom Action="RegisterCoreOnly" After="SetRegisterCoreOnlyCmd">&amp;Core=3 AND NOT (&amp;JsonDispatcher=3)</Custom>
+    </InstallExecuteSequence>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="pJPD">
+            <Directory Id="EXAMPLESDIR" Name="examples" />
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <Feature Id="Core"
+             Title="pJPD"
+             Description="Installs pjpd-app.exe, pjpd-open.exe, pjpd.exe, bundled read-only examples, READMEs, and LICENSE, and registers .pjpdjson and .json Open With associations."
+             Level="1"
+             Absent="disallow"
+             AllowAdvertise="no"
+             ConfigurableDirectory="INSTALLFOLDER"
+             Display="expand">
+      <ComponentGroupRef Id="CoreComponents" />
+      <ComponentGroupRef Id="ExamplesComponents" />
+
+      <Feature Id="JsonDispatcher"
+               Title="Register .json dispatcher"
+               Description="Registers pJPD JSON Dispatcher (pjpd-open.exe) and captures your existing .json handler into %APPDATA%\pjpd\dispatcher.json. Select pJPD JSON Dispatcher once in Windows Default Apps for .json to open pJPD diagrams directly and forward other .json files."
+               Level="1"
+               AllowAdvertise="no">
+        <ComponentRef Id="JsonDispatcherComp" />
+      </Feature>
+
+      <Feature Id="PathExe"
+               Title="Add to user PATH"
+               Description="Adds the install folder (pjpd.exe) to your user PATH so new terminals can run pjpd."
+               Level="1"
+               AllowAdvertise="no">
+        <ComponentRef Id="PathExeEnv" />
+      </Feature>
+
+      <Feature Id="StartMenuShortcut"
+               Title="Start Menu shortcut"
+               Description="Adds a pJPD shortcut to your Start Menu."
+               Level="1"
+               AllowAdvertise="no">
+        <ComponentRef Id="StartMenuShortcutComp" />
+      </Feature>
+
+      <Feature Id="DesktopShortcut"
+               Title="Desktop shortcut"
+               Description="Adds a pJPD shortcut to your Desktop."
+               Level="1000"
+               AllowAdvertise="no">
+        <ComponentRef Id="DesktopShortcutComp" />
+      </Feature>
+    </Feature>
+
+    <UIRef Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+  </Product>
+
+  <Fragment>
+    <!-- Exact 1:1 file parity with pjpd-windows-x86_64.zip (.github/scripts/windows-dist.ps1). -->
+    <ComponentGroup Id="CoreComponents">
+      <ComponentRef Id="CoreExeComp" />
+      <ComponentRef Id="CoreDocFilesComp" />
+    </ComponentGroup>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="CoreExeComp" Guid="BA1A910D-71AD-4C29-9BA0-021F6F874FA3">
+        <File Id="PjpdAppExe" Source="$(var.StageDir)\pjpd-app.exe" KeyPath="no" />
+        <File Id="PjpdOpenExe" Source="$(var.StageDir)\pjpd-open.exe" KeyPath="no" />
+        <File Id="PjpdCliExe" Source="$(var.StageDir)\pjpd.exe" KeyPath="no" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="InstallDir"
+                       Type="string"
+                       Value="[INSTALLFOLDER]"
+                       KeyPath="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="Core"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="CoreDocFilesComp" Guid="2C5837CB-16E2-4F17-8BFB-0A51972CEA96">
+        <File Id="ReadmeMd" Source="$(var.StageDir)\README.md" KeyPath="no" />
+        <File Id="ReadmeJaMd" Source="$(var.StageDir)\README.ja.md" KeyPath="no" />
+        <File Id="LicenseFile" Source="$(var.StageDir)\LICENSE" KeyPath="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="DocFiles"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="JsonDispatcherComp" Guid="87DC971E-CBD9-427F-9994-60E6D8462833">
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="JsonDispatcher"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="PathExeEnv" Guid="99ACD650-46E4-4328-9C53-C1617F6EC697">
+        <Environment Id="UserPathExe"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="PathExe"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcutComp" Guid="820B917F-2F05-4249-9184-4F2882571341">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="pJPD"
+                  Description="pJPD Architecture Diagram Editor"
+                  Target="[INSTALLFOLDER]pjpd-app.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Advertise="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="StartMenuShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcutComp" Guid="33647D0D-B7C3-4D19-AB63-7C802AC96755">
+        <Shortcut Id="DesktopShortcut"
+                  Name="pJPD"
+                  Description="pJPD Architecture Diagram Editor"
+                  Target="[INSTALLFOLDER]pjpd-app.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Advertise="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\pollenjp\pJPD"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
