@@ -11,6 +11,9 @@ Examples live in [`examples/`](../examples/):
 - `webapp-layer-pos.json` — A diagram with positions of its own for when the layer "非同期の処理" (background jobs) is shown alone (`layerPos`)
 - `network-site.json` — The network of a site laid out as a tree (`layout: "tree"`, `roots`), with VLANs as groups and the physical wiring and what a VPN reaches as layers
 - `aws-iam.json` — A fictional AWS account: account › region › VPC › availability zone › subnet as nested groups of kinds (`parent`, `groupKinds`), IAM trust, allow and deny as kinds of lines and layers, IAM policies as code descriptions, and the steps from AssumeRole to reading S3
+- `gcp-vaultwarden.json` — A fictional self-hosted Vaultwarden architecture on Google Cloud in a compact 2D layout (`layout: "keep"`), with nested project / region / VPC boundaries, monthly cost badges, an HTML cost breakdown table, walkthrough steps, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
+- `matrix-gcp.json` — A fictional self-hosted Matrix (Tuwunel) architecture on Google Cloud in a compact 2D layout, with OIDC login, mobile push notification paths, IAP SSH, monthly cost estimates, MIT fallback SVGs and `gcp/*` `iconKey` identifiers
+- `k8s-platform.json` — A fictional Kubernetes application platform (`Cluster › Namespace / Control Plane`) in a compact 2D layout, with Ingress, API + HPA, async queue workers + CronJob, PostgreSQL StatefulSet + PVC, least-privilege RBAC, default-deny NetworkPolicy, YAML `code` descriptions, MIT fallback SVGs and `k8s/*` `iconKey` identifiers
 
 The **Samples** dropdown of the editor lists them all: the page carries `webapp.json` and reads the others from GitHub when chosen (see the [README](../README.md#samples)).
 
@@ -205,7 +208,8 @@ Groups can sit inside groups, as an AWS account holds a region, a region a VPC, 
 | `note` | Optional rationale or memo. |
 | `detail` | Optional description, opened in a panel right of the diagram when the node is clicked (see [Descriptions](#descriptions)). Empty or missing means no description. |
 | `detailFormat` | How `detail` is shown: `"text"` (default), `"html"` or `"code"`. |
-| `icon` | An icon drawn at the left of the box: SVG markup or a `data:image/…` URI (see [Icons](#icons-icon)). Defaults to the icon of the node's kind. |
+| `icon` | An icon drawn at the left of the box: SVG markup or a `data:image/…` URI (see [Icons and official icon packs](#icons-icon-iconkey)). Defaults to the icon of the node's kind. |
+| `iconKey` | Optional vendor/pack lookup key `"<provider>/<name>"` (such as `"gcp/cloud-run"` or `"k8s/ing"`). Uses a locally loaded icon pack when matched, falling back to `icon` and the kind's icon (see [Icons and official icon packs](#icons-icon-iconkey)). |
 | `badges` | Small colored tags along the bottom of the box: strings or `{ "text", "color" }` (see [Badges](#badges-badges)). |
 
 ## Edges
@@ -315,7 +319,8 @@ An edge can be a shorthand tuple `[from, to, label?, dashed?]` or an object:
 | `fill` | The fill inside the frame (default: the fill of a group). |
 | `fillDark` | `fill` for the dark theme (default: the dark theme's fill of a group, so that a light `fill` does not glare). |
 | `line` | `"solid"`, `"dashed"` (default, as a group without a kind) or `"dotted"`. |
-| `icon` | An icon at the top left, left of the title: SVG markup or a `data:image/…` URI, drawn only as an image, as the icons of nodes (see [Icons](#icons-icon)). |
+| `icon` | An icon at the top left, left of the title: SVG markup or a `data:image/…` URI, drawn only as an image, as the icons of nodes (see [Icons and official icon packs](#icons-icon-iconkey)). |
+| `iconKey` | Optional vendor/pack lookup key `"<provider>/<name>"` (such as `"gcp/vpc"` or `"k8s/ns"`), resolved against a locally loaded icon pack with fallback to `icon` (see [Icons and official icon packs](#icons-icon-iconkey)). |
 
 - **In the editor**
   - The side panel of a group picks its kind (or none).
@@ -419,32 +424,49 @@ A node or an edge can carry a longer description in `detail`, as plain text (def
   - The side panel edits a node's badges as one line separated by commas; a badge that the node had keeps its color, and a new one gets the default color.
   - Export JSON, Export Image and Export Diff keep, draw and list them.
 
-## Icons (`icon`)
+## Icons and official icon packs (`icon`, `iconKey`)
 
-`icon` draws a small picture at the left of a box. Give one to a kind in `kinds` (every node of that kind shows it), or to a node (which wins over its kind's).
+`icon` draws a small picture at the left of a box (or at the top left of a group frame on `groupKinds`). Give one to a kind in `kinds` (every node of that kind shows it), to a `groupKinds` entry, or directly to a node (which wins over its kind's). In addition, `nodes[]`, `kinds` and `groupKinds` can carry an optional `iconKey` that swaps in an icon from an official vendor pack loaded locally in the viewer's browser.
 
 ```json
 "kinds": {
-  "store": { "name": "Storage", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
+  "store": { "name": "Storage", "color": "#fbf3dc", "iconKey": "gcp/cloud-storage",
+    "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
 },
 "nodes": [
+  { "id": "api", "label": "Cloud Run", "kind": "service", "iconKey": "gcp/cloud-run",
+    "icon": "<svg viewBox=\"0 0 16 16\"><polygon points=\"3,2.5 13.5,8 3,13.5 5.5,8\" fill=\"#2563eb\"/></svg>" },
   { "id": "role", "label": "app-role", "kind": "service", "icon": "data:image/png;base64,iVBORw0KGgo…" }
 ]
 ```
 
-- **Values**
+- **`icon` values**
   - SVG markup that starts with `<svg` (after an optional XML declaration and comments) and ends with `</svg>`.
   - Or a `data:` URI of an image: `data:image/svg+xml`, `png`, `jpeg`, `gif` or `webp`.
-  - Anything else fails validation, a URL of another site or a relative path too: the editor never loads an icon from anywhere.
+  - Anything else fails validation, a URL of another site or a relative path too: the editor never loads an icon from anywhere over the network.
+- **`iconKey` values and fallback order**
+  - Non-empty string of the form `"<provider>/<name>"` (`^[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9._-]{0,95}$`), such as `"gcp/cloud-run"`, `"gcp/vpc"`, `"aws/ec2"`, `"azure/aks"`, `"k8s/ing"` or `"k8s/deploy"`.
+  - On a node, resolution checks: (1) loaded pack match for `node.iconKey`, (2) `node.icon` when `node.iconKey` is unset, (3) loaded pack match for `kind.iconKey`, (4) `node.icon` fallback when `node.iconKey` had no pack match, (5) `kind.icon`. On a group kind, it checks the loaded pack match for `groupKind.iconKey`, then `groupKind.icon`.
+  - When no icon pack is loaded (or a key is not in the loaded pack), the diagram renders identically to before — preserving existing fingerprints, saved edits and exported bytes/pixels.
+- **Loading official icon packs locally (`.zip` / `.svg`)**
+  - Use **Icon Pack** in the toolbar (or drag and drop `.zip` / `.svg` files onto the page) to load vendor icon packs you downloaded locally; multiple archives merge incrementally and **Clear** unloads them.
+  - Extraction runs 100% in the browser using a built-in Stored/Deflate ZIP reader (`DecompressionStream('deflate-raw')` with entry and total uncompressed byte caps against ZIP bombs; `__MACOSX/`, `._*` and non-`.svg` files are ignored, and DOCTYPE/ENTITY declarations with internal subsets are rejected).
+  - Normalized filename matching supports:
+    - **Google Cloud (`gcp/*`)**: Core (`Unique Icons/<Service>/SVG/*-color-rgb.svg`), Category (`Category Icons/<Category>/SVG/*`) and Legacy (`<service>/<service>.svg`) archives, merged with **Core > Category > Legacy** priority regardless of load order (with common aliases such as `gcp/vpc`, `gcp/iam`, `gcp/iap`, `gcp/cloud-kms`, `gcp/gcs`, `gcp/gce`, `gcp/gke`).
+    - **AWS (`aws/*`)**: `Arch_<Service>_64|48|32|16.svg`, `Res_…` and `Arch-Group-Icons/*` (preferring larger light-palette variants, with aliases such as `aws/ec2`, `aws/s3`, `aws/rds`, `aws/vpc`, `aws/alb`, `aws/iam`, `aws/kms`).
+    - **Azure (`azure/*`)**: `<number>-icon-service-<Name>.svg` and `icon-service-<Name>.svg` (with aliases such as `azure/aks`, `azure/vm`, `azure/vnet`, `azure/key-vault`, `azure/entra-id`).
+    - **Kubernetes (`k8s/*`)**: `kubernetes/community` archives (`icons/svg/(resources|control_plane_components|infrastructure_components)/(unlabeled|labeled)/<name>.svg`, preferring `unlabeled`) and standalone resource SVGs (`ing`, `svc`, `deploy`, `pod`, `sts`, `ds`, `cm`, `secret`, `pvc`, `hpa`, `sa`, `rb`, `netpol`, `ns`, `node`, `api`, `etcd`, `sched`, `c-m`, `k-proxy`, `cronjob`, …).
+    - **Custom folders**: `<provider>/<name>.svg` inside any `.zip`.
 - **Drawing**
-  - An icon is drawn only as an image (`<image href="data:…">`): its markup never becomes part of the editor page.
+  - Every icon — built-in `icon` and extracted pack SVG alike — is validated by `okIcon()` and drawn only as an image (`<image href="data:…">`): its markup never becomes part of the editor page.
   - As an image it runs no scripts and loads nothing from the network: what an SVG icon points at (other images, fonts, style sheets) is not fetched.
   - It sits at the left of the box, vertically centered, up to 28px (less in a low box), and the text, the badges and the 📄 💬 marks move right of it.
   - An SVG without `xmlns` gets it, so that it draws as an image.
-- **Editing and exports**
-  - Icons are written in the JSON (the editor does not edit them).
-  - Export JSON keeps them, Export Image draws them (PNG too), and Export Diff names added, removed and changed icons of nodes.
-  - Neither the editor nor its samples carry the icons of any vendor: use icons whose terms let you, or draw your own.
+- **Editing and exports (redistribution safety)**
+  - **Export Image (SVG / PNG)** draws whichever icons are currently active on screen (including loaded pack icons).
+  - **Export JSON** writes `iconKey` and the diagram's original `icon` **by default**, without embedding loaded vendor pack SVGs, so sharing or committing exported JSON never redistributes third-party vendor icons unintentionally. Checking **Embed active pack icons in JSON** in the Export JSON modal embeds matched pack icons into `icon` as `data:image/svg+xml;base64,…` for private or offline copies.
+  - **Export Diff** names added, removed and changed `icon` and `iconKey` values on nodes.
+  - Neither the editor nor its samples carry third-party vendor icons: the samples pair self-drawn MIT SVGs in `icon` with `iconKey` identifiers.
 
 ## Legend (`legend`)
 
@@ -602,11 +624,11 @@ When filtering layers, nodes not belonging to the active layer that are endpoint
 ```json
 "kinds": {
   "svc": { "name": "Service", "color": "#e0eaff", "dark": "#1e3157" },
-  "store": { "name": "Storage", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
+  "store": { "name": "Storage", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "iconKey": "gcp/cloud-storage", "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
 }
 ```
 
-Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db` (`round: true`), `ai`, `unused`, `ext`. A kind's `icon` is drawn on every node of that kind (see [Icons](#icons-icon)).
+Built-in kinds when `kinds` is omitted: `actor`, `entry`, `service`, `job`, `db` (`round: true`), `ai`, `unused`, `ext`. A kind's `icon` / `iconKey` applies to every node of that kind unless overridden on the node (see [Icons and official icon packs](#icons-icon-iconkey)).
 
 ## Frame & Aligned Exports
 
@@ -625,7 +647,7 @@ When loading embedded or user-supplied JSON, the editor validates:
 - Node and edge `detail` is a string and `detailFormat` is `"text"`, `"html"` or `"code"`
 - `edgeKinds` is an object of objects with valid colors, `line` `"solid"`, `"dashed"` or `"dotted"`, `width` from 0.5 to 6 and `start` / `end` marks, and edge `kind`s are keys of it
 - Node `badges` is an array of non-empty strings or `{ "text", "color" }` with a valid color
-- Node and kind `icon` is SVG markup or a `data:image/…` URI
+- Node and kind `icon` is SVG markup or a `data:image/…` URI, and `iconKey` (on `nodes`, `kinds` and `groupKinds`) matches `"<provider>/<name>"` (`^[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9._-]{0,95}$`)
 - `legend` is `true` or `false`
 - `groupKinds` is an object of objects with valid colors, `line` `"solid"`, `"dashed"` or `"dotted"` and an `icon` as above, and group `kind`s are keys of it
 - Group `parent` names another existing group, and following `parent` never comes back to the group

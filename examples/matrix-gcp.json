@@ -1,0 +1,1190 @@
+{
+  "editor": {
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
+    "license": "MIT"
+  },
+  "id": "example-matrix-gcp",
+  "title": "Matrix (Tuwunel) on Google Cloud 構成図 (月額コスト目安つき)",
+  "source": {
+    "repo": "example/matrix-gcp",
+    "commit": "0123abc",
+    "files": [
+      "infra/network.tf",
+      "infra/compute.tf",
+      "infra/iam.tf"
+    ],
+    "note": "Matrix (Tuwunel + Element X / Cinny) を Google Cloud (asia-northeast1 東京) に self-host する架空の 2D 密集参照構成と月額試算 (~$46〜$68/月、最小構成 ~$25/月〜)。アイコンは自作 SVG (Google Cloud 公式アイコンパックを読み込むと iconKey で公式アイコンへ自動差し替え可能)"
+  },
+  "layout": "keep",
+  "legend": true,
+  "kinds": {
+    "client": {
+      "name": "利用者・チャットクライアント",
+      "color": "#ffffff",
+      "dark": "#1e2734",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2.5' width='12' height='9' rx='2' fill='none' stroke='#334155' stroke-width='1.5'/><path d='M5 11.5L3.5 14l3.5-2.5' fill='#334155'/><path d='M5 6h6M5 8.5h4' stroke='#334155' stroke-width='1.3' stroke-linecap='round'/></svg>"
+    },
+    "edge": {
+      "name": "エッジ・ネットワーク (DNS / LB / CDN / NAT)",
+      "color": "#ede9fe",
+      "dark": "#2e1f57",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='1.5' y='3' width='13' height='10' rx='2' fill='none' stroke='#6d28d9' stroke-width='1.5'/><path d='M4 8h6M8 5.5 10.5 8 8 10.5' fill='none' stroke='#6d28d9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    },
+    "compute": {
+      "name": "コンピュート (Compute Engine)",
+      "color": "#e0f2fe",
+      "dark": "#17304d",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='3.5' y='3.5' width='9' height='9' rx='1.5' fill='#0284c7'/><path d='M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2' stroke='#0284c7' stroke-width='1.2'/></svg>"
+    },
+    "storage": {
+      "name": "ストレージ (Cloud Storage / Disk)",
+      "color": "#dcfce7",
+      "dark": "#163d27",
+      "round": true,
+      "icon": "<svg viewBox='0 0 16 16'><ellipse cx='8' cy='3.5' rx='5.5' ry='2' fill='#15803d'/><path d='M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9c0 1.1-2.5 2-5.5 2s-5.5-.9-5.5-2z' fill='#15803d' opacity='.75'/></svg>"
+    },
+    "security": {
+      "name": "認証・IAM・シークレット",
+      "color": "#fef3c7",
+      "dark": "#3f3214",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M8 1.5l5.5 2v4c0 3.3-2.3 6-5.5 7-3.2-1-5.5-3.7-5.5-7v-4z' fill='#b45309'/><path d='M5.5 8l1.8 1.8 3.5-3.5' fill='none' stroke='#ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    },
+    "ops": {
+      "name": "監視・ログ",
+      "color": "#f1f5f9",
+      "dark": "#253040",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='#475569' stroke-width='1.5'/><path d='M5 11V8M8 11V5M11 11V7' stroke='#475569' stroke-width='1.6' stroke-linecap='round'/></svg>"
+    },
+    "ext": {
+      "name": "外部通知サービス (Push)",
+      "color": "#fae8ff",
+      "dark": "#3b1d45",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M8 2a4 4 0 0 1 4 4v3l1.5 2H2.5L4 9V6a4 4 0 0 1 4-4z' fill='#9333ea'/><circle cx='8' cy='13' r='1.3' fill='#9333ea'/></svg>"
+    }
+  },
+  "groupKinds": {
+    "users": {
+      "name": "利用者・管理者",
+      "color": "#475569",
+      "dark": "#94a3b8",
+      "fill": "#f8fafc",
+      "fillDark": "#181e29",
+      "line": "dashed"
+    },
+    "project": {
+      "name": "Google Cloud プロジェクト",
+      "color": "#1a73e8",
+      "dark": "#60a5fa",
+      "line": "solid",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M4.5 12.5h7.5a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-.8 3.4 3.4 0 0 0-.2 6.8z' fill='#1a73e8'/></svg>",
+      "iconKey": "gcp/project"
+    },
+    "global": {
+      "name": "グローバル / エッジ",
+      "color": "#0f9d58",
+      "dark": "#4ade80",
+      "line": "dotted"
+    },
+    "region": {
+      "name": "リージョン",
+      "color": "#0369a1",
+      "dark": "#38bdf8",
+      "line": "dashed"
+    },
+    "vpc": {
+      "name": "VPC ネットワーク",
+      "color": "#7c3aed",
+      "dark": "#a78bfa",
+      "fill": "#faf5ff",
+      "fillDark": "#1f1633",
+      "line": "solid",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='#7c3aed' stroke-width='1.6'/><circle cx='8' cy='8' r='2' fill='#7c3aed'/></svg>",
+      "iconKey": "gcp/vpc"
+    },
+    "subnet": {
+      "name": "プライベートサブネット",
+      "color": "#1d4ed8",
+      "dark": "#60a5fa",
+      "fill": "#eff6ff",
+      "fillDark": "#14203a",
+      "line": "solid"
+    },
+    "ops": {
+      "name": "運用・セキュリティ基盤",
+      "color": "#b45309",
+      "dark": "#fbbf24",
+      "line": "dotted"
+    },
+    "ext": {
+      "name": "外部サービス (IdP / Push)",
+      "color": "#9333ea",
+      "dark": "#c084fc",
+      "fill": "#fdf4ff",
+      "fillDark": "#291533",
+      "line": "dashed"
+    }
+  },
+  "edgeKinds": {
+    "https": {
+      "name": "HTTPS / WebSocket 通信",
+      "color": "#2563eb",
+      "dark": "#60a5fa",
+      "width": 2
+    },
+    "auth": {
+      "name": "OIDC 認証・トークン",
+      "color": "#7c3aed",
+      "dark": "#c084fc",
+      "line": "dashed",
+      "end": "open"
+    },
+    "push": {
+      "name": "モバイルプッシュ通知",
+      "color": "#047857",
+      "dark": "#34d399",
+      "width": 1.8
+    },
+    "ops": {
+      "name": "運用・バックアップ・監視",
+      "color": "#64748b",
+      "dark": "#94a3b8",
+      "line": "dotted"
+    },
+    "iam": {
+      "name": "IAM 権限 / シークレット参照",
+      "color": "#b45309",
+      "dark": "#fbbf24",
+      "line": "dashed",
+      "end": "circle"
+    }
+  },
+  "layers": [
+    {
+      "id": "chat",
+      "label": "チャット通信・Web 配信",
+      "color": "#2563eb"
+    },
+    {
+      "id": "auth",
+      "label": "OIDC 認証",
+      "color": "#7c3aed"
+    },
+    {
+      "id": "push",
+      "label": "モバイルプッシュ通知",
+      "color": "#047857"
+    },
+    {
+      "id": "ops",
+      "label": "運用・IAM・バックアップ",
+      "color": "#b45309"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-users",
+      "label": "利用者・管理者",
+      "kind": "users",
+      "x": 30,
+      "y": 30,
+      "w": 270,
+      "h": 350
+    },
+    {
+      "id": "g-ext",
+      "label": "外部連携 (IdP / Push: $0)",
+      "kind": "ext",
+      "x": 30,
+      "y": 430,
+      "w": 270,
+      "h": 385
+    },
+    {
+      "id": "gcp",
+      "label": "Google Cloud Project (matrix-prod) — 合計目安 ~$46〜$68/月 (最小構成 ~$25/月)",
+      "kind": "project",
+      "x": 380,
+      "y": 30,
+      "w": 1110,
+      "h": 785,
+      "note": "10〜50 人・東京リージョン (asia-northeast1) 想定。LB + Cloud Armor + Cloud NAT を省いて VM 外部 IP + Caddy 直置きにすると約 $25/月まで削減可能。"
+    },
+    {
+      "id": "g-edge",
+      "label": "グローバル / エッジ層 (~$25〜$31/月)",
+      "kind": "global",
+      "x": 405,
+      "y": 75,
+      "w": 265,
+      "h": 515
+    },
+    {
+      "id": "g-region",
+      "label": "asia-northeast1 東京 (~$25〜$53/月)",
+      "kind": "region",
+      "x": 725,
+      "y": 75,
+      "w": 740,
+      "h": 515
+    },
+    {
+      "id": "g-vpc",
+      "label": "VPC (matrix-vpc)",
+      "kind": "vpc",
+      "x": 750,
+      "y": 115,
+      "w": 400,
+      "h": 455
+    },
+    {
+      "id": "g-subnet",
+      "label": "プライベートサブネット (10.10.0.0/24)",
+      "kind": "subnet",
+      "x": 775,
+      "y": 155,
+      "w": 350,
+      "h": 395
+    },
+    {
+      "id": "g-ops",
+      "label": "運用・IAM・シークレット ($0 無料枠内)",
+      "kind": "ops",
+      "x": 405,
+      "y": 655,
+      "w": 1060,
+      "h": 135
+    }
+  ],
+  "nodes": [
+    {
+      "id": "web-user",
+      "label": "利用者 (Web / Desktop)",
+      "sub": "Element Web / Cinny",
+      "kind": "client",
+      "w": 230,
+      "h": 80,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "HTTPS",
+        "Slack 風 UI"
+      ],
+      "detail": "【コスト】$0/月 (OSS クライアント)\n- Element Web / Cinny とも無料・ユーザー数制限なし。\n- Cloud Storage + Cloud CDN から静的ファイルを取得し、API / Sync 通信は External App LB 経由で Tuwunel へ届く。",
+      "x": 50,
+      "y": 75
+    },
+    {
+      "id": "mobile-user",
+      "label": "利用者 (Mobile)",
+      "sub": "Element X (iOS / Android)",
+      "kind": "client",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='4.5' y='1.5' width='7' height='13' rx='1.5' fill='none' stroke='#334155' stroke-width='1.5'/><circle cx='8' cy='12.3' r='.8' fill='#334155'/></svg>",
+      "w": 230,
+      "h": 80,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "Spaces / Threads"
+      ],
+      "detail": "【コスト】$0/月 (App Store / Google Play 公式アプリ無料)\n- iOS は matrix.org の無料 Push Gateway (Sygnal) 経由で APNs 通知を受ける。\n- Android は UnifiedPush (ntfy 等) で完全セルフホスト通知にも切り替え可能。",
+      "x": 50,
+      "y": 175
+    },
+    {
+      "id": "admin",
+      "label": "管理者",
+      "sub": "gcloud compute ssh",
+      "kind": "security",
+      "w": 230,
+      "h": 80,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "MFA",
+        {
+          "text": "IAP のみ",
+          "color": "#b45309"
+        }
+      ],
+      "detail": "【コスト】$0/月 (gcloud CLI・IAP SSH とも無料)\n- VM に外部 IP を付けず、Identity-Aware Proxy (IAP) の TCP トンネル経由のみで SSH する。",
+      "x": 50,
+      "y": 275
+    },
+    {
+      "id": "idp",
+      "label": "Google Identity (OIDC)",
+      "sub": "Workspace / Cloud Identity\n(Keycloak / Authentik 可)",
+      "kind": "security",
+      "w": 230,
+      "h": 92,
+      "badges": [
+        {
+          "text": "$0 (既存枠)",
+          "color": "#047857"
+        },
+        "OIDC / SSO"
+      ],
+      "detail": "【コスト】追加 $0/月 (既存の Google アカウント / Workspace / Cloud Identity Free、または自前 Keycloak・Authentik・Pocket ID を利用)\n- Matrix (Tuwunel) 側の SSO / OIDC 連携課金はゼロ (他製品のような SSO 有料壁なし)。",
+      "x": 50,
+      "y": 480,
+      "iconKey": "gcp/identity-platform"
+    },
+    {
+      "id": "sygnal",
+      "label": "Push Gateway (iOS)",
+      "sub": "matrix.org Sygnal → APNs",
+      "kind": "ext",
+      "w": 230,
+      "h": 80,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "人数・件数上限なし"
+      ],
+      "detail": "【コスト】$0/月 (matrix.org 公開 Sygnal 無料)\n- ストア版 Element X (iOS) の APNs 通知を無料で中継。\n- 人数上限や月間通知件数の課金制限は無い。",
+      "x": 50,
+      "y": 598
+    },
+    {
+      "id": "unifiedpush",
+      "label": "UnifiedPush (Android)",
+      "sub": "ntfy 等 (完全自前可)",
+      "kind": "ext",
+      "w": 230,
+      "h": 80,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "Google 非依存可"
+      ],
+      "detail": "【コスト】$0/月\n- 公開 ntfy.sh を使うか、同じ GCE VM 上に ntfy を同居させれば追加コスト $0 で Google (FCM) 非依存の即時通知が動く。",
+      "x": 50,
+      "y": 706
+    },
+    {
+      "id": "dns",
+      "label": "Cloud DNS",
+      "sub": "matrix.example.com\nchat.example.com",
+      "kind": "edge",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='none' stroke='#6d28d9' stroke-width='1.5'/><ellipse cx='8' cy='8' rx='2.8' ry='6' fill='none' stroke='#6d28d9' stroke-width='1.2'/><path d='M2.5 8h11' stroke='#6d28d9' stroke-width='1.2'/></svg>",
+      "w": 220,
+      "h": 84,
+      "badges": [
+        {
+          "text": "~$0.2〜$0.6/月",
+          "color": "#0369a1"
+        }
+      ],
+      "detail": "【コスト目安】~$0.2〜$0.6/月\n- マネージドゾーン: $0.20/月 (1 ゾーン)\n- クエリ課金: $0.40 / 100 万クエリ (小規模チームなら月数万〜数十万クエリで数セント)\n※ 別途ドメイン更新料 (年 $10〜$15 程度)。Cloudflare DNS に寄せれば DNS 自体は $0。",
+      "x": 428,
+      "y": 110,
+      "iconKey": "gcp/cloud-dns"
+    },
+    {
+      "id": "armor",
+      "label": "Cloud Armor",
+      "sub": "WAF / DDoS 保護",
+      "kind": "edge",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M8 1.5l5.5 2v4c0 3.3-2.3 6-5.5 7-3.2-1-5.5-3.7-5.5-7v-4z' fill='#6d28d9'/><path d='M5.5 8h5M8 5.5v5' stroke='#ffffff' stroke-width='1.5' stroke-linecap='round'/></svg>",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "~$6〜$10/月",
+          "color": "#c2410c"
+        },
+        "レート制限"
+      ],
+      "detail": "【コスト目安】~$6〜$10/月 (Standard プラン)\n- ポリシー: $5/月 (1 ポリシー)\n- ルール: $1/月 × ルール数 (例: レート制限・国別/IP 制限など 1〜5 本)\n- リクエスト評価: $0.75 / 100 万リクエスト\n※ 削減案: まず標準の無料保護のみに抑えるか、LB ごと外して VM + Caddy のレート制限に寄せれば $0。",
+      "x": 428,
+      "y": 210,
+      "iconKey": "gcp/cloud-armor"
+    },
+    {
+      "id": "lb",
+      "label": "External App LB",
+      "sub": "HTTPS 終端・ルーティング",
+      "kind": "edge",
+      "w": 220,
+      "h": 86,
+      "badges": [
+        {
+          "text": "~$18.3/月〜",
+          "color": "#c2410c"
+        },
+        {
+          "text": "Managed SSL",
+          "color": "#0f9d58"
+        },
+        "WebSocket"
+      ],
+      "detail": "【コスト目安】~$18.3〜$20/月 (★固定費の大きな割合)\n- Forwarding Rule (1〜5 本): $0.025/時間 ≒ $18.25/月 (トラフィック 0 でも常時課金)\n- データ処理: $0.008〜$0.012 / GiB (10〜50 人で月数十 GB なら $0.5〜$1 程度)\n- Google マネージド SSL 証明書: $0\n※ 削減案: コスト最優先なら LB・Cloud Armor・Cloud NAT を外し、VM に静的外部 IP ($3.65/月) + Caddy (自動 Let's Encrypt) を直置きすると月約 $25〜$30 削れる。",
+      "x": 428,
+      "y": 302,
+      "iconKey": "gcp/cloud-load-balancing"
+    },
+    {
+      "id": "cdn",
+      "label": "Cloud CDN",
+      "sub": "静的アセット配信",
+      "kind": "edge",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "~$0.5〜$2/月",
+          "color": "#0369a1"
+        }
+      ],
+      "detail": "【コスト目安】~$0.5〜$2/月 (完全従量)\n- キャッシュ egress: 約 $0.08〜$0.09 / GiB (日本・アジア向け)\n- Element Web / Cinny の静的アセットはブラウザキャッシュも効くため、10〜50 人規模なら月数 GB 程度。\n※ LB を省く構成なら Cloudflare Pages 等 (無料) で静的配信する手もある。",
+      "x": 428,
+      "y": 404,
+      "iconKey": "gcp/cloud-cdn"
+    },
+    {
+      "id": "gcs-web",
+      "label": "Cloud Storage (Web)",
+      "sub": "Element Web / Cinny\n/.well-known/matrix/*",
+      "kind": "storage",
+      "w": 220,
+      "h": 84,
+      "badges": [
+        {
+          "text": "~$0.1/月",
+          "color": "#0369a1"
+        },
+        "静的ホスティング"
+      ],
+      "detail": "【コスト目安】~$0.1/月 (ほぼ $0)\n- Standard ストレージ (東京): $0.023 / GB / 月\n- Element Web / Cinny のビルド成果物は数十 MB なので保管料は月 $0.01 未満。",
+      "x": 428,
+      "y": 494,
+      "iconKey": "gcp/cloud-storage"
+    },
+    {
+      "id": "gce",
+      "label": "Compute Engine (VM)",
+      "sub": "Tuwunel (Rust Matrix)\nOIDC 内蔵 / port 8008",
+      "kind": "compute",
+      "w": 265,
+      "h": 106,
+      "badges": [
+        {
+          "text": "~$16〜$31/月",
+          "color": "#c2410c"
+        },
+        "e2-small〜medium",
+        {
+          "text": "外部 IP なし",
+          "color": "#1d4ed8"
+        },
+        {
+          "text": "Federation OFF",
+          "color": "#0f9d58"
+        }
+      ],
+      "detail": "【コスト目安】~$15.7/月 (e2-small) 〜 ~$31.4/月 (e2-medium) [東京 24h×730h]\n- e2-small (2 共有 vCPU / 2 GB RAM): $0.0215/hr ≒ $15.69/月 (1 年 CUD なら ~$11.4/月)\n- e2-medium (2 共有 vCPU / 4 GB RAM): $0.0430/hr ≒ $31.38/月 (1 年 CUD なら ~$22.1/月)\n- Tuwunel は Rust 単一バイナリ + RocksDB のため Synapse + Cloud SQL (追加 +$60〜$120/月) より大幅に安価。\n- 10〜30 人・Federation OFF なら e2-small で十分余裕あり。",
+      "x": 815,
+      "y": 195,
+      "iconKey": "gcp/compute-engine"
+    },
+    {
+      "id": "pd",
+      "label": "Persistent Disk",
+      "sub": "RocksDB・メディア永続化",
+      "kind": "storage",
+      "w": 265,
+      "h": 88,
+      "badges": [
+        {
+          "text": "~$4〜$13/月",
+          "color": "#0369a1"
+        },
+        "pd-balanced",
+        "スナップショット"
+      ],
+      "detail": "【コスト目安】~$3.9/月 (30 GB) 〜 ~$13.0/月 (100 GB) [東京]\n- pd-balanced: $0.13 / GB / 月\n- スナップショット保管: 約 $0.026〜$0.05 / GB / 月 (増分のみ課金なので数 GB なら $0.2〜$0.5/月)\n※ テキスト中心なら 30 GB で数年持つ。画像・動画が多い場合は 100 GB 程度を想定。",
+      "x": 815,
+      "y": 330,
+      "iconKey": "gcp/persistent-disk"
+    },
+    {
+      "id": "nat",
+      "label": "Cloud NAT",
+      "sub": "外向き HTTPS 出口",
+      "kind": "edge",
+      "w": 265,
+      "h": 80,
+      "badges": [
+        {
+          "text": "~$5〜$7/月",
+          "color": "#c2410c"
+        },
+        "外部 IPv4 含む"
+      ],
+      "detail": "【コスト目安】~$5〜$7/月 (VM 1 台 + 外部 IPv4 1 本)\n- NAT ゲートウェイ: $0.0014/hr × 1 VM ≒ $1.02/月\n- 割り当て外部 IPv4 アドレス: $0.005/hr ≒ $3.65/月\n- データ処理: $0.045 / GiB (OIDC・Push 通知・OS 更新だけなら月数 GB・$0.5 程度)\n※ Private Google Access を ON にすると GCS / Logging 等への通信は NAT を通らず課金対象外にできる。",
+      "x": 815,
+      "y": 452,
+      "iconKey": "gcp/cloud-nat"
+    },
+    {
+      "id": "gcs-backup",
+      "label": "Cloud Storage (Backup)",
+      "sub": "RocksDB 日次バックアップ",
+      "kind": "storage",
+      "w": 240,
+      "h": 88,
+      "badges": [
+        {
+          "text": "~$0.5〜$2/月",
+          "color": "#0369a1"
+        },
+        {
+          "text": "公開ブロック",
+          "color": "#be123c"
+        },
+        "バージョニング"
+      ],
+      "detail": "【コスト目安】~$0.5〜$2.3/月 [東京]\n- Standard: $0.023 / GB / 月 (30 GB ≒ $0.69/月、100 GB ≒ $2.30/月)\n- ライフサイクルルールで古い世代を自動削除・Nearline ($0.016/GB) 移行すればさらに安価。\n- Private Google Access 経由でアップロードすれば NAT 課金なし。",
+      "x": 1195,
+      "y": 204,
+      "iconKey": "gcp/cloud-storage"
+    },
+    {
+      "id": "iap",
+      "label": "Identity-Aware Proxy",
+      "sub": "SSH トンネル",
+      "kind": "security",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "踏み台 VM 不要"
+      ],
+      "detail": "【コスト】$0/月 (IAP TCP 転送は無料)\n- 35.235.240.0/20 からの TCP 22 のみ VPC ファイアウォールで許可し、管理者の Google IAM 認証で SSH する。\n- 踏み台 VM (月額 $7〜$15) を立てずに済むためセキュリティとコスト両面で有利。",
+      "x": 428,
+      "y": 695,
+      "iconKey": "gcp/identity-aware-proxy"
+    },
+    {
+      "id": "sa",
+      "label": "Service Account",
+      "sub": "sa-matrix-vm (最小権限)",
+      "kind": "security",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "$0/月",
+          "color": "#047857"
+        },
+        "最小権限 IAM"
+      ],
+      "detail": "{\"cost\":\"$0/月 (IAM / Service Account は無料)\",\"serviceAccount\":\"sa-matrix-vm@matrix-prod.iam.gserviceaccount.com\",\"bindings\":[{\"resource\":\"projects/matrix-prod/secrets/tuwunel-oidc-client-secret\",\"role\":\"roles/secretmanager.secretAccessor\"},{\"resource\":\"projects/_/buckets/matrix-prod-backup\",\"role\":\"roles/storage.objectCreator\"},{\"resource\":\"projects/matrix-prod\",\"role\":\"roles/logging.logWriter\"},{\"resource\":\"projects/matrix-prod\",\"role\":\"roles/monitoring.metricWriter\"}]}",
+      "detailFormat": "code",
+      "x": 688,
+      "y": 695,
+      "iconKey": "gcp/iam"
+    },
+    {
+      "id": "secret",
+      "label": "Secret Manager",
+      "sub": "OIDC Client Secret 等",
+      "kind": "security",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='3' y='7' width='10' height='7' rx='1.5' fill='#b45309'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='#b45309' stroke-width='1.6'/></svg>",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "$0 (無料枠)",
+          "color": "#047857"
+        }
+      ],
+      "detail": "【コスト】$0/月 (無料枠内)\n- 無料枠: 月 6 アクティブバージョン & 10,000 アクセスまで無料。\n- 超過単価: $0.06 / バージョン / 月、$0.03 / 1 万アクセス。\n- OIDC Secret や登録トークンなど 2〜4 個を VM 起動時に読むだけなら完全無料。",
+      "x": 958,
+      "y": 695,
+      "iconKey": "gcp/secret-manager"
+    },
+    {
+      "id": "obs",
+      "label": "Cloud Logging / Monitoring",
+      "sub": "稼働監視・アラート",
+      "kind": "ops",
+      "w": 220,
+      "h": 76,
+      "badges": [
+        {
+          "text": "$0 (無料枠)",
+          "color": "#047857"
+        }
+      ],
+      "detail": "【コスト】$0/月 (無料枠内)\n- Cloud Logging 無料枠: 月 50 GiB / プロジェクト (30 日保持無料、超過 $0.50/GiB)。\n- Cloud Monitoring: GCP システムメトリクス・基本的な稼働チェックは無料。\n- 小〜中規模の Tuwunel 1 台なら月数百 MB〜数 GB なので無料枠に余裕で収まる。",
+      "x": 1220,
+      "y": 695,
+      "iconKey": "gcp/cloud-monitoring"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-dns-web",
+      "from": "web-user",
+      "to": "dns",
+      "label": "名前解決",
+      "kind": "https",
+      "dashed": true,
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 375,
+          "y": 106
+        },
+        {
+          "x": 375,
+          "y": 152
+        }
+      ]
+    },
+    {
+      "id": "e-web-armor",
+      "from": "web-user",
+      "to": "armor",
+      "label": "HTTPS 443",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 361,
+          "y": 124
+        },
+        {
+          "x": 361,
+          "y": 204
+        },
+        {
+          "x": 395,
+          "y": 204
+        },
+        {
+          "x": 395,
+          "y": 239
+        }
+      ]
+    },
+    {
+      "id": "e-mob-armor",
+      "from": "mobile-user",
+      "to": "armor",
+      "label": "HTTPS / Sync",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 375,
+          "y": 215
+        },
+        {
+          "x": 375,
+          "y": 257
+        }
+      ]
+    },
+    {
+      "id": "e-armor-lb",
+      "from": "armor",
+      "to": "lb",
+      "label": "WAF 通過",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ]
+    },
+    {
+      "id": "e-lb-cdn",
+      "from": "lb",
+      "to": "cdn",
+      "label": "chat.*",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ]
+    },
+    {
+      "id": "e-cdn-gcs",
+      "from": "cdn",
+      "to": "gcs-web",
+      "label": "静的 SPA",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 676,
+          "y": 442
+        },
+        {
+          "x": 676,
+          "y": 536
+        }
+      ]
+    },
+    {
+      "id": "e-lb-gce",
+      "from": "lb",
+      "to": "gce",
+      "label": "/_matrix/* (8008)",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 676,
+          "y": 345
+        },
+        {
+          "x": 676,
+          "y": 239
+        }
+      ]
+    },
+    {
+      "id": "e-gce-pd",
+      "from": "gce",
+      "to": "pd",
+      "label": "RocksDB / Media",
+      "kind": "https",
+      "layers": [
+        "chat"
+      ],
+      "pts": [
+        {
+          "x": 948,
+          "y": 316
+        }
+      ]
+    },
+    {
+      "id": "e-web-idp",
+      "from": "web-user",
+      "to": "idp",
+      "label": "OIDC ログイン",
+      "kind": "auth",
+      "layers": [
+        "auth"
+      ],
+      "pts": [
+        {
+          "x": -8,
+          "y": 115
+        },
+        {
+          "x": -8,
+          "y": 517
+        }
+      ]
+    },
+    {
+      "id": "e-mob-idp",
+      "from": "mobile-user",
+      "to": "idp",
+      "label": "OIDC ログイン",
+      "kind": "auth",
+      "layers": [
+        "auth"
+      ],
+      "pts": [
+        {
+          "x": 10,
+          "y": 197
+        },
+        {
+          "x": 10,
+          "y": 535
+        }
+      ]
+    },
+    {
+      "id": "e-gce-nat",
+      "from": "gce",
+      "to": "nat",
+      "label": "外向き HTTPS",
+      "kind": "https",
+      "layers": [
+        "auth",
+        "push"
+      ],
+      "pts": [
+        {
+          "x": 1166,
+          "y": 239
+        },
+        {
+          "x": 1166,
+          "y": 492
+        }
+      ]
+    },
+    {
+      "id": "e-nat-idp",
+      "from": "nat",
+      "to": "idp",
+      "label": "トークン検証 (OIDC)",
+      "kind": "auth",
+      "layers": [
+        "auth"
+      ],
+      "pts": [
+        {
+          "x": 648,
+          "y": 474
+        },
+        {
+          "x": 648,
+          "y": 485
+        },
+        {
+          "x": 306,
+          "y": 485
+        },
+        {
+          "x": 306,
+          "y": 526
+        }
+      ]
+    },
+    {
+      "id": "e-nat-syg",
+      "from": "nat",
+      "to": "sygnal",
+      "label": "Push 通知 (iOS)",
+      "kind": "push",
+      "layers": [
+        "push"
+      ],
+      "pts": [
+        {
+          "x": 786,
+          "y": 492
+        },
+        {
+          "x": 786,
+          "y": 638
+        }
+      ]
+    },
+    {
+      "id": "e-nat-up",
+      "from": "nat",
+      "to": "unifiedpush",
+      "label": "Push 通知 (Android)",
+      "kind": "push",
+      "layers": [
+        "push"
+      ],
+      "pts": [
+        {
+          "x": 798,
+          "y": 510
+        },
+        {
+          "x": 798,
+          "y": 544
+        },
+        {
+          "x": 676,
+          "y": 544
+        },
+        {
+          "x": 676,
+          "y": 783
+        },
+        {
+          "x": 306,
+          "y": 783
+        },
+        {
+          "x": 306,
+          "y": 746
+        }
+      ]
+    },
+    {
+      "id": "e-syg-mob",
+      "from": "sygnal",
+      "to": "mobile-user",
+      "label": "APNs 経由通知",
+      "kind": "push",
+      "layers": [
+        "push"
+      ],
+      "pts": [
+        {
+          "x": -26,
+          "y": 638
+        },
+        {
+          "x": -26,
+          "y": 215
+        }
+      ]
+    },
+    {
+      "id": "e-up-mob",
+      "from": "unifiedpush",
+      "to": "mobile-user",
+      "label": "UnifiedPush 通知",
+      "kind": "push",
+      "layers": [
+        "push"
+      ],
+      "pts": [
+        {
+          "x": 24,
+          "y": 746
+        },
+        {
+          "x": 24,
+          "y": 536
+        },
+        {
+          "x": 38,
+          "y": 536
+        },
+        {
+          "x": 38,
+          "y": 510
+        },
+        {
+          "x": 24,
+          "y": 510
+        },
+        {
+          "x": 24,
+          "y": 233
+        }
+      ]
+    },
+    {
+      "id": "e-adm-iap",
+      "from": "admin",
+      "to": "iap",
+      "label": "IAP SSH",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 375,
+          "y": 315
+        },
+        {
+          "x": 375,
+          "y": 733
+        }
+      ]
+    },
+    {
+      "id": "e-iap-gce",
+      "from": "iap",
+      "to": "gce",
+      "label": "TCP 22 (内部)",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 660,
+          "y": 733
+        },
+        {
+          "x": 660,
+          "y": 464
+        },
+        {
+          "x": 648,
+          "y": 464
+        },
+        {
+          "x": 648,
+          "y": 257
+        }
+      ]
+    },
+    {
+      "id": "e-gce-sa",
+      "from": "gce",
+      "to": "sa",
+      "label": "VM アタッチ",
+      "kind": "iam",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1092,
+          "y": 275
+        },
+        {
+          "x": 1092,
+          "y": 683
+        },
+        {
+          "x": 946,
+          "y": 683
+        },
+        {
+          "x": 946,
+          "y": 733
+        }
+      ]
+    },
+    {
+      "id": "e-sa-sec",
+      "from": "sa",
+      "to": "secret",
+      "label": "secretAccessor",
+      "kind": "iam",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 798,
+          "y": 638
+        },
+        {
+          "x": 1068,
+          "y": 638
+        }
+      ]
+    },
+    {
+      "id": "e-gce-bak",
+      "from": "gce",
+      "to": "gcs-backup",
+      "label": "日次バックアップ",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1138,
+          "y": 221
+        }
+      ]
+    },
+    {
+      "id": "e-gce-obs",
+      "from": "gce",
+      "to": "obs",
+      "label": "Ops Agent ログ/監視",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1178,
+          "y": 257
+        },
+        {
+          "x": 1178,
+          "y": 638
+        },
+        {
+          "x": 1194,
+          "y": 638
+        },
+        {
+          "x": 1194,
+          "y": 733
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "s-web",
+      "title": "Web クライアント配信と名前解決 (~$25〜$31/月のエッジ層)",
+      "text": "利用者は Cloud DNS (~$0.2/月) で名前解決し、Cloud Armor (~$6〜$10/月) + External App LB (~$18.3/月〜) + Cloud CDN (~$0.5〜$2/月) を経由して Cloud Storage (~$0.1/月) から Element Web / Cinny を取得する。",
+      "edges": [
+        "e-dns-web",
+        "e-web-armor",
+        "e-armor-lb",
+        "e-lb-cdn",
+        "e-cdn-gcs"
+      ]
+    },
+    {
+      "id": "s-auth",
+      "title": "OIDC (Google Identity) でログイン ($0 追加課金なし)",
+      "text": "Tuwunel はネイティブ OIDC 認可サーバーを内蔵しているため MAS を別建てせずに済む。利用者は Google Identity (Workspace / Keycloak 等も可) でサインインし、Tuwunel が Cloud NAT 経由でトークンを検証する。",
+      "edges": [
+        "e-web-idp",
+        "e-mob-idp",
+        "e-gce-nat",
+        "e-nat-idp"
+      ]
+    },
+    {
+      "id": "s-chat",
+      "title": "チャット送受信と RocksDB 永続化 (GCE ~$16〜$31 + PD ~$4〜$13/月)",
+      "text": "Web・Mobile クライアントからの /_matrix/* リクエストは External App LB を通り、プライベートサブネット内の Compute Engine (e2-small ~$15.7/月〜) へ届く。データは Persistent Disk (pd-balanced $0.13/GB/月) に永続化される。",
+      "edges": [
+        "e-web-armor",
+        "e-mob-armor",
+        "e-armor-lb",
+        "e-lb-gce",
+        "e-gce-pd"
+      ]
+    },
+    {
+      "id": "s-push",
+      "title": "モバイルプッシュ通知の配信 (通知リレー $0 / NAT ~$5〜$7/月)",
+      "text": "新着メッセージ発生時、Tuwunel は Cloud NAT (~$5〜$7/月・外部 IPv4 含む) 経由で通知を送る。iOS は matrix.org の無料 Sygnal → APNs、Android は UnifiedPush (ntfy 等) でユーザー数・件数上限なし。",
+      "edges": [
+        "e-gce-nat",
+        "e-nat-syg",
+        "e-nat-up",
+        "e-syg-mob",
+        "e-up-mob"
+      ]
+    },
+    {
+      "id": "s-ops",
+      "title": "運用・IAM・バックアップ (運用基盤 $0 無料枠 / Backup ~$0.5〜$2/月)",
+      "text": "IAP SSH・Service Account・Secret Manager (月 6 バージョン無料)・Cloud Logging (月 50 GiB 無料) はすべて無料枠内で収まる。RocksDB の日次バックアップのみ Cloud Storage (~$0.5〜$2/月) に保存する。",
+      "edges": [
+        "e-adm-iap",
+        "e-iap-gce",
+        "e-gce-sa",
+        "e-sa-sec",
+        "e-gce-bak",
+        "e-gce-obs"
+      ]
+    }
+  ]
+}

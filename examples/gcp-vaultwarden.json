@@ -1,0 +1,1057 @@
+{
+  "editor": {
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
+    "license": "MIT"
+  },
+  "id": "example-gcp-vaultwarden",
+  "title": "Google Cloud で Vaultwarden (Bitwarden 互換) を self-host 運用する構成案 (月額コスト付き)",
+  "source": {
+    "repo": "example/gcp-vaultwarden",
+    "commit": "0123abc",
+    "files": [
+      "infra/network.tf",
+      "infra/cloud_run.tf",
+      "infra/iam.tf"
+    ],
+    "note": "Google Cloud (asia-northeast1 東京) 上で Vaultwarden を self-host 運用する架空の 2D 密集参照構成と個人利用の月額試算。アイコンは自作 SVG (Google Cloud 公式アイコンパックを読み込むと iconKey で公式アイコンへ自動差し替え可能)"
+  },
+  "layout": "keep",
+  "legend": true,
+  "kinds": {
+    "client": {
+      "name": "クライアント・運用者",
+      "color": "#ffffff",
+      "dark": "#1e2734",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='5' r='3' fill='#475569'/><path d='M2.5 15c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5z' fill='#475569'/></svg>"
+    },
+    "edge": {
+      "name": "入口・ネットワーク (DNS / LB / WAF)",
+      "color": "#e0f2fe",
+      "dark": "#0c2d48",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='1.5' y='3' width='13' height='10' rx='2' fill='none' stroke='#0284c7' stroke-width='1.5'/><path d='M4 8h6M8 5.5 10.5 8 8 10.5' fill='none' stroke='#0284c7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    },
+    "compute": {
+      "name": "コンピュート (Cloud Run)",
+      "color": "#dbeafe",
+      "dark": "#172554",
+      "icon": "<svg viewBox='0 0 16 16'><polygon points='3,2.5 13.5,8 3,13.5 5.5,8' fill='#2563eb'/></svg>"
+    },
+    "data": {
+      "name": "データ保管 (Cloud SQL / GCS)",
+      "color": "#dcfce7",
+      "dark": "#143322",
+      "round": true,
+      "icon": "<svg viewBox='0 0 16 16'><ellipse cx='8' cy='3.5' rx='5.5' ry='2' fill='#15803d'/><path d='M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9c0 1.1-2.5 2-5.5 2s-5.5-.9-5.5-2z' fill='#15803d' opacity='.75'/></svg>"
+    },
+    "security": {
+      "name": "セキュリティ・IAM・鍵管理",
+      "color": "#fef3c7",
+      "dark": "#3d2c0b",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M8 1.5l5.5 2v4c0 3.3-2.3 6-5.5 7-3.2-1-5.5-3.7-5.5-7v-4z' fill='#b45309'/><path d='M5.5 8l1.8 1.8 3.5-3.5' fill='none' stroke='#ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    },
+    "ops": {
+      "name": "運用・監視・レジストリ",
+      "color": "#f3e8ff",
+      "dark": "#2e1747",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='#7c3aed' stroke-width='1.5'/><path d='M5 11V8M8 11V5M11 11V7' stroke='#7c3aed' stroke-width='1.6' stroke-linecap='round'/></svg>"
+    },
+    "ext": {
+      "name": "外部サービス / コストまとめ",
+      "color": "#f1f5f9",
+      "dark": "#1e293b",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='1.5' y='3' width='13' height='10' rx='1.5' fill='none' stroke='#475569' stroke-width='1.5'/><path d='M2 4l6 4.5L14 4' fill='none' stroke='#475569' stroke-width='1.5' stroke-linejoin='round'/></svg>"
+    }
+  },
+  "groupKinds": {
+    "ext_zone": {
+      "name": "プロジェクト外 (利用者・外部・試算)",
+      "color": "#64748b",
+      "dark": "#94a3b8",
+      "fill": "#f8fafc",
+      "fillDark": "#141a24",
+      "line": "dashed"
+    },
+    "project": {
+      "name": "Google Cloud プロジェクト",
+      "color": "#1a73e8",
+      "dark": "#60a5fa",
+      "line": "solid",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M4.5 12.5h7.5a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-.8 3.4 3.4 0 0 0-.2 6.8z' fill='#1a73e8'/></svg>",
+      "iconKey": "gcp/project"
+    },
+    "edge_zone": {
+      "name": "グローバル入口",
+      "color": "#0d9488",
+      "dark": "#2dd4bf",
+      "fill": "#f0fdfa",
+      "fillDark": "#0f2926",
+      "line": "solid"
+    },
+    "region": {
+      "name": "リージョン (asia-northeast1)",
+      "color": "#0284c7",
+      "dark": "#38bdf8",
+      "line": "dashed"
+    },
+    "vpc": {
+      "name": "VPC ネットワーク",
+      "color": "#7c3aed",
+      "dark": "#a78bfa",
+      "fill": "#faf5ff",
+      "fillDark": "#1f1633",
+      "line": "solid",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='#7c3aed' stroke-width='1.6'/><circle cx='8' cy='8' r='2' fill='#7c3aed'/></svg>",
+      "iconKey": "gcp/vpc"
+    },
+    "data_zone": {
+      "name": "マネージド保管 (GCS)",
+      "color": "#15803d",
+      "dark": "#4ade80",
+      "fill": "#f0fdf4",
+      "fillDark": "#102619",
+      "line": "solid"
+    },
+    "security_zone": {
+      "name": "IAM・シークレット・鍵",
+      "color": "#b45309",
+      "dark": "#fbbf24",
+      "fill": "#fffbeb",
+      "fillDark": "#2d220a",
+      "line": "dotted"
+    },
+    "ops_zone": {
+      "name": "運用・バックアップ・監視",
+      "color": "#6d28d9",
+      "dark": "#c084fc",
+      "fill": "#f5f3ff",
+      "fillDark": "#211536",
+      "line": "dotted"
+    }
+  },
+  "edgeKinds": {
+    "https": {
+      "name": "HTTPS 通信",
+      "color": "#2563eb",
+      "dark": "#60a5fa",
+      "width": 2
+    },
+    "internal": {
+      "name": "VPC 内プライベート通信",
+      "color": "#0f766e",
+      "dark": "#2dd4bf",
+      "width": 1.8
+    },
+    "iam": {
+      "name": "IAM 権限・シークレット・暗号鍵",
+      "color": "#d97706",
+      "dark": "#fbbf24",
+      "line": "dashed",
+      "end": "open"
+    },
+    "ops": {
+      "name": "バックアップ・監視・デプロイ",
+      "color": "#7c3aed",
+      "dark": "#c084fc",
+      "line": "dotted"
+    },
+    "protect": {
+      "name": "WAF 適用・/admin 遮断",
+      "color": "#be123c",
+      "dark": "#fb7185",
+      "line": "dashed",
+      "end": "diamond"
+    }
+  },
+  "layers": [
+    {
+      "id": "traffic",
+      "label": "通常アクセス・同期",
+      "color": "#2563eb"
+    },
+    {
+      "id": "security",
+      "label": "IAM・シークレット・鍵",
+      "color": "#d97706"
+    },
+    {
+      "id": "ops",
+      "label": "バックアップ・監視・運用",
+      "color": "#7c3aed"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-users",
+      "label": "利用者・運用者",
+      "kind": "ext_zone",
+      "x": 30,
+      "y": 30,
+      "w": 280,
+      "h": 570
+    },
+    {
+      "id": "g-gcp",
+      "label": "Google Cloud プロジェクト (vaultwarden-prod)",
+      "kind": "project",
+      "x": 370,
+      "y": 30,
+      "w": 1095,
+      "h": 780
+    },
+    {
+      "id": "g-edge",
+      "label": "グローバル入口 (DNS / LB / WAF)",
+      "kind": "edge_zone",
+      "x": 395,
+      "y": 75,
+      "w": 270,
+      "h": 330
+    },
+    {
+      "id": "g-sec",
+      "label": "IAM · Secret Manager · KMS",
+      "kind": "security_zone",
+      "x": 395,
+      "y": 440,
+      "w": 270,
+      "h": 345
+    },
+    {
+      "id": "g-region",
+      "label": "asia-northeast1 (東京)",
+      "kind": "region",
+      "x": 745,
+      "y": 75,
+      "w": 695,
+      "h": 710
+    },
+    {
+      "id": "g-vpc",
+      "label": "VPC (vault-vpc · PSA)",
+      "kind": "vpc",
+      "x": 770,
+      "y": 115,
+      "w": 295,
+      "h": 290
+    },
+    {
+      "id": "g-data",
+      "label": "オブジェクト保管 (GCS)",
+      "kind": "data_zone",
+      "x": 1110,
+      "y": 115,
+      "w": 305,
+      "h": 290
+    },
+    {
+      "id": "g-ops",
+      "label": "バックアップ · 監視 · イメージ",
+      "kind": "ops_zone",
+      "x": 770,
+      "y": 455,
+      "w": 645,
+      "h": 305
+    },
+    {
+      "id": "g-ext",
+      "label": "外部サービス・コスト試算",
+      "kind": "ext_zone",
+      "x": 1515,
+      "y": 30,
+      "w": 285,
+      "h": 385
+    }
+  ],
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Bitwarden クライアント",
+      "sub": "ブラウザ拡張 / モバイル / CLI",
+      "kind": "client",
+      "w": 240,
+      "h": 88,
+      "badges": [
+        "E2E 暗号化",
+        "ローカルキャッシュ",
+        {
+          "text": "$0/月",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "公式 Bitwarden クライアントをそのまま利用する (サーバー URL に独自ドメインを指定)。\n- Vault の暗号化・復号はクライアント側で完結 (ゼロ知識)\n- ローカルに暗号化キャッシュを持つため、サーバーが一時停止しても既存パスワードの閲覧・自動入力は継続できる\n\n【月額試算】\n- $0/月 (公式クライアント自体は無料)",
+      "x": 50,
+      "y": 160
+    },
+    {
+      "id": "operator",
+      "label": "運用者 (IaC / 管理)",
+      "sub": "OpenTofu / gcloud",
+      "kind": "client",
+      "w": 240,
+      "h": 76,
+      "badges": [
+        "MFA",
+        "SA Impersonation",
+        {
+          "text": "$0/月",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "インフラ変更と保守を行う運用者。\n- 長期 SA キーは作らず --impersonate-service-account で一時トークンを借りる\n- 普段は /admin を無効化し、設定変更は環境変数・IaC で反映する\n\n【月額試算】\n- $0/月 (OpenTofu / gcloud CLI 自体は無料)",
+      "x": 50,
+      "y": 485
+    },
+    {
+      "id": "dns",
+      "label": "Cloud DNS",
+      "sub": "vault.example.com",
+      "kind": "edge",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='none' stroke='#0284c7' stroke-width='1.5'/><ellipse cx='8' cy='8' rx='2.8' ry='6' fill='none' stroke='#0284c7' stroke-width='1.2'/><path d='M2.5 8h11' stroke='#0284c7' stroke-width='1.2'/></svg>",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        "DNSSEC",
+        {
+          "text": "~$0.20/月",
+          "color": "#0369a1"
+        }
+      ],
+      "detail": "独自ドメインを External HTTPS LB の静的 IP へ名前解決する。\n既に Cloudflare DNS 等を使っている場合はそちらで代用してもよい (無料)。\n\n【月額試算】\n- 約 $0.20/月 (無料枠なし)\n- マネージドゾーン 1 つ: $0.20/月 + クエリ $0.40/100万件 (個人利用は $0.01 未満)\n- ※ 別途ドメイン登録費が年 $10〜$15 程度",
+      "x": 418,
+      "y": 115,
+      "iconKey": "gcp/cloud-dns"
+    },
+    {
+      "id": "lb",
+      "label": "External HTTPS LB",
+      "sub": "Google-managed TLS / 静的 IP",
+      "kind": "edge",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        {
+          "text": "TLS 1.3",
+          "color": "#15803d"
+        },
+        {
+          "text": "~$18.3/月 (固定費大)",
+          "color": "#c2410c"
+        }
+      ],
+      "detail": "HTTPS 終端と Cloud Run への Serverless NEG ルーティングを担当。\n\n【月額試算 (コストの最大要因)】\n- 約 $18.3/月\n- Forwarding Rule 1 本: $0.025/時間 × 730 時間 = $18.25/月 (通信ゼロでも常時発生)\n- データ処理量: $0.008〜$0.012/GB (個人利用は数セント)\n- Google-managed SSL 証明書自体は無料\n\n【削減案】\nLB + Cloud Armor (~$26/月) を外し Cloud Run Custom Domain へ直結、または Tailscale 閉域化すると $0 にできる。\n※ Cloud IAP を全体にかけると Bitwarden クライアントの API 通信が失敗するため非推奨。",
+      "x": 418,
+      "y": 212,
+      "iconKey": "gcp/cloud-load-balancing"
+    },
+    {
+      "id": "armor",
+      "label": "Cloud Armor",
+      "sub": "WAF / Rate Limit / 経路制御",
+      "kind": "edge",
+      "icon": "<svg viewBox='0 0 16 16'><path d='M8 1.5l5.5 2v4c0 3.3-2.3 6-5.5 7-3.2-1-5.5-3.7-5.5-7v-4z' fill='#0284c7'/><path d='M5.5 8h5M8 5.5v5' stroke='#ffffff' stroke-width='1.5' stroke-linecap='round'/></svg>",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        {
+          "text": "/admin 遮断",
+          "color": "#be123c"
+        },
+        {
+          "text": "~$7〜$8/月 (固定費)",
+          "color": "#c2410c"
+        }
+      ],
+      "detail": "LB に適用するセキュリティポリシー (Standard)。\n- /identity/connect/token へのブルートフォース対策 (レート制限)\n- /admin への外部アクセスを 403 で遮断\n- 必要に応じて日本国内 IP 等へのジオフィルタ\n\n【月額試算】\n- 約 $7〜$8/月\n- セキュリティポリシー 1 本: $5.00/月\n- ルール 2〜3 本: $1.00/ルール/月 (= $2〜$3/月)\n- リクエスト処理: $0.75/100万件 (個人利用はほぼ $0)",
+      "x": 418,
+      "y": 310,
+      "iconKey": "gcp/cloud-armor"
+    },
+    {
+      "id": "sa",
+      "label": "専用 Service Account",
+      "sub": "sa-vaultwarden (最小権限)",
+      "kind": "security",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        "キー作成禁止",
+        {
+          "text": "$0/月 (無料)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "既定の Compute Engine SA は使わずアプリ専用 SA を作成する。\n資源単位で必要最小限のロールのみ付与:\n- 対象 Secret: roles/secretmanager.secretAccessor\n- 対象 Cloud SQL: roles/cloudsql.client\n- 対象 GCS バケット: roles/storage.objectAdmin\n組織ポリシー iam.managed.disableServiceAccountKeyCreation で長期キー作成を禁止。\n\n【月額試算】\n- $0/月 (IAM / Service Account 自体は完全無料)",
+      "x": 418,
+      "y": 485,
+      "iconKey": "gcp/iam"
+    },
+    {
+      "id": "secret",
+      "label": "Secret Manager",
+      "sub": "DB URL / SMTP / ADMIN_TOKEN",
+      "kind": "security",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='3' y='7' width='10' height='7' rx='1.5' fill='#b45309'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='#b45309' stroke-width='1.6'/></svg>",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        "自動注入",
+        {
+          "text": "$0/月 (無料枠 6 件)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "機密設定を保管し、Cloud Run 起動時に環境変数へ注入する。\n- DATABASE_URL / SMTP_PASSWORD / ADMIN_TOKEN / BACKUP_AGE_PUBLIC_KEY\n\n【月額試算】\n- $0/月\n- Always Free: アクティブ 6 バージョン・月 10,000 アクセスまで無料 (超過時は $0.06/バージョン/月)",
+      "x": 418,
+      "y": 585,
+      "iconKey": "gcp/secret-manager"
+    },
+    {
+      "id": "kms",
+      "label": "Cloud KMS",
+      "sub": "CMEK (暗号鍵管理・任意)",
+      "kind": "security",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='5' cy='8' r='3' fill='none' stroke='#a16207' stroke-width='1.6'/><path d='M8 8h6M12 8v2.5M14 8v2' stroke='#a16207' stroke-width='1.6' stroke-linecap='round'/></svg>",
+      "w": 225,
+      "h": 76,
+      "badges": [
+        "任意",
+        {
+          "text": "~$0.06/月 (GMEK なら $0)",
+          "color": "#0369a1"
+        }
+      ],
+      "detail": "Cloud Storage / Cloud SQL の顧客管理暗号鍵 (CMEK) を管理。\nVault データはクライアント側で E2E 暗号化されているため、個人お試しなら Google 管理鍵 (GMEK) のまま省略して $0 でも実用上問題ない。\n\n【月額試算】\n- ソフトウェア鍵 1 バージョン: $0.06/月 + 暗号操作 $0.03/1万回 (個人利用はほぼ $0.06/月)\n- ※ Cloud HSM 鍵にすると $1.00/バージョン/月〜",
+      "x": 418,
+      "y": 685,
+      "iconKey": "gcp/cloud-kms"
+    },
+    {
+      "id": "run-app",
+      "label": "Cloud Run (Vaultwarden)",
+      "sub": "Rust 単一コンテナ · Direct VPC",
+      "kind": "compute",
+      "w": 245,
+      "h": 76,
+      "badges": [
+        {
+          "text": "SIGNUPS=false",
+          "color": "#15803d"
+        },
+        {
+          "text": "$0〜$1/月 (min=0)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "Bitwarden 互換サーバー Vaultwarden をサーバーレス実行 (OS パッチ管理不要)。\n- 初回アカウント作成後に SIGNUPS_ALLOWED=false へ固定\n- WebSocket (クライアント即時同期) も Cloud Run で動作\n\n【月額試算 (東京 asia-northeast1)】\n- min-instances=0: $0〜$1/月 (個人利用なら無料枠 18万 vCPU秒・36万 GiB秒・200万 req/月 にほぼ収まる)\n- min-instances=1 (常時待機・アイドル CPU 割引): 約 $6〜$15/月 (256MiB〜512MiB / 1vCPU 設定次第)\n\n【超低コスト案】\nCloud SQL を使わず max-instances=1 + SQLite + Litestream → GCS にすると全体月額 $0.3〜$1/月。",
+      "x": 795,
+      "y": 170,
+      "iconKey": "gcp/cloud-run"
+    },
+    {
+      "id": "sql",
+      "label": "Cloud SQL (PostgreSQL)",
+      "sub": "db-f1-micro · Private IP のみ",
+      "kind": "data",
+      "w": 245,
+      "h": 76,
+      "badges": [
+        {
+          "text": "Private IP",
+          "color": "#1d4ed8"
+        },
+        {
+          "text": "PITR",
+          "color": "#15803d"
+        },
+        {
+          "text": "~$9.5〜$11/月",
+          "color": "#c2410c"
+        }
+      ],
+      "detail": "暗号化済み Vault・アカウント・組織データを永続化。\n- Public IP 無効化・Private Service Access 経由のみ許可\n- 7 日間の自動バックアップと PITR (ポイントインタイムリカバリ) を有効化\n\n【月額試算 (東京・単一ゾーン Enterprise)】\n- 合計 約 $9.5〜$11/月\n- インスタンス (db-f1-micro, 共有 vCPU / 0.6GB): ~$0.0105/h × 730h ≒ $7.65/月\n- ストレージ (10GB SSD): ~$0.17/GB × 10GB ≒ $1.70/月\n- 自動バックアップ: ~$0.08/GB/月 (個人 Vault は数 MB のため数セント)\n- Private IP のみなので外部 IP 課金なし (HA マルチゾーン化すると約 2 倍)",
+      "x": 795,
+      "y": 300,
+      "iconKey": "gcp/cloud-sql"
+    },
+    {
+      "id": "gcs",
+      "label": "Cloud Storage (GCS)",
+      "sub": "添付ファイル / 暗号化ダンプ",
+      "kind": "data",
+      "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2.5' width='12' height='4.5' rx='1' fill='#15803d'/><rect x='2' y='9' width='12' height='4.5' rx='1' fill='#15803d' opacity='.8'/><circle cx='11.5' cy='4.75' r='1' fill='#ffffff'/><circle cx='11.5' cy='11.25' r='1' fill='#ffffff'/></svg>",
+      "w": 255,
+      "h": 76,
+      "badges": [
+        {
+          "text": "公開ブロック",
+          "color": "#be123c"
+        },
+        {
+          "text": "CMEK",
+          "color": "#a16207"
+        },
+        {
+          "text": "~$0.05/月",
+          "color": "#0369a1"
+        }
+      ],
+      "detail": "添付ファイル保管および日次暗号化バックアップ先 (SQLite + Litestream 構成では SQLite WAL の継続レプリケーション先)。\n- Public access prevention + Uniform bucket-level access 強制\n- Object Versioning + 30〜90 日世代管理\n\n【月額試算 (東京 Standard)】\n- 約 $0.05/月 (数円〜十数円)\n- 容量単価: ~$0.023/GB/月 (Vault ダンプ + 添付ファイル合計 1〜2GB 想定)\n- ※ US リージョン (us-west1 等) に置けば Always Free 5GB 無料枠内 ($0/月)",
+      "x": 1135,
+      "y": 235,
+      "iconKey": "gcp/cloud-storage"
+    },
+    {
+      "id": "ar",
+      "label": "Artifact Registry",
+      "sub": "vaultwarden/server (digest 固定)",
+      "kind": "ops",
+      "icon": "<svg viewBox='0 0 16 16'><polygon points='8,1.5 14,4.8 14,11.2 8,14.5 2,11.2 2,4.8' fill='none' stroke='#7c3aed' stroke-width='1.5'/><path d='M2 4.8L8 8l6-3.2M8 8v6.5' stroke='#7c3aed' stroke-width='1.3'/></svg>",
+      "w": 245,
+      "h": 76,
+      "badges": [
+        "digest 固定",
+        {
+          "text": "$0〜$0.05/月",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "Docker Hub の pull 上限やタグ差し替えを避けるため、検証済みの vaultwarden/server イメージを SHA256 digest 固定でミラー保管する。\n\n【月額試算】\n- $0〜$0.05/月\n- Always Free 0.5 GiB まで無料 (超過分 $0.10/GiB/月。同一リージョンの Cloud Run からの pull は転送料 $0)\n- 古いイメージをクリーンアップポリシーで 2〜3 世代に保てば $0 維持可能",
+      "x": 795,
+      "y": 500,
+      "iconKey": "gcp/artifact-registry"
+    },
+    {
+      "id": "obs",
+      "label": "Cloud Logging & Monitoring",
+      "sub": "認証失敗検知 / 予算アラート",
+      "kind": "ops",
+      "w": 245,
+      "h": 76,
+      "badges": [
+        "予算アラート",
+        {
+          "text": "$0/月 (無料枠内)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "Cloud Run・Cloud Armor・監査ログを集約。\n- 認証失敗急増のログベースアラート\n- Uptime Check (死活監視) と Billing Budget Alert ($5 / $15 / $30)\n\n【月額試算】\n- $0/月 (Logging は月 50 GiB まで無料、GCP 標準メトリクスと Uptime Check も無料枠内)",
+      "x": 795,
+      "y": 620,
+      "iconKey": "gcp/cloud-logging"
+    },
+    {
+      "id": "run-backup",
+      "label": "Cloud Run Job (Backup)",
+      "sub": "pg_dump + age 暗号化 → GCS",
+      "kind": "compute",
+      "w": 255,
+      "h": 76,
+      "badges": [
+        "専用 SA",
+        {
+          "text": "$0/月 (無料枠内)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "日次で Cloud SQL からダンプを取得し、age で追加暗号化して Cloud Storage へ保存する。\n四半期に 1 回は別環境へのリストア訓練を実施する。\n\n【月額試算】\n- $0/月 (1 日 1 回・数十秒の実行で Cloud Run 月間無料枠に完全に収まる)",
+      "x": 1135,
+      "y": 500,
+      "iconKey": "gcp/cloud-run"
+    },
+    {
+      "id": "scheduler",
+      "label": "Cloud Scheduler",
+      "sub": "日次バックアップ起動",
+      "kind": "ops",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='8.5' r='5.5' fill='none' stroke='#7c3aed' stroke-width='1.5'/><path d='M8 5.5v3.2l2.2 1.3M6 1.8h4' stroke='#7c3aed' stroke-width='1.4' stroke-linecap='round'/></svg>",
+      "w": 255,
+      "h": 76,
+      "badges": [
+        {
+          "text": "$0/月 (無料枠 3 Job)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "毎日深夜 (JST 03:00) に OIDC 認証付きでバックアップ用 Cloud Run Job をトリガーする。\n\n【月額試算】\n- $0/月 (請求先アカウントあたり 3 ジョブまで Always Free。4 ジョブ目以降 $0.10/ジョブ/月)",
+      "x": 1135,
+      "y": 620,
+      "iconKey": "gcp/cloud-scheduler"
+    },
+    {
+      "id": "smtp",
+      "label": "外部 SMTP サービス",
+      "sub": "Resend / SendGrid / SES 等",
+      "kind": "ext",
+      "w": 240,
+      "h": 76,
+      "badges": [
+        "TLS 587/465",
+        {
+          "text": "$0/月 (無料枠)",
+          "color": "#15803d"
+        }
+      ],
+      "detail": "新規デバイスログイン通知・招待・2FA リカバリメール送信に利用。\nGCP は TCP 25 番を外向き遮断するため 587/465 番または HTTPS API を使う。(完全個人利用なら省略も可)\n\n【月額試算】\n- $0/月 (例: Resend 無料枠 月 3,000 通 / 1 日 100 通)",
+      "x": 1538,
+      "y": 145
+    },
+    {
+      "id": "cost-summary",
+      "label": "月額コスト合計 (東京・個人)",
+      "sub": "フル ~$36/月 · LB抜 ~$11/月\n最小 ~$0.3/月 (クリックで全内訳表)",
+      "kind": "ext",
+      "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='6.5' fill='#fff7ed' stroke='#c2410c' stroke-width='1.4'/><text x='8' y='11.2' text-anchor='middle' font-family='sans-serif' font-size='9' font-weight='700' fill='#c2410c'>$</text></svg>",
+      "w": 240,
+      "h": 92,
+      "badges": [
+        {
+          "text": "フル ~$36/月",
+          "color": "#c2410c"
+        },
+        {
+          "text": "最小 ~$0.3/月",
+          "color": "#15803d"
+        }
+      ],
+      "detailFormat": "html",
+      "detail": "<style>  table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 8px 0 14px; }  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }  th { background: #f1f5f9; font-weight: 600; }  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }  .hi { background: #fff7ed; font-weight: 600; color: #9a3412; }  .free { color: #15803d; font-weight: 600; }  h3 { margin: 10px 0 6px; font-size: 13px; }  p { margin: 4px 0; font-size: 12px; }</style><h3>パターン別 月額合計 (東京 asia-northeast1・個人利用)</h3><table>  <thead><tr><th>構成パターン</th><th class=\"num\">月額目安 (USD)</th><th>変更点</th></tr></thead>  <tbody>    <tr class=\"hi\"><td>フル堅牢 (図そのまま)</td><td class=\"num\">~$35〜$38/月</td><td>LB + Cloud Armor + Cloud SQL 込み</td></tr>    <tr><td>LB / Armor 抜き</td><td class=\"num\">~$10〜$12/月</td><td>Cloud Run Custom Domain 直結 (または Tailscale)</td></tr>    <tr><td>超低コスト (サーバーレス)</td><td class=\"num free\">~$0.3〜$1/月</td><td>Cloud Run (max=1) + SQLite + Litestream → GCS</td></tr>    <tr><td>GCE 無料枠 (US リージョン)</td><td class=\"num free\">~$0〜$0.3/月</td><td>e2-micro 無料枠 + Caddy + SQLite + Litestream</td></tr>  </tbody></table><h3>サービス別 内訳 (フル構成の 98% が上位 3 サービス)</h3><table>  <thead><tr><th>サービス</th><th class=\"num\">月額目安</th><th>計算根拠 / 無料枠</th></tr></thead>  <tbody>    <tr class=\"hi\"><td>External HTTPS LB</td><td class=\"num\">~$18.3/月</td><td>Forwarding Rule $0.025/h × 730h + 転送量</td></tr>    <tr class=\"hi\"><td>Cloud SQL (PostgreSQL)</td><td class=\"num\">~$9.5〜$11/月</td><td>db-f1-micro ~$7.65 + 10GB SSD ~$1.70 (Private IP)</td></tr>    <tr class=\"hi\"><td>Cloud Armor (Standard)</td><td class=\"num\">~$7〜$8/月</td><td>ポリシー $5/月 + ルール 2〜3 本 ($1/本) + req</td></tr>    <tr><td>Cloud Run (Vaultwarden)</td><td class=\"num free\">$0〜$1/月</td><td>min=0 は無料枠内 (min=1 なら ~$6〜$15/月)</td></tr>    <tr><td>Cloud DNS</td><td class=\"num\">~$0.20/月</td><td>1 ゾーン $0.20/月 (無料枠なし)</td></tr>    <tr><td>Cloud KMS (CMEK・任意)</td><td class=\"num\">~$0.06/月</td><td>ソフト鍵 1 本 $0.06/月 (GMEK なら $0)</td></tr>    <tr><td>Cloud Storage (GCS)</td><td class=\"num\">~$0.05/月</td><td>東京 Standard ~$0.023/GB × 数百MB〜2GB</td></tr>    <tr><td>Artifact Registry</td><td class=\"num free\">$0〜$0.05/月</td><td>無料枠 0.5 GiB (超過 $0.10/GiB/月)</td></tr>    <tr><td>Secret Manager</td><td class=\"num free\">$0/月</td><td>無料枠: 6 バージョン・1万アクセス/月</td></tr>    <tr><td>専用 Service Account (IAM)</td><td class=\"num free\">$0/月</td><td>IAM / SA 自体は無料</td></tr>    <tr><td>Cloud Scheduler</td><td class=\"num free\">$0/月</td><td>無料枠: 3 ジョブまで無料</td></tr>    <tr><td>Cloud Run Job (Backup)</td><td class=\"num free\">$0/月</td><td>日次数十秒実行で無料枠内</td></tr>    <tr><td>Cloud Logging &amp; Monitoring</td><td class=\"num free\">$0/月</td><td>Logging 50 GiB/月・Uptime Check 無料枠内</td></tr>    <tr><td>外部 SMTP (Resend 等)</td><td class=\"num free\">$0/月</td><td>無料枠内 (例: Resend 月 3,000 通無料)</td></tr>  </tbody></table><p>※ 為替・転送量・min-instances 設定で変動。請求アラート ($5 / $15 / $30) の設定を推奨。</p>",
+      "x": 1538,
+      "y": 270
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-dns",
+      "from": "client",
+      "to": "dns",
+      "label": "名前解決",
+      "kind": "https",
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 354,
+          "y": 195
+        },
+        {
+          "x": 354,
+          "y": 153
+        }
+      ]
+    },
+    {
+      "id": "e-https",
+      "from": "client",
+      "to": "lb",
+      "label": "HTTPS / WebSocket",
+      "kind": "https",
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 354,
+          "y": 213
+        },
+        {
+          "x": 354,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "e-armor",
+      "from": "armor",
+      "to": "lb",
+      "label": "WAF · /admin 遮断",
+      "kind": "protect",
+      "layers": [
+        "traffic",
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 531,
+          "y": 299
+        }
+      ]
+    },
+    {
+      "id": "e-lb-run",
+      "from": "lb",
+      "to": "run-app",
+      "label": "Serverless NEG",
+      "kind": "https",
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 740,
+          "y": 250
+        },
+        {
+          "x": 740,
+          "y": 199
+        }
+      ]
+    },
+    {
+      "id": "e-run-sql",
+      "from": "run-app",
+      "to": "sql",
+      "label": "PostgreSQL (Private IP)",
+      "kind": "internal",
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 918,
+          "y": 273
+        }
+      ]
+    },
+    {
+      "id": "e-run-gcs",
+      "from": "run-app",
+      "to": "gcs",
+      "label": "添付ファイル",
+      "kind": "internal",
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 1099,
+          "y": 199
+        },
+        {
+          "x": 1099,
+          "y": 255
+        }
+      ]
+    },
+    {
+      "id": "e-run-smtp",
+      "from": "run-app",
+      "to": "smtp",
+      "label": "通知メール (587)",
+      "kind": "https",
+      "dashed": true,
+      "layers": [
+        "traffic"
+      ],
+      "pts": [
+        {
+          "x": 1289,
+          "y": 182
+        }
+      ]
+    },
+    {
+      "id": "e-run-sa",
+      "from": "run-app",
+      "to": "sa",
+      "label": "実行 ID",
+      "kind": "iam",
+      "layers": [
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 762,
+          "y": 217
+        },
+        {
+          "x": 762,
+          "y": 255
+        },
+        {
+          "x": 676,
+          "y": 255
+        },
+        {
+          "x": 676,
+          "y": 505
+        }
+      ]
+    },
+    {
+      "id": "e-sa-secret",
+      "from": "sa",
+      "to": "secret",
+      "label": "secretAccessor",
+      "kind": "iam",
+      "layers": [
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 531,
+          "y": 573
+        }
+      ]
+    },
+    {
+      "id": "e-sa-sql",
+      "from": "sa",
+      "to": "sql",
+      "label": "cloudsql.client",
+      "kind": "iam",
+      "layers": [
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 740,
+          "y": 541
+        },
+        {
+          "x": 740,
+          "y": 338
+        }
+      ]
+    },
+    {
+      "id": "e-sa-gcs",
+      "from": "sa",
+      "to": "gcs",
+      "label": "storage.objectAdmin",
+      "kind": "iam",
+      "layers": [
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 719,
+          "y": 523
+        },
+        {
+          "x": 719,
+          "y": 280
+        },
+        {
+          "x": 1099,
+          "y": 280
+        },
+        {
+          "x": 1099,
+          "y": 273
+        }
+      ]
+    },
+    {
+      "id": "e-kms-gcs",
+      "from": "kms",
+      "to": "gcs",
+      "label": "CMEK 暗号化",
+      "kind": "iam",
+      "layers": [
+        "security"
+      ],
+      "pts": [
+        {
+          "x": 1088,
+          "y": 723
+        },
+        {
+          "x": 1088,
+          "y": 291
+        }
+      ]
+    },
+    {
+      "id": "e-op-sa",
+      "from": "operator",
+      "to": "sa",
+      "label": "Impersonation / IaC",
+      "kind": "iam",
+      "layers": [
+        "security",
+        "ops"
+      ]
+    },
+    {
+      "id": "e-ar-run",
+      "from": "ar",
+      "to": "run-app",
+      "label": "イメージ取得",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1060,
+          "y": 538
+        },
+        {
+          "x": 1060,
+          "y": 217
+        }
+      ]
+    },
+    {
+      "id": "e-sched-job",
+      "from": "scheduler",
+      "to": "run-backup",
+      "label": "日次起動 (OIDC)",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1263,
+          "y": 598
+        }
+      ]
+    },
+    {
+      "id": "e-job-sql",
+      "from": "run-backup",
+      "to": "sql",
+      "label": "pg_dump",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1099,
+          "y": 538
+        },
+        {
+          "x": 1099,
+          "y": 338
+        }
+      ]
+    },
+    {
+      "id": "e-job-gcs",
+      "from": "run-backup",
+      "to": "gcs",
+      "label": "age 暗号化保存",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1263,
+          "y": 406
+        }
+      ]
+    },
+    {
+      "id": "e-run-obs",
+      "from": "run-app",
+      "to": "obs",
+      "label": "ログ・メトリクス",
+      "kind": "ops",
+      "layers": [
+        "ops"
+      ],
+      "pts": [
+        {
+          "x": 1076,
+          "y": 234
+        },
+        {
+          "x": 1076,
+          "y": 658
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "s-traffic",
+      "title": "1. HTTPS アクセスと WAF 保護",
+      "text": "Bitwarden クライアントが Cloud DNS (~$0.20/月) で名前解決し、External HTTPS LB (~$18.3/月) 経由で Cloud Run の Vaultwarden に接続する。\nCloud Armor (~$7〜$8/月) がログイン API のレート制限と /admin への外部アクセス遮断を担う。",
+      "nodes": [
+        "client",
+        "dns",
+        "lb",
+        "armor",
+        "run-app"
+      ],
+      "edges": [
+        "e-dns",
+        "e-https",
+        "e-armor",
+        "e-lb-run"
+      ]
+    },
+    {
+      "id": "s-iam",
+      "title": "2. 最小権限 SA と Secret Manager (ほぼ $0)",
+      "text": "Cloud Run には既定の Compute SA ではなく専用の sa-vaultwarden ($0) を割り当て、Artifact Registry ($0〜$0.05/月) から digest 固定のイメージを取得する。\nDB 接続文字列や SMTP パスワードは Secret Manager ($0/月・6 件無料枠) から安全に注入し、長期 SA キーは禁止する。",
+      "nodes": [
+        "ar",
+        "run-app",
+        "sa",
+        "secret",
+        "operator"
+      ],
+      "edges": [
+        "e-ar-run",
+        "e-run-sa",
+        "e-sa-secret",
+        "e-op-sa"
+      ]
+    },
+    {
+      "id": "s-data",
+      "title": "3. Private IP での Vault 永続化と通知",
+      "text": "Cloud Run ($0〜$1/月, min=0) から VPC 内の Private IP で Cloud SQL PostgreSQL (~$9.5〜$11/月) へ接続し、E2E 暗号化済みの Vault データを保存する。\n添付ファイルは Cloud Storage (~$0.05/月・任意で Cloud KMS ~$0.06/月) へ、新規ログイン通知は外部 SMTP ($0/月 無料枠) へ送る。",
+      "nodes": [
+        "run-app",
+        "sql",
+        "gcs",
+        "kms",
+        "smtp"
+      ],
+      "edges": [
+        "e-run-sql",
+        "e-run-gcs",
+        "e-kms-gcs",
+        "e-run-smtp"
+      ]
+    },
+    {
+      "id": "s-ops",
+      "title": "4. 日次暗号化バックアップと異常検知 ($0)",
+      "text": "Cloud Scheduler ($0/月・3 ジョブ無料枠) が毎日深夜に Cloud Run Job ($0/月・無料枠内) を起動し、DB ダンプを age 暗号化して GCS へ世代保存する。\nCloud Logging & Monitoring ($0/月・50GiB 無料枠) で認証失敗の急増と予算超過を監視する。",
+      "nodes": [
+        "scheduler",
+        "run-backup",
+        "sql",
+        "gcs",
+        "obs",
+        "run-app"
+      ],
+      "edges": [
+        "e-sched-job",
+        "e-job-sql",
+        "e-job-gcs",
+        "e-run-obs"
+      ]
+    },
+    {
+      "id": "s-cost",
+      "title": "5. 月額コスト内訳と削減ポイント (上位 3 箱が 98%)",
+      "text": "フル構成の合計は約 $35〜$38/月だが、その約 98% はオレンジ札の 3 サービスに集中している:\n- External HTTPS LB: ~$18.3/月 (51%)\n- Cloud SQL (db-f1-micro): ~$9.5〜$11/月 (28%)\n- Cloud Armor (Standard): ~$7〜$8/月 (20%)\n残りの 10 サービス合計は $0.3〜$1/月未満。\n\n【削減シミュレーション】\n- LB + Cloud Armor を外す (Cloud Run Custom Domain 直結 / Tailscale) → 約 $10〜$12/月\n- さらに Cloud SQL も外す (Cloud Run max=1 + SQLite + Litestream → GCS) → 約 $0.3〜$1/月\n右端の「月額コスト合計 (東京・個人)」箱をクリックすると全サービスの内訳表が見られる。",
+      "nodes": [
+        "lb",
+        "armor",
+        "sql",
+        "cost-summary"
+      ],
+      "edges": []
+    }
+  ]
+}

@@ -282,3 +282,121 @@ func TestThemeMenuPresentInEditorAndCompare(t *testing.T) {
 		})
 	}
 }
+
+func TestExamplesIconKeysAndFallbackIcons(t *testing.T) {
+	root := repoRoot(t)
+	files, err := filepath.Glob(filepath.Join(root, "examples", "*.json"))
+	if err != nil {
+		t.Fatalf("glob examples/*.json: %v", err)
+	}
+	slices.Sort(files)
+
+	bom := []byte{0xef, 0xbb, 0xbf}
+	iconKeyRe := regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9._-]{0,95}$`)
+	wantIconProvs := map[string]string{
+		"gcp-vaultwarden.json": "gcp/",
+		"matrix-gcp.json":      "gcp/",
+		"k8s-platform.json":    "k8s/",
+	}
+	seenWanted := make(map[string]bool)
+
+	for _, f := range files {
+		name := filepath.Base(f)
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatalf("read %s: %v", name, err)
+			}
+			if bytes.HasPrefix(raw, bom) {
+				t.Fatalf("%s must not start with UTF-8 BOM", name)
+			}
+
+			var data map[string]any
+			if err := json.Unmarshal(raw, &data); err != nil {
+				t.Fatalf("unmarshal %s: %v", name, err)
+			}
+
+			checkIconKey := func(where string, obj map[string]any) (string, bool) {
+				v, exists := obj["iconKey"]
+				if !exists {
+					return "", false
+				}
+				s, ok := v.(string)
+				if !ok || !iconKeyRe.MatchString(s) {
+					t.Fatalf("%s %s has invalid iconKey %#v", name, where, v)
+				}
+				return s, true
+			}
+
+			kindIcons := make(map[string]bool)
+			iconKeyCount := 0
+			wantPrefix := wantIconProvs[name]
+
+			if kinds, ok := data["kinds"].(map[string]any); ok {
+				for k, kv := range kinds {
+					km, _ := kv.(map[string]any)
+					if km == nil {
+						continue
+					}
+					if ic, ok := km["icon"].(string); ok && strings.TrimSpace(ic) != "" {
+						kindIcons[k] = true
+					}
+					if ik, has := checkIconKey("kinds."+k, km); has {
+						iconKeyCount++
+						if wantPrefix != "" && !strings.HasPrefix(ik, wantPrefix) {
+							t.Fatalf("%s kinds.%s iconKey %q does not start with %q", name, k, ik, wantPrefix)
+						}
+					}
+				}
+			}
+
+			if gks, ok := data["groupKinds"].(map[string]any); ok {
+				for k, gkv := range gks {
+					gkm, _ := gkv.(map[string]any)
+					if gkm == nil {
+						continue
+					}
+					if ik, has := checkIconKey("groupKinds."+k, gkm); has {
+						iconKeyCount++
+						if wantPrefix != "" && !strings.HasPrefix(ik, wantPrefix) {
+							t.Fatalf("%s groupKinds.%s iconKey %q does not start with %q", name, k, ik, wantPrefix)
+						}
+					}
+				}
+			}
+
+			nodes, _ := data["nodes"].([]any)
+			for i, nv := range nodes {
+				nm, _ := nv.(map[string]any)
+				if nm == nil {
+					t.Fatalf("%s nodes[%d] is not an object", name, i)
+				}
+				nid, _ := nm["id"].(string)
+				if ik, has := checkIconKey("nodes["+nid+"]", nm); has {
+					iconKeyCount++
+					if wantPrefix != "" && !strings.HasPrefix(ik, wantPrefix) {
+						t.Fatalf("%s node %q iconKey %q does not start with %q", name, nid, ik, wantPrefix)
+					}
+					nIcon, _ := nm["icon"].(string)
+					nKind, _ := nm["kind"].(string)
+					if strings.TrimSpace(nIcon) == "" && !kindIcons[nKind] {
+						t.Fatalf("%s node %q has iconKey %q without fallback icon on node or kind %q", name, nid, ik, nKind)
+					}
+				}
+			}
+
+			if wantPrefix != "" {
+				seenWanted[name] = true
+				if iconKeyCount < 10 {
+					t.Fatalf("%s expected at least 10 iconKey entries, got %d", name, iconKeyCount)
+				}
+			}
+		})
+	}
+
+	for wantName := range wantIconProvs {
+		if !seenWanted[wantName] {
+			t.Fatalf("missing required example file examples/%s", wantName)
+		}
+	}
+}
