@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-23
+
+- **Auto-routing keeps passing lines off arrowheads and end marks.** Auto-routed lines and parallel line bundles now route around the start and end markers (including arrowheads, `edgeKinds` start/end marks, and self-loops) of other edges instead of cutting across them, while keeping constrained tight-gap endpoints free to reach their own box.
+- **Auto-routing spreads overcrowded box sides onto clear adjacent sides.** When a box side carrying markers has more connections than fit with at least 16px between pins, excess outer connections automatically spill onto clear adjacent sides — or the opposite side when adjacent sides are full or blocked by a nearby box or group title band — without resizing or moving any boxes, while non-crowded sides stay as before.
+
 ## 0.1.0 — 2026-12-22
 
 - **Initial open-source release of `arch-diagram-editor`.** Single-file, zero-dependency interactive architecture diagram editor with PCB-style orthogonal auto-routing and multi-layer view management.
