@@ -45,3 +45,41 @@ jobs:
 
       - name: Headless Chromium & CLI parity tests
         run: ./scripts/test.sh
+
+  rust-core:
+    name: Rust Core Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run pjpd-core unit tests
+        run: cargo test --manifest-path app/Cargo.toml -p pjpd-core
+
+  rust-windows:
+    name: Desktop App & Windows Integration (Rust)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure rustfmt and clippy components
+        run: rustup component add rustfmt clippy
+
+      - name: Cargo fmt check
+        run: cargo fmt --manifest-path app/Cargo.toml --all --check
+
+      - name: Cargo clippy
+        run: cargo clippy --manifest-path app/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: Cargo workspace unit tests
+        run: cargo test --manifest-path app/Cargo.toml --workspace
+
+      - name: Cargo workspace release build
+        run: cargo build --manifest-path app/Cargo.toml --release --workspace
+
+      - name: Smoke test CLI dry-run
+        run: |
+          .\app\target\release\pjpd.exe register --dry-run
+          .\app\target\release\pjpd.exe register --json-dispatcher --dry-run
+          .\app\target\release\pjpd.exe unregister --dry-run

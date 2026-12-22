@@ -1,0 +1,16 @@
+[package]
+name = "pjpd-open"
+description = "Windowless Windows .json dispatcher for pJPD"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pjpd-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_UI_Shell",
+] }
