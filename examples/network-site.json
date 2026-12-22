@@ -5,66 +5,66 @@
     "license": "MIT"
   },
   "id": "example-network-site",
-  "title": "架空の拠点のネットワーク (木の形)",
+  "title": "Sample Site Network (Tree Layout)",
   "source": {
     "repo": "example/network",
     "commit": "0123abc",
     "files": ["docs/network.md"],
-    "note": "物理の配線を木の形 (layout tree) に並べ、VLAN をグループ、VPN で届く先をレイヤーで分けた見本"
+    "note": "Physical wiring laid out as a tree (layout tree), with VLANs as groups and VPN reachability as a layer"
   },
   "layout": "tree",
   "roots": ["inet", "remote"],
   "kinds": {
-    "net": { "name": "ネットワーク機器", "color": "#e0eaff", "dark": "#1e3157" },
-    "wan": { "name": "外 (インターネット側)", "color": "#fde2e2", "dark": "#4a2424" },
-    "host": { "name": "サーバー・VM", "color": "#d5f2ee", "dark": "#163d39" },
-    "client": { "name": "端末", "color": "#ffffff", "dark": "#1e2734" },
-    "home": { "name": "家電", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
+    "net": { "name": "Network Device", "color": "#e0eaff", "dark": "#1e3157" },
+    "wan": { "name": "External (WAN)", "color": "#fde2e2", "dark": "#4a2424" },
+    "host": { "name": "Server / VM", "color": "#d5f2ee", "dark": "#163d39" },
+    "client": { "name": "Endpoint Device", "color": "#ffffff", "dark": "#1e2734" },
+    "home": { "name": "Home Appliance", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
   },
   "layers": [
-    { "id": "wire", "label": "物理の配線", "color": "#2563eb" },
-    { "id": "vpn", "label": "VPN で届く先", "color": "#ea580c" }
+    { "id": "wire", "label": "Physical Wiring", "color": "#2563eb" },
+    { "id": "vpn", "label": "VPN Reachability", "color": "#ea580c" }
   ],
   "groups": [
-    { "id": "g-mgmt", "label": "VLAN 10 管理" },
-    { "id": "g-srv", "label": "VLAN 20 サーバー" },
-    { "id": "g-work", "label": "VLAN 30 作業端末" },
-    { "id": "g-home", "label": "VLAN 40 家電" }
+    { "id": "g-mgmt", "label": "VLAN 10 Management" },
+    { "id": "g-srv", "label": "VLAN 20 Servers" },
+    { "id": "g-work", "label": "VLAN 30 Workstations" },
+    { "id": "g-home", "label": "VLAN 40 Appliances" }
   ],
   "nodes": [
-    { "id": "inet", "label": "インターネット", "kind": "wan" },
-    { "id": "onu", "label": "回線終端装置", "sub": "上流の回線", "kind": "wan", "detail": "上流の回線の終端。gw1 の wan につなぐ。\n割り当てられるアドレス: 203.0.113.10/24 (gw1 の wan)" },
-    { "id": "gw1", "label": "gw1", "sub": "ゲートウェイ", "kind": "net", "group": "g-mgmt", "detail": "役割: VLAN の間の転送・NAT・VPN の終端\n機種: 小型のルーター\nwan: 203.0.113.10/24\nVLAN 10: 192.0.2.1/26\nVLAN 20: 192.0.2.65/26\nVLAN 30: 192.0.2.129/26\nVLAN 40: 192.0.2.193/26\nVPN: 198.51.100.1/24\n名前: gw1.example.com" },
-    { "id": "sw1", "label": "sw1", "sub": "スイッチ (VLAN)", "kind": "net", "group": "g-mgmt", "detail": "役割: VLAN を分けて配る\n機種: 8 ポートのスイッチ\nport 1〜3 はトランク (VLAN 10・20・30・40)、port 4〜6 はそれぞれ 1 つの VLAN\n管理: 192.0.2.2/26 (VLAN 10)" },
-    { "id": "hv1", "label": "hv1", "sub": "仮想化のホスト", "kind": "host", "group": "g-mgmt", "detail": "役割: VM を動かす\n機種: 小型の PC (メモリ 32 GB)\n管理: 192.0.2.10/26 (VLAN 10)\nVM はホストの中のブリッジで VLAN 20 につなぐ" },
-    { "id": "ap1", "label": "ap1", "sub": "無線 LAN の AP", "kind": "net", "group": "g-mgmt", "detail": "役割: VLAN 30 と VLAN 40 を別々の SSID で出す\n管理: 192.0.2.3/26 (VLAN 10)" },
-    { "id": "vm-web", "label": "vm-web", "sub": "Web サーバー", "kind": "host", "group": "g-srv", "detail": "役割: https://www.example.com を出す\nIP: 192.0.2.70/26" },
-    { "id": "vm-db", "label": "vm-db", "sub": "データベース", "kind": "host", "group": "g-srv", "detail": "IP: 192.0.2.71/26\nvm-web からだけ届く" },
-    { "id": "vm-dns", "label": "vm-dns", "sub": "名前解決 (DNS)", "kind": "host", "group": "g-srv", "detail": "役割: 拠点の中の example.com の名前を引く\nIP: 192.0.2.72/26" },
-    { "id": "pc1", "label": "pc1", "sub": "作業用 PC", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.130/26 (DHCP)" },
-    { "id": "nb1", "label": "nb1", "sub": "ノート PC (無線)", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.131/26 (DHCP)" },
-    { "id": "prn1", "label": "prn1", "sub": "プリンタ", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.140/26" },
-    { "id": "tv1", "label": "tv1", "sub": "テレビ", "kind": "home", "group": "g-home", "detail": "IP: 192.0.2.200/26 (DHCP)\nほかの VLAN へは出られない" },
-    { "id": "ac1", "label": "ac1", "sub": "エアコン (無線)", "kind": "home", "group": "g-home", "detail": "IP: 192.0.2.201/26 (DHCP)\nほかの VLAN へは出られない" },
-    { "id": "remote", "label": "外出先の端末", "sub": "VPN で入る", "kind": "client", "layers": ["vpn"], "detail": "VPN のアドレス: 198.51.100.10/24\n届く先は gw1 が決める (VLAN 20 の vm-web・vm-dns と pc1 だけ)" }
+    { "id": "inet", "label": "Internet", "kind": "wan" },
+    { "id": "onu", "label": "ONU", "sub": "Upstream fiber", "kind": "wan", "detail": "Terminates the upstream fiber line and connects to the wan port of gw1.\nAssigned address: 203.0.113.10/24 (gw1 wan)" },
+    { "id": "gw1", "label": "gw1", "sub": "Gateway", "kind": "net", "group": "g-mgmt", "detail": "Role: Inter-VLAN routing, NAT, and VPN termination\nHardware: Compact router\nwan: 203.0.113.10/24\nVLAN 10: 192.0.2.1/26\nVLAN 20: 192.0.2.65/26\nVLAN 30: 192.0.2.129/26\nVLAN 40: 192.0.2.193/26\nVPN: 198.51.100.1/24\nName: gw1.example.com" },
+    { "id": "sw1", "label": "sw1", "sub": "Managed Switch", "kind": "net", "group": "g-mgmt", "detail": "Role: VLAN trunking and access distribution\nHardware: 8-port managed switch\nports 1-3 are trunks (VLAN 10, 20, 30, 40); ports 4-6 carry one access VLAN each\nManagement: 192.0.2.2/26 (VLAN 10)" },
+    { "id": "hv1", "label": "hv1", "sub": "Virtualization Host", "kind": "host", "group": "g-mgmt", "detail": "Role: Runs virtual machines\nHardware: Mini PC (32 GB RAM)\nManagement: 192.0.2.10/26 (VLAN 10)\nVMs attach to VLAN 20 over a bridge on the host" },
+    { "id": "ap1", "label": "ap1", "sub": "Wi-Fi Access Point", "kind": "net", "group": "g-mgmt", "detail": "Role: Broadcasts VLAN 30 and VLAN 40 on separate SSIDs\nManagement: 192.0.2.3/26 (VLAN 10)" },
+    { "id": "vm-web", "label": "vm-web", "sub": "Web Server", "kind": "host", "group": "g-srv", "detail": "Role: Serves https://www.example.com\nIP: 192.0.2.70/26" },
+    { "id": "vm-db", "label": "vm-db", "sub": "Database", "kind": "host", "group": "g-srv", "detail": "IP: 192.0.2.71/26\nReachable only from vm-web" },
+    { "id": "vm-dns", "label": "vm-dns", "sub": "Internal DNS", "kind": "host", "group": "g-srv", "detail": "Role: Resolves example.com names inside the site\nIP: 192.0.2.72/26" },
+    { "id": "pc1", "label": "pc1", "sub": "Workstation PC", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.130/26 (DHCP)" },
+    { "id": "nb1", "label": "nb1", "sub": "Laptop (Wi-Fi)", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.131/26 (DHCP)" },
+    { "id": "prn1", "label": "prn1", "sub": "Printer", "kind": "client", "group": "g-work", "detail": "IP: 192.0.2.140/26" },
+    { "id": "tv1", "label": "tv1", "sub": "Smart TV", "kind": "home", "group": "g-home", "detail": "IP: 192.0.2.200/26 (DHCP)\nBlocked from reaching other VLANs" },
+    { "id": "ac1", "label": "ac1", "sub": "Air Conditioner (Wi-Fi)", "kind": "home", "group": "g-home", "detail": "IP: 192.0.2.201/26 (DHCP)\nBlocked from reaching other VLANs" },
+    { "id": "remote", "label": "Remote Device", "sub": "Connects via VPN", "kind": "client", "layers": ["vpn"], "detail": "VPN address: 198.51.100.10/24\nReachable targets enforced on gw1 (only vm-web and vm-dns in VLAN 20, plus pc1)" }
   ],
   "edges": [
-    { "id": "w-up", "from": "inet", "to": "onu", "label": "光回線", "layers": ["wire"] },
+    { "id": "w-up", "from": "inet", "to": "onu", "label": "Fiber", "layers": ["wire"] },
     { "id": "w-wan", "from": "onu", "to": "gw1", "label": "wan", "layers": ["wire"] },
-    { "id": "w-p1", "from": "gw1", "to": "sw1", "label": "port 1 (トランク)", "layers": ["wire"] },
-    { "id": "w-p2", "from": "sw1", "to": "hv1", "label": "port 2 (トランク)", "layers": ["wire"] },
-    { "id": "w-p3", "from": "sw1", "to": "ap1", "label": "port 3 (トランク)", "layers": ["wire"] },
+    { "id": "w-p1", "from": "gw1", "to": "sw1", "label": "port 1 (trunk)", "layers": ["wire"] },
+    { "id": "w-p2", "from": "sw1", "to": "hv1", "label": "port 2 (trunk)", "layers": ["wire"] },
+    { "id": "w-p3", "from": "sw1", "to": "ap1", "label": "port 3 (trunk)", "layers": ["wire"] },
     { "id": "w-p4", "from": "sw1", "to": "pc1", "label": "port 4", "layers": ["wire"] },
     { "id": "w-p5", "from": "sw1", "to": "prn1", "label": "port 5", "layers": ["wire"] },
     { "id": "w-p6", "from": "sw1", "to": "tv1", "label": "port 6", "layers": ["wire"] },
     { "id": "w-web", "from": "hv1", "to": "vm-web", "layers": ["wire"] },
     { "id": "w-db", "from": "hv1", "to": "vm-db", "layers": ["wire"] },
     { "id": "w-dns", "from": "hv1", "to": "vm-dns", "layers": ["wire"] },
-    { "id": "w-nb", "from": "ap1", "to": "nb1", "label": "無線 (VLAN 30)", "layers": ["wire"] },
-    { "id": "w-ac", "from": "ap1", "to": "ac1", "label": "無線 (VLAN 40)", "layers": ["wire"] },
-    { "id": "v-tun", "from": "remote", "to": "gw1", "label": "VPN のトンネル", "dashed": true, "layers": ["vpn"] },
+    { "id": "w-nb", "from": "ap1", "to": "nb1", "label": "Wi-Fi (VLAN 30)", "layers": ["wire"] },
+    { "id": "w-ac", "from": "ap1", "to": "ac1", "label": "Wi-Fi (VLAN 40)", "layers": ["wire"] },
+    { "id": "v-tun", "from": "remote", "to": "gw1", "label": "VPN tunnel", "dashed": true, "layers": ["vpn"] },
     { "id": "v-web", "from": "gw1", "to": "vm-web", "label": "HTTPS", "dashed": true, "layers": ["vpn"] },
     { "id": "v-dns", "from": "gw1", "to": "vm-dns", "label": "DNS", "dashed": true, "layers": ["vpn"] },
-    { "id": "v-pc", "from": "gw1", "to": "pc1", "label": "リモート操作", "dashed": true, "layers": ["vpn"] }
+    { "id": "v-pc", "from": "gw1", "to": "pc1", "label": "Remote desktop", "dashed": true, "layers": ["vpn"] }
   ]
 }

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use pjpd_core::examples::{
-    discover_examples_dir, is_path_inside_dir, list_examples_in_dir, load_example_from_dir,
-    ExampleMeta,
+    canonical_example_id, discover_examples_dir, is_path_inside_dir, list_examples_in_dir,
+    load_example_localized_from_dir, ExampleMeta,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, Window};
@@ -191,18 +191,23 @@ fn list_examples(state: State<'_, AppState>) -> Result<Vec<ExampleMeta>, String>
 }
 
 #[tauri::command]
-fn load_example(id: String, state: State<'_, AppState>) -> Result<LoadedDiagram, String> {
+fn load_example(
+    id: String,
+    lang: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<LoadedDiagram, String> {
     let dir = state
         .examples_dir
         .as_deref()
         .ok_or_else(|| "examples directory is not available".to_string())?;
-    let (_path, content) =
-        load_example_from_dir(dir, &id).map_err(|e| format!("failed to load example {id}: {e}"))?;
+    let canonical_id = canonical_example_id(&id).to_string();
+    let (_path, content) = load_example_localized_from_dir(dir, &id, lang.as_deref())
+        .map_err(|e| format!("failed to load example {id}: {e}"))?;
     Ok(LoadedDiagram {
         path: None,
         content,
         read_only: true,
-        example_id: Some(id),
+        example_id: Some(canonical_id),
     })
 }
 

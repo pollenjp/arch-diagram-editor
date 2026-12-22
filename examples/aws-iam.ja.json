@@ -1,0 +1,97 @@
+{
+  "editor": {"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"},
+  "id": "example-aws-iam",
+  "title": "架空の AWS アカウントの構成と IAM の権限",
+  "source": {
+    "repo": "example/aws-app",
+    "commit": "0123abc",
+    "files": ["infra/network.tf", "infra/iam.tf", "infra/s3.tf"],
+    "note": "アカウント > リージョン > VPC > AZ > サブネットを入れ子の境界で、IAM の信頼・許可・拒否を線の種類とレイヤーで描き、AssumeRole から S3 の読み取りまでを手順で辿る見本 (アカウント・名前はどれも架空)"
+  },
+  "layout": "lr",
+  "legend": true,
+  "kinds": {
+    "person": {"name": "人", "color": "#ffffff", "dark": "#1e2734", "icon": "<svg viewBox='0 0 16 16'><circle cx='8' cy='5' r='3' fill='#475569'/><path d='M2.5 15c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5z' fill='#475569'/></svg>"},
+    "entry": {"name": "入口・経路 (IGW・ALB・NAT・エンドポイント)", "color": "#ede9fe", "dark": "#2e1f57", "icon": "<svg viewBox='0 0 16 16'><rect x='1.5' y='3' width='13' height='10' rx='2' fill='none' stroke='#6d28d9' stroke-width='1.5'/><path d='M4 8h6M8 5.5 10.5 8 8 10.5' fill='none' stroke='#6d28d9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"},
+    "compute": {"name": "計算 (ECS)", "color": "#ffedd5", "dark": "#4a2c12", "icon": "<svg viewBox='0 0 16 16'><rect x='3.5' y='3.5' width='9' height='9' rx='1.5' fill='#c2410c'/><path d='M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2' stroke='#c2410c' stroke-width='1.2'/></svg>"},
+    "store": {"name": "保管 (S3・RDS)", "color": "#dcfce7", "dark": "#163d27", "round": true, "icon": "<svg viewBox='0 0 16 16'><ellipse cx='8' cy='3.5' rx='5.5' ry='2' fill='#15803d'/><path d='M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9c0 1.1-2.5 2-5.5 2s-5.5-.9-5.5-2z' fill='#15803d' opacity='.75'/></svg>"},
+    "iam": {"name": "IAM (ロール・ポリシー・権限セット)", "color": "#fde2e2", "dark": "#4a2424", "icon": "<svg viewBox='0 0 16 16'><path d='M8 1.5l5.5 2v4c0 3.3-2.3 6-5.5 7-3.2-1-5.5-3.7-5.5-7v-4z' fill='#b91c1c'/><path d='M5.5 8l1.8 1.8 3.5-3.5' fill='none' stroke='#ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"},
+    "key": {"name": "鍵 (KMS)", "color": "#fef9c3", "dark": "#3f3a12", "icon": "<svg viewBox='0 0 16 16'><circle cx='5' cy='8' r='3.2' fill='none' stroke='#a16207' stroke-width='1.6'/><path d='M8.2 8h6M12 8v2.5M14 8v2' stroke='#a16207' stroke-width='1.6' stroke-linecap='round'/></svg>"}
+  },
+  "groupKinds": {
+    "account": {"name": "AWS アカウント", "color": "#be185d", "dark": "#f472b6", "line": "solid", "icon": "<svg viewBox='0 0 16 16'><path d='M4.5 12.5h7.5a3 3 0 0 0 .4-6 4 4 0 0 0-7.7-.8 3.4 3.4 0 0 0-.2 6.8z' fill='#be185d'/></svg>"},
+    "region": {"name": "リージョン", "color": "#0369a1", "dark": "#38bdf8"},
+    "vpc": {"name": "VPC", "color": "#7c3aed", "dark": "#a78bfa", "fill": "#faf5ff", "fillDark": "#1f1633", "line": "solid", "icon": "<svg viewBox='0 0 16 16'><rect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='#7c3aed' stroke-width='1.6'/><circle cx='8' cy='8' r='2' fill='#7c3aed'/></svg>"},
+    "az": {"name": "アベイラビリティーゾーン", "color": "#0e7490", "dark": "#22d3ee"},
+    "public": {"name": "パブリックサブネット", "color": "#15803d", "dark": "#4ade80", "fill": "#f0fdf4", "fillDark": "#132a1c", "line": "solid"},
+    "private": {"name": "プライベートサブネット", "color": "#1d4ed8", "dark": "#60a5fa", "fill": "#eff6ff", "fillDark": "#14203a", "line": "solid"},
+    "global": {"name": "グローバルなサービス", "color": "#b91c1c", "dark": "#f87171", "line": "dotted"}
+  },
+  "edgeKinds": {
+    "net": {"name": "通信", "color": "#475569", "dark": "#94a3b8"},
+    "trust": {"name": "信頼 (AssumeRole・サインイン)", "color": "#7c3aed", "dark": "#a78bfa", "line": "dashed", "end": "open"},
+    "allow": {"name": "許可", "color": "#047857", "dark": "#34d399", "width": 2},
+    "deny": {"name": "拒否 (明示的な Deny)", "color": "#be123c", "dark": "#fb7185", "line": "dashed", "end": "cross"},
+    "attach": {"name": "ポリシーの付与", "color": "#64748b", "dark": "#94a3b8", "line": "dotted", "end": "circle"}
+  },
+  "layers": [
+    {"id": "net", "label": "ネットワーク"},
+    {"id": "trust", "label": "信頼 (AssumeRole)"},
+    {"id": "allow", "label": "許可"},
+    {"id": "deny", "label": "拒否"}
+  ],
+  "groups": [
+    {"id": "acct", "label": "AWS アカウント example-prod (111122223333)", "kind": "account"},
+    {"id": "region", "label": "ap-northeast-1", "kind": "region", "parent": "acct"},
+    {"id": "vpc", "label": "VPC example-vpc (10.0.0.0/16)", "kind": "vpc", "parent": "region"},
+    {"id": "az-a", "label": "ap-northeast-1a", "kind": "az", "parent": "vpc"},
+    {"id": "az-c", "label": "ap-northeast-1c", "kind": "az", "parent": "vpc"},
+    {"id": "pub-a", "label": "public-a 10.0.0.0/24", "kind": "public", "parent": "az-a"},
+    {"id": "priv-a", "label": "private-a 10.0.10.0/24", "kind": "private", "parent": "az-a"},
+    {"id": "pub-c", "label": "public-c 10.0.1.0/24", "kind": "public", "parent": "az-c"},
+    {"id": "priv-c", "label": "private-c 10.0.11.0/24", "kind": "private", "parent": "az-c"},
+    {"id": "iam", "label": "IAM・IAM Identity Center", "kind": "global", "parent": "acct"}
+  ],
+  "nodes": [
+    {"id": "user", "label": "利用者", "sub": "ブラウザ", "kind": "person"},
+    {"id": "dev", "label": "開発者", "sub": "IAM Identity Center で入る", "kind": "person", "w": 210, "badges": ["MFA"]},
+    {"id": "igw", "label": "IGW", "sub": "インターネットゲートウェイ", "kind": "entry", "group": "vpc", "w": 210},
+    {"id": "vpce", "label": "VPC エンドポイント", "sub": "S3・ゲートウェイ型", "kind": "entry", "group": "vpc", "w": 210},
+    {"id": "alb", "label": "ALB example-alb", "sub": "2 つの AZ にまたがる", "kind": "entry", "group": "pub-a", "badges": [{"text": "HTTPS のみ", "color": "#15803d"}]},
+    {"id": "nat", "label": "NAT ゲートウェイ", "kind": "entry", "group": "pub-c"},
+    {"id": "task-a", "label": "ECS タスク app", "sub": "Fargate", "kind": "compute", "group": "priv-a"},
+    {"id": "db", "label": "RDS example-db", "sub": "primary", "kind": "store", "group": "priv-a", "badges": [{"text": "暗号化", "color": "#a16207"}]},
+    {"id": "task-c", "label": "ECS タスク app", "sub": "Fargate (2 つ目の AZ)", "kind": "compute", "group": "priv-c"},
+    {"id": "db2", "label": "RDS example-db", "sub": "standby (マルチ AZ)", "kind": "store", "group": "priv-c", "badges": [{"text": "暗号化", "color": "#a16207"}]},
+    {"id": "bucket", "label": "example-app-data", "sub": "S3 バケット (レポート)", "kind": "store", "group": "region", "w": 210, "badges": [{"text": "SSE-KMS", "color": "#a16207"}, {"text": "公開をブロック", "color": "#be123c"}], "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"DenyReadOutsideVpce\", \"Effect\": \"Deny\", \"Principal\": \"*\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::example-app-data/*\", \"Condition\": {\"StringNotEquals\": {\"aws:SourceVpce\": \"vpce-1a2b3c4d\"}}}, {\"Sid\": \"DenyInsecureTransport\", \"Effect\": \"Deny\", \"Principal\": \"*\", \"Action\": \"s3:*\", \"Resource\": [\"arn:aws:s3:::example-app-data\", \"arn:aws:s3:::example-app-data/*\"], \"Condition\": {\"Bool\": {\"aws:SecureTransport\": \"false\"}}}]}", "detailFormat": "code"},
+    {"id": "kms", "label": "KMS キー", "sub": "alias/example-app-data", "kind": "key", "group": "region", "w": 210},
+    {"id": "role", "label": "example-app-task-role", "sub": "IAM ロール (ECS のタスクロール)", "kind": "iam", "group": "iam", "w": 240, "detail": "ECS のタスクが使うロール。\n- 信頼ポリシーは ecs-tasks.amazonaws.com だけを、このアカウントのタスクのときだけ受け入れる (線「sts:AssumeRole」の説明)。\n- 許可はカスタマー管理ポリシー example-app-read-data の 1 つだけ。読める所を ARN と条件で絞り、Resource に * を書かない。\n- IAM Access Analyzer の未使用のアクセスの検出で、使っていない許可を定期的に見直す。"},
+    {"id": "policy", "label": "example-app-read-data", "sub": "カスタマー管理ポリシー", "kind": "iam", "group": "iam", "w": 240, "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"ReadReports\", \"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::example-app-data/reports/*\"}, {\"Sid\": \"DecryptThroughS3\", \"Effect\": \"Allow\", \"Action\": \"kms:Decrypt\", \"Resource\": \"arn:aws:kms:ap-northeast-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab\", \"Condition\": {\"StringEquals\": {\"kms:ViaService\": \"s3.ap-northeast-1.amazonaws.com\"}}}]}", "detailFormat": "code"},
+    {"id": "ps", "label": "ReadOnlyDev", "sub": "権限セット (IAM Identity Center)", "kind": "iam", "group": "iam", "w": 240, "badges": ["セッション 1 時間"], "detail": "開発者が入る権限セット。\n- 人には IAM ユーザーと長期のアクセスキーを作らず、IAM Identity Center の権限セットで一時的な資格情報を渡す。\n- 本番のデータは、バケットポリシーの明示的な拒否で VPC エンドポイントの外から読めない (許可より拒否が強い)。"}
+  ],
+  "edges": [
+    {"id": "e-user-igw", "from": "user", "to": "igw", "label": "HTTPS 443", "kind": "net", "layers": ["net"]},
+    {"id": "e-igw-alb", "from": "igw", "to": "alb", "kind": "net", "layers": ["net"]},
+    {"id": "e-alb-a", "from": "alb", "to": "task-a", "label": "HTTP 8080", "kind": "net", "layers": ["net"]},
+    {"id": "e-alb-c", "from": "alb", "to": "task-c", "label": "HTTP 8080", "kind": "net", "layers": ["net"]},
+    {"id": "e-db", "from": "task-a", "to": "db", "label": "5432", "kind": "net", "layers": ["net"]},
+    {"id": "e-db-sync", "from": "db", "to": "db2", "label": "同期レプリケーション", "kind": "net", "dashed": true, "layers": ["net"]},
+    {"id": "e-nat", "from": "task-c", "to": "nat", "label": "外向き HTTPS", "kind": "net", "layers": ["net"]},
+    {"id": "e-nat-igw", "from": "nat", "to": "igw", "kind": "net", "layers": ["net"]},
+    {"id": "e-vpce", "from": "task-a", "to": "vpce", "label": "S3 への経路", "kind": "net", "layers": ["net"]},
+    {"id": "e-vpce-s3", "from": "vpce", "to": "bucket", "kind": "net", "layers": ["net"]},
+    {"id": "e-trust", "from": "task-a", "to": "role", "label": "sts:AssumeRole", "kind": "trust", "layers": ["trust"], "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"ecs-tasks.amazonaws.com\"}, \"Action\": \"sts:AssumeRole\", \"Condition\": {\"ArnLike\": {\"aws:SourceArn\": \"arn:aws:ecs:ap-northeast-1:111122223333:*\"}, \"StringEquals\": {\"aws:SourceAccount\": \"111122223333\"}}}]}", "detailFormat": "code"},
+    {"id": "e-attach", "from": "policy", "to": "role", "label": "付与", "kind": "attach", "layers": ["allow"]},
+    {"id": "e-allow-s3", "from": "role", "to": "bucket", "label": "s3:GetObject", "kind": "allow", "layers": ["allow"], "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"ReadReports\", \"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::example-app-data/reports/*\"}]}", "detailFormat": "code"},
+    {"id": "e-allow-kms", "from": "role", "to": "kms", "label": "kms:Decrypt", "kind": "allow", "layers": ["allow"], "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"DecryptThroughS3\", \"Effect\": \"Allow\", \"Action\": \"kms:Decrypt\", \"Resource\": \"arn:aws:kms:ap-northeast-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab\", \"Condition\": {\"StringEquals\": {\"kms:ViaService\": \"s3.ap-northeast-1.amazonaws.com\"}}}]}", "detailFormat": "code"},
+    {"id": "e-signin", "from": "dev", "to": "ps", "label": "サインイン (SSO)", "kind": "trust", "layers": ["trust"]},
+    {"id": "e-deny", "from": "ps", "to": "bucket", "label": "s3:GetObject を拒否", "kind": "deny", "layers": ["deny"], "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"DenyReadOutsideVpce\", \"Effect\": \"Deny\", \"Principal\": \"*\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::example-app-data/*\", \"Condition\": {\"StringNotEquals\": {\"aws:SourceVpce\": \"vpce-1a2b3c4d\"}}}]}", "detailFormat": "code"}
+  ],
+  "steps": [
+    {"id": "s-request", "title": "リクエストが ECS のタスクに届く", "text": "利用者の HTTPS はインターネットゲートウェイから ALB に入り、プライベートサブネットの ECS タスクに渡る。タスクも RDS もインターネットから直には届かない。", "nodes": ["user", "igw", "alb", "task-a"], "edges": ["e-user-igw", "e-igw-alb", "e-alb-a"]},
+    {"id": "s-assume", "title": "タスクロールを引き受ける (AssumeRole)", "text": "ECS がタスクのために sts:AssumeRole を呼び、一時的な資格情報を受け取る。信頼ポリシーは ecs-tasks.amazonaws.com を、このアカウントのタスクのときだけ受け入れる。線の説明に信頼ポリシーがある。", "nodes": ["task-a", "role"], "edges": ["e-trust"]},
+    {"id": "s-allow", "title": "ポリシーで許可を確かめる", "text": "ロールに付けたカスタマー管理ポリシーが、reports/ の下の s3:GetObject と、S3 を通したときだけの kms:Decrypt を許す。どちらも ARN と条件で絞ってある。", "nodes": ["role", "policy", "bucket", "kms"], "edges": ["e-attach", "e-allow-s3", "e-allow-kms"]},
+    {"id": "s-read", "title": "VPC エンドポイントを通って S3 を読む", "text": "タスクはゲートウェイ型の VPC エンドポイントを通って S3 に届く。バケットポリシーはエンドポイントの外からの読み取りと、TLS でない接続を拒否する。", "nodes": ["task-a", "vpce", "bucket"], "edges": ["e-vpce", "e-vpce-s3", "e-allow-s3"]},
+    {"id": "s-deny", "title": "開発者の手元からは読めない", "text": "開発者は IAM Identity Center の権限セットで入る。権限セットが s3:GetObject を許していても、バケットポリシーの明示的な拒否が先に効き、エンドポイントの外からは読めない。", "nodes": ["dev", "ps", "bucket"], "edges": ["e-signin", "e-deny"]}
+  ]
+}

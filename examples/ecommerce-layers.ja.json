@@ -1,0 +1,76 @@
+{
+  "editor": {
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
+    "license": "MIT"
+  },
+  "id": "example-ecommerce-layers",
+  "title": "EC プラットフォーム (4 レイヤー)",
+  "source": {
+    "repo": "example/ecommerce",
+    "files": ["docs/architecture.md", "compose.yaml"],
+    "note": "回路基板風の直交自動配線と 4 レイヤー切替を示す見本構成図"
+  },
+  "layers": [
+    { "id": "auth", "label": "権限・認可", "color": "#9333ea" },
+    { "id": "flow", "label": "注文フロー", "color": "#2563eb" },
+    { "id": "api", "label": "API 呼び出し", "color": "#ea580c" },
+    { "id": "obs", "label": "監視・監査", "color": "#16a34a" }
+  ],
+  "groups": [
+    { "id": "g-edge", "label": "エッジ・ゲートウェイ" },
+    { "id": "g-core", "label": "コアサービス" },
+    { "id": "g-async", "label": "非同期・ワーカー" },
+    { "id": "g-data", "label": "データ・外部連携" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ / アプリ", "kind": "actor", "h": 48 },
+    { "id": "cdn", "label": "CDN / WAF", "sub": "エッジキャッシュ", "kind": "entry", "group": "g-edge" },
+    {
+      "id": "gw", "label": "API Gateway", "sub": "TLS / レート制限", "kind": "entry", "group": "g-edge", "layers": ["auth", "api"],
+      "detailFormat": "text",
+      "detail": "公開 API (/v1/*) の単一エントリポイント。\n\n- TLS を終端し、IdP が発行した OIDC アクセストークンを検証する\n- レート制限: クライアントあたり 100 req/s (バースト 200)\n- /v1/orders を Order API へ、/v1/items を Catalog API へ振り分ける\n\n手順書: https://example.com/runbooks/api-gateway"
+    },
+    { "id": "web", "label": "Storefront", "sub": "SSR / SPA", "kind": "service", "group": "g-core" },
+    {
+      "id": "order", "label": "Order API", "sub": "注文・カート", "kind": "service", "group": "g-core", "layers": ["auth", "flow", "api"],
+      "detailFormat": "html",
+      "detail": "<h3>注文確定の流れ</h3>\n<p>Order API はカートと決済確定を受け持つ。1 回の注文確定で行う処理:</p>\n<ol>\n<li>Payment API で決済枠を<b>オーソリ (与信確保)</b> する</li>\n<li>Primary DB (<code>orders</code>) に注文を<b>保存</b>する</li>\n<li>Order Queue に <code>OrderPlaced</code> イベントを<b>発行</b>する</li>\n</ol>\n<table>\n<tr><th>担当チーム</th><td>Checkout チーム</td></tr>\n<tr><th>SLO</th><td>99.9% · p95 &lt; 300 ms</td></tr>\n</table>\n<p style=\"margin-top:10px;padding:6px 10px;border-left:3px solid #ea580c;background:rgba(234,88,12,.1)\">決済呼び出しは必ず冪等に保つこと (カートごとに 1 つの冪等キー)。</p>\n<p>手順書: <a href=\"https://example.com/runbooks/checkout\" target=\"_blank\" rel=\"noopener noreferrer\">注文確定の手順書</a></p>"
+    },
+    { "id": "catalog", "label": "Catalog API", "sub": "商品・検索", "kind": "service", "group": "g-core", "layers": ["api"] },
+    { "id": "idp", "label": "IdP / OAuth", "sub": "OIDC / RBAC", "kind": "ext", "group": "g-core", "layers": ["auth"] },
+    { "id": "queue", "label": "Order Queue", "sub": "イベントバス", "kind": "job", "group": "g-async", "layers": ["flow"] },
+    { "id": "worker", "label": "Fulfillment Worker", "sub": "在庫引当・メール", "kind": "job", "group": "g-async", "layers": ["flow", "obs"] },
+    { "id": "db", "label": "Primary DB", "sub": "注文・ユーザー", "kind": "db", "group": "g-data" },
+    { "id": "cache", "label": "Cache / Search", "sub": "Redis / 検索索引", "kind": "ai", "group": "g-data", "layers": ["api"] },
+    {
+      "id": "pay", "label": "Payment API", "sub": "外部決済プロバイダ", "kind": "ext", "group": "g-data", "layers": ["api", "flow"],
+      "detailFormat": "html",
+      "detail": "<h3>バックオフ付きリトライ</h3>\n<p>外部決済プロバイダへの呼び出しがタイムアウトまたは 5xx で失敗したときは、待機時間の上限を毎回 2 倍に伸ばしながら (ランダムなジッター付きで) リトライする。</p>\n<p id=\"hint\" style=\"padding:6px 10px;border-left:3px solid #2563eb;background:rgba(37,99,235,.1)\">下の計算機は小さなスクリプトです。この説明の上にあるボタンを押して許可したときだけ動きます。</p>\n<p><label>リトライ回数 <input id=\"n\" type=\"number\" min=\"1\" max=\"8\" value=\"4\" style=\"width:4em\"></label> <label>初回待機 (ms) <input id=\"b\" type=\"number\" min=\"50\" step=\"50\" value=\"200\" style=\"width:6em\"></label></p>\n<table id=\"t\"></table>\n<p>稼働状況: <a href=\"https://example.com/status/payments\" target=\"_blank\" rel=\"noopener noreferrer\">ステータスページ</a></p>\n<script>\nconst n = document.getElementById(\"n\"), b = document.getElementById(\"b\"), t = document.getElementById(\"t\");\nfunction row(cells, head) {\n  const r = t.insertRow();\n  for (const v of cells) { const c = document.createElement(head ? \"th\" : \"td\"); c.textContent = v; r.appendChild(c); }\n}\nfunction draw() {\n  const k = Math.min(8, Math.max(1, Math.round(+n.value) || 1)), first = Math.max(50, +b.value || 50);\n  let total = 0;\n  t.textContent = \"\";\n  row([\"回数\", \"最大待機時間\"], true);\n  for (let i = 0; i < k; i++) { const w = first * 2 ** i; total += w; row([i + 1, w + \" ms\"]); }\n  row([\"合計\", total + \" ms\"], true);\n}\ndocument.getElementById(\"hint\").remove();\nn.addEventListener(\"input\", draw);\nb.addEventListener(\"input\", draw);\ndraw();\n</script>"
+    },
+    { "id": "siem", "label": "Logs & Metrics", "sub": "SIEM / トレース", "kind": "unused", "group": "g-data", "layers": ["obs"] }
+  ],
+  "edges": [
+    { "id": "e-c1", "from": "user", "to": "cdn", "label": "HTTPS" },
+    { "id": "e-c2", "from": "cdn", "to": "web", "label": "静的配信 / SSR" },
+    { "id": "e-auth-1", "from": "cdn", "to": "gw", "label": "API / 認証", "layers": ["auth", "api"] },
+    { "id": "e-auth-2", "from": "gw", "to": "idp", "label": "OIDC / トークン", "layers": ["auth"] },
+    { "id": "e-auth-3", "from": "order", "to": "idp", "label": "RBAC 認可確認", "layers": ["auth"] },
+    { "id": "e-auth-4", "from": "user", "to": "idp", "label": "SSO ログイン", "dashed": true, "layers": ["auth"] },
+    { "id": "e-flow-1", "from": "web", "to": "order", "label": "1. 注文送信", "layers": ["flow", "api"] },
+    { "id": "e-flow-2", "from": "order", "to": "pay", "label": "2. 与信確保", "layers": ["flow", "api"] },
+    { "id": "e-flow-3", "from": "order", "to": "db", "label": "3. 注文保存", "layers": ["flow"] },
+    { "id": "e-flow-4", "from": "order", "to": "queue", "label": "4. イベント発行", "layers": ["flow"] },
+    { "id": "e-flow-5", "from": "queue", "to": "worker", "label": "5. ジョブ取得", "layers": ["flow"] },
+    { "id": "e-flow-6", "from": "worker", "to": "db", "label": "6. 状態更新", "layers": ["flow"] },
+    { "id": "e-api-1", "from": "gw", "to": "order", "label": "/v1/orders", "layers": ["api"] },
+    { "id": "e-api-2", "from": "gw", "to": "catalog", "label": "/v1/items", "layers": ["api"] },
+    { "id": "e-api-3", "from": "web", "to": "catalog", "label": "商品検索・一覧", "layers": ["api"] },
+    { "id": "e-api-4", "from": "catalog", "to": "cache", "label": "参照・検索", "layers": ["api"] },
+    { "id": "e-api-5", "from": "catalog", "to": "db", "label": "同期参照", "layers": ["api"] },
+    { "id": "e-obs-1", "from": "gw", "to": "siem", "label": "アクセスログ", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-2", "from": "order", "to": "siem", "label": "監査ログ", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-3", "from": "worker", "to": "siem", "label": "ジョブメトリクス", "dashed": true, "layers": ["obs"] },
+    { "id": "e-obs-4", "from": "idp", "to": "siem", "label": "認証イベント", "dashed": true, "layers": ["obs", "auth"] }
+  ]
+}

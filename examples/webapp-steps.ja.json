@@ -1,0 +1,83 @@
+{
+  "editor": {
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
+    "license": "MIT"
+  },
+  "id": "example-webapp-steps",
+  "title": "写真のアップロードを手順で辿る",
+  "source": {
+    "repo": "example/photos",
+    "files": ["docs/architecture.md"],
+    "note": "写真を 1 枚アップロードする流れを手順 (steps) で辿る見本"
+  },
+  "groups": [
+    { "id": "g-edge", "label": "入口" },
+    { "id": "g-app", "label": "アプリ" },
+    { "id": "g-jobs", "label": "非同期ジョブ" },
+    { "id": "g-data", "label": "データ" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
+    { "id": "cdn", "label": "CDN", "sub": "静的ファイル", "kind": "entry", "group": "g-edge" },
+    { "id": "lb", "label": "ロードバランサ", "sub": "TLS 終端", "kind": "entry", "group": "g-edge" },
+    { "id": "web", "label": "web", "sub": "画面 (SSR)", "kind": "service", "group": "g-app" },
+    { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-app" },
+    { "id": "queue", "label": "queue", "sub": "ジョブキュー", "kind": "job", "group": "g-jobs" },
+    { "id": "worker", "label": "worker", "sub": "サムネイル生成", "kind": "job", "group": "g-jobs" },
+    { "id": "cache", "label": "cache", "sub": "セッション", "kind": "db", "group": "g-data" },
+    { "id": "db", "label": "database", "sub": "photos テーブル", "kind": "db", "group": "g-data" },
+    { "id": "store", "label": "object storage", "sub": "画像ファイル", "kind": "db", "group": "g-data" }
+  ],
+  "edges": [
+    { "id": "e-static", "from": "user", "to": "cdn", "label": "静的ファイル" },
+    { "id": "e-https", "from": "user", "to": "lb", "label": "HTTPS" },
+    { "id": "e-page", "from": "lb", "to": "web", "label": "画面" },
+    { "id": "e-api", "from": "web", "to": "api", "label": "REST" },
+    { "id": "e-session", "from": "api", "to": "cache", "label": "セッション" },
+    { "id": "e-original", "from": "api", "to": "store", "label": "元画像を PUT" },
+    { "id": "e-row", "from": "api", "to": "db", "label": "INSERT" },
+    { "id": "e-enqueue", "from": "api", "to": "queue", "label": "ジョブ登録" },
+    { "id": "e-dequeue", "from": "queue", "to": "worker", "label": "ジョブ取得" },
+    { "id": "e-thumb", "from": "worker", "to": "store", "label": "縮小画像を PUT" },
+    { "id": "e-ready", "from": "worker", "to": "db", "label": "ready に更新" }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "title": "画面を開く",
+      "text": "ブラウザは TLS を終端するロードバランサ経由で web から画面を取得し、画像・スタイル・スクリプトは CDN から受け取る。\n\n→ キーまたはスライダーで次の手順へ進み、← キーで戻れます。",
+      "edges": ["e-static", "e-https", "e-page"]
+    },
+    {
+      "id": "sign-in",
+      "title": "サインインする",
+      "text": "web がサインインフォームを api へ送る。api はパスワードを確かめてセッションを cache に保存し、以降の要求では再確認を省く。",
+      "edges": ["e-api", "e-session"]
+    },
+    {
+      "id": "upload",
+      "title": "写真をアップロードする",
+      "text": "api はまず元の画像ファイルを object storage に保存し、続けて photos テーブルに行を足す。\nこの時点では、サムネイルがまだ出来ていない印になっている。",
+      "edges": ["e-api", "e-original", "e-row"]
+    },
+    {
+      "id": "enqueue",
+      "title": "時間のかかる処理をジョブに渡す",
+      "text": "サムネイル作りには時間がかかるため、api は queue にジョブを積んですぐブラウザへ応答を返す。",
+      "edges": ["e-enqueue"]
+    },
+    {
+      "id": "thumbnail",
+      "title": "サムネイルを作る",
+      "text": "worker がジョブを取り出し、元画像の隣にサムネイルを書き出して、テーブルの行を準備完了 (ready) に更新する。\n\n手順書: https://example.com/runbooks/thumbnails",
+      "edges": ["e-dequeue", "e-thumb", "e-ready"]
+    },
+    {
+      "id": "data",
+      "title": "データの置き場所",
+      "text": "cache: セッションのみ。消えてもサインインし直すだけで済む。\ndatabase: 写真 1 枚につき 1 行のメタデータ。\nobject storage: 画像ファイル本体 (元画像とサムネイル)。",
+      "nodes": ["cache", "db", "store"]
+    }
+  ]
+}

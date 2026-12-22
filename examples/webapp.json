@@ -5,27 +5,27 @@
     "license": "MIT"
   },
   "id": "example-webapp",
-  "title": "架空の Web アプリ",
+  "title": "Sample Web App",
   "source": {
     "repo": "example/webapp",
     "commit": "0123abc",
     "files": ["docs/architecture.md", "compose.yaml"]
   },
   "groups": [
-    { "id": "g-web", "label": "Web 層" },
-    { "id": "g-async", "label": "非同期の処理" },
-    { "id": "g-data", "label": "データ" }
+    { "id": "g-web", "label": "Web Tier" },
+    { "id": "g-async", "label": "Async Jobs" },
+    { "id": "g-data", "label": "Data" }
   ],
   "nodes": [
-    { "id": "user", "label": "ブラウザ", "kind": "actor", "h": 44 },
-    { "id": "lb", "label": "ロードバランサ", "sub": "TLS 終端", "kind": "entry" },
-    { "id": "web", "label": "web", "sub": "SPA の配信", "kind": "service", "group": "g-web" },
+    { "id": "user", "label": "Browser", "kind": "actor", "h": 44 },
+    { "id": "lb", "label": "Load Balancer", "sub": "TLS Termination", "kind": "entry" },
+    { "id": "web", "label": "web", "sub": "SPA Hosting", "kind": "service", "group": "g-web" },
     { "id": "api", "label": "api", "sub": "REST API", "kind": "service", "group": "g-web" },
-    { "id": "queue", "label": "queue", "sub": "ジョブの受け渡し", "kind": "job", "group": "g-async" },
-    { "id": "worker", "label": "worker", "sub": "重い処理", "kind": "job", "group": "g-async" },
+    { "id": "queue", "label": "queue", "sub": "Job Queue", "kind": "job", "group": "g-async" },
+    { "id": "worker", "label": "worker", "sub": "Heavy Jobs", "kind": "job", "group": "g-async" },
     { "id": "db", "label": "database", "sub": "RDB", "kind": "db", "group": "g-data" },
-    { "id": "store", "label": "object storage", "sub": "ファイル", "kind": "db", "group": "g-data" },
-    { "id": "search", "label": "search", "sub": "全文検索", "kind": "ai", "group": "g-data" }
+    { "id": "store", "label": "object storage", "sub": "Files", "kind": "db", "group": "g-data" },
+    { "id": "search", "label": "search", "sub": "Full-Text Search", "kind": "ai", "group": "g-data" }
   ],
   "edges": [
     ["user", "lb"],
@@ -35,9 +35,9 @@
     ["queue", "worker", "dequeue"],
     ["api", "db"],
     ["worker", "db"],
-    ["worker", "store", "書き込み"],
+    ["worker", "store", "write"],
     ["worker", "search", "index"],
     ["api", "search", "query"],
-    ["user", "store", "署名付き URL", true]
+    ["user", "store", "Signed URL", true]
   ]
 }

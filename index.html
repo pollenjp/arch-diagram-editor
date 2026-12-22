@@ -620,12 +620,12 @@ const I18N={
     langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/pjpd)',
     themeTip:t=>`カラーテーマを切り替える (現在: ${t})`, themeMenu:'カラーテーマ', themeSystem:'システム', themeLight:'ライト', themeDark:'ダーク',
     safeTitle:'図のデータはブラウザの外へ出ません',
-    safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき (この repo の examples/ のファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
+    safeBody:'このページはお使いのブラウザの中で動き、図のデータを外部のサーバーへ送信しません。編集内容はこのブラウザ (localStorage) にだけ保存されます。ページが外へつなぎに行くのは、GitHub から図を開くとき (「JSON を読む」の「GitHub から開く」か、URL の #gh=) と、このページに入っていない見本を選んだとき・未編集の見本の表示中に UI の言語を切り替えたとき (この repo の examples/ の日英ファイルを読む) だけです。どちらも、1 つのファイルを GitHub (raw.githubusercontent.com) から取ってくるだけで、図のデータは送りません。',
     samplePlaceholder:'見本を選ぶ…', sampleBusy:'見本を読み込み中…',
-    sampleTip:'見本の図に切り替える (このページに入っている 1 つのほかは、GitHub のこの repo の examples/ から読む)',
-    sampleTipBundled:'見本の図に切り替える (どれもこの HTML に入っている)',
+    sampleTip:'見本の図に切り替える (既定の見本は日英ともこのページに入っていて、ほかは UI の言語に合わせて GitHub のこの repo の examples/ から読む)',
+    sampleTipBundled:'見本の図に切り替える (どれも日英ともこの HTML に入っている)',
     sampleFail:n=>`見本「${n}」を開けませんでした (今の図はそのままです):\n`,
-    sampleHint:'\n見本はこのページに 1 つだけ入っていて、ほかは選んだときに GitHub (raw.githubusercontent.com) から読みます。ネットにつながらない所では、scripts/build.sh (build.ps1) で作った HTML を開くと、見本も全部入っています。',
+    sampleHint:'\n既定の見本は日英ともこのページに入っていて、ほかの見本は選んだときに UI の言語に合わせて GitHub (raw.githubusercontent.com) から読みます。ネットにつながらない所では、scripts/build.sh (build.ps1) で作った HTML を開くと、日英の見本も全部入っています。',
     sampleNotBundled:n=>`この HTML には見本「${n}」が入っていません (scripts/build.sh で作ったときの examples/ に無かった)`,
     samples:{
       'ecommerce-layers':'EC プラットフォーム (4 レイヤー)',
@@ -895,12 +895,12 @@ const I18N={
     langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/pjpd)',
     themeTip:t=>`Change color theme (current: ${t})`, themeMenu:'Color theme', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
     safeTitle:'Your diagrams never leave your browser',
-    safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
+    safeBody:'This page works inside your browser and never sends your diagram data to any server. Edits are saved only in this browser (localStorage). The page goes out to the network only when you open a diagram from GitHub ("Open from GitHub" in Load JSON, or #gh= in the URL) or choose a sample that the page does not carry — or switch the UI language while viewing an unedited sample — (a file of examples/ in this repository): it then downloads that one file from GitHub (raw.githubusercontent.com) and sends none of your diagram data.',
     samplePlaceholder:'Samples…', sampleBusy:'Loading sample…',
-    sampleTip:'Switch to a sample diagram (all but the one in this page are read from examples/ of this repository on GitHub)',
-    sampleTipBundled:'Switch to a sample diagram (all of them are in this HTML)',
+    sampleTip:'Switch to a sample diagram (the default sample is in this page in English and Japanese; the others are read in the current language from examples/ of this repository on GitHub)',
+    sampleTipBundled:'Switch to a sample diagram (all of them are in this HTML in both languages)',
     sampleFail:n=>`Could not open the sample "${n}" (the diagram on screen stays as it is):\n`,
-    sampleHint:'\nThis page carries one sample; the others are read from GitHub (raw.githubusercontent.com) when chosen. Without a network connection, open an HTML built by scripts/build.sh (build.ps1): it carries all the samples.',
+    sampleHint:'\nThis page carries the default sample in English and Japanese; the others are read in the current language from GitHub (raw.githubusercontent.com) when chosen. Without a network connection, open an HTML built by scripts/build.sh (build.ps1): it carries all the samples in both languages.',
     sampleNotBundled:n=>`This HTML does not carry the sample "${n}" (examples/ did not have it when scripts/build.sh built it)`,
     samples:{
       'ecommerce-layers':'E-Commerce Platform (4 Layers)',
@@ -1158,49 +1158,88 @@ const EDITOR=Object.freeze({name:'pJPD',url:'https://github.com/pollenjp/pjpd',l
 function withEditor(d){return Object.fromEntries([['editor',{...EDITOR}],...Object.entries(d).filter(([k])=>k!=='editor')])}
 
 // ---- Samples (the "Samples" dropdown) ----
-// The page carries one of them, the default (shown when the page opens without a diagram of its own): it stays the same as
-// examples/webapp.json. The others are the files examples/<id>.json of this repository. An HTML built by scripts/build.sh
-// (build.ps1) carries them all (<script id="sample-data">) and never goes to the network for them; the page itself (GitHub
-// Pages, a clone opened as a file) reads the one chosen from GitHub the way #gh= does (SAMPLE_SRC, sampleUrl).
+// Each sample has an English file (examples/<id>.json) and a Japanese file (examples/<id>.ja.json). The page carries the
+// default sample ("webapp") in both languages (identical to examples/webapp.json and examples/webapp.ja.json) so that it
+// opens immediately in LANG without going to the network. An HTML built by scripts/build.sh (build.ps1) carries every
+// examples/*.json (<script id="sample-data">, keys "<id>" and "<id>.ja") and never goes to the network for samples; the page
+// itself (GitHub Pages, a clone opened as a file) reads the language-matched file from GitHub the way #gh= does (SAMPLE_SRC,
+// sampleUrl).
 // autoRoute: Auto-route once when the sample is opened.
 const SAMPLES=[
   {
     id:'webapp',
     autoRoute:true,
     data:{
-      editor:EDITOR,
-      id:'example-webapp',
-      title:'架空の Web アプリ',
-      source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
-      groups:[
-        {id:'g-web',label:'Web 層'},
-        {id:'g-async',label:'非同期の処理'},
-        {id:'g-data',label:'データ'}
-      ],
-      nodes:[
-        {id:'user',label:'ブラウザ',kind:'actor',h:44},
-        {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry'},
-        {id:'web',label:'web',sub:'SPA の配信',kind:'service',group:'g-web'},
-        {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web'},
-        {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',group:'g-async'},
-        {id:'worker',label:'worker',sub:'重い処理',kind:'job',group:'g-async'},
-        {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
-        {id:'store',label:'object storage',sub:'ファイル',kind:'db',group:'g-data'},
-        {id:'search',label:'search',sub:'全文検索',kind:'ai',group:'g-data'}
-      ],
-      edges:[
-        ['user','lb'],
-        ['lb','web'],
-        ['web','api','/api/*'],
-        ['api','queue','enqueue'],
-        ['queue','worker','dequeue'],
-        ['api','db'],
-        ['worker','db'],
-        ['worker','store','書き込み'],
-        ['worker','search','index'],
-        ['api','search','query'],
-        ['user','store','署名付き URL',true]
-      ]
+      en:{
+        editor:EDITOR,
+        id:'example-webapp',
+        title:'Sample Web App',
+        source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+        groups:[
+          {id:'g-web',label:'Web Tier'},
+          {id:'g-async',label:'Async Jobs'},
+          {id:'g-data',label:'Data'}
+        ],
+        nodes:[
+          {id:'user',label:'Browser',kind:'actor',h:44},
+          {id:'lb',label:'Load Balancer',sub:'TLS Termination',kind:'entry'},
+          {id:'web',label:'web',sub:'SPA Hosting',kind:'service',group:'g-web'},
+          {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web'},
+          {id:'queue',label:'queue',sub:'Job Queue',kind:'job',group:'g-async'},
+          {id:'worker',label:'worker',sub:'Heavy Jobs',kind:'job',group:'g-async'},
+          {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
+          {id:'store',label:'object storage',sub:'Files',kind:'db',group:'g-data'},
+          {id:'search',label:'search',sub:'Full-Text Search',kind:'ai',group:'g-data'}
+        ],
+        edges:[
+          ['user','lb'],
+          ['lb','web'],
+          ['web','api','/api/*'],
+          ['api','queue','enqueue'],
+          ['queue','worker','dequeue'],
+          ['api','db'],
+          ['worker','db'],
+          ['worker','store','write'],
+          ['worker','search','index'],
+          ['api','search','query'],
+          ['user','store','Signed URL',true]
+        ]
+      },
+      ja:{
+        editor:EDITOR,
+        id:'example-webapp',
+        title:'架空の Web アプリ',
+        source:{repo:'example/webapp',commit:'0123abc',files:['docs/architecture.md','compose.yaml']},
+        groups:[
+          {id:'g-web',label:'Web 層'},
+          {id:'g-async',label:'非同期の処理'},
+          {id:'g-data',label:'データ'}
+        ],
+        nodes:[
+          {id:'user',label:'ブラウザ',kind:'actor',h:44},
+          {id:'lb',label:'ロードバランサ',sub:'TLS 終端',kind:'entry'},
+          {id:'web',label:'web',sub:'SPA の配信',kind:'service',group:'g-web'},
+          {id:'api',label:'api',sub:'REST API',kind:'service',group:'g-web'},
+          {id:'queue',label:'queue',sub:'ジョブの受け渡し',kind:'job',group:'g-async'},
+          {id:'worker',label:'worker',sub:'重い処理',kind:'job',group:'g-async'},
+          {id:'db',label:'database',sub:'RDB',kind:'db',group:'g-data'},
+          {id:'store',label:'object storage',sub:'ファイル',kind:'db',group:'g-data'},
+          {id:'search',label:'search',sub:'全文検索',kind:'ai',group:'g-data'}
+        ],
+        edges:[
+          ['user','lb'],
+          ['lb','web'],
+          ['web','api','/api/*'],
+          ['api','queue','enqueue'],
+          ['queue','worker','dequeue'],
+          ['api','db'],
+          ['worker','db'],
+          ['worker','store','書き込み'],
+          ['worker','search','index'],
+          ['api','search','query'],
+          ['user','store','署名付き URL',true]
+        ]
+      }
     }
   },
   {id:'webapp-layers'},
@@ -1259,19 +1298,27 @@ let txtCtx=null;
 const txtCache=new Map();
 
 let STANDALONE=false;
-// The samples an HTML built by scripts/build.sh carries ({"<id>": <diagram>} from examples/*.json), or null on the page
-// itself (GitHub Pages, a clone opened as a file), which reads them from GitHub.
+// The samples an HTML built by scripts/build.sh carries ({"<id>": <EN>, "<id>.ja": <JA>} from examples/*.json), or null on
+// the page itself (GitHub Pages, a clone opened as a file), which reads them from GitHub.
 const BUNDLED=(()=>{const t=document.getElementById('sample-data').textContent.trim().replace(/^\uFEFF/,'');
   if(!t||/^__(?:PJPD|ARCH)_SAMPLES_/.test(t))return null;
   try{const o=JSON.parse(t);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}})();
-// Samples read from GitHub in this page, a sample coming from GitHub (the dropdown is off meanwhile), and the last load.
+// Samples read from GitHub in this page (keyed by "<id>" for EN and "<id>.ja" for JA), a sample coming from GitHub (the
+// dropdown is off meanwhile), the last load, and the active sample on screen (for language auto-follow while unedited).
 const sampleCache=new Map();
-let sampleBusy=false,sampleLoad=Promise.resolve(false);
+let sampleBusy=false,sampleLoad=Promise.resolve(false),activeSample=null,activeSampleLang='';
+const sampleLangOf=lang=>lang==='ja'?'ja':'en';
+const sampleKey=(id,lang=LANG)=>sampleLangOf(lang)==='ja'?id+'.ja':id;
+function inlineSampleOf(item,lang=LANG){
+  if(!item||!item.data)return null;
+  const l=sampleLangOf(lang);
+  return (item.data[l]||item.data.en||(item.data.nodes?item.data:null))||null;
+}
 function readData(){
   const t=document.getElementById('diagram-data').textContent.trim().replace(/^\uFEFF/,'');
   if(!t||/^__(?:PJPD_DIAGRAM|ARCH_DIAGRAM|PJP_DIAGRAM)_/.test(t)){
     STANDALONE=true;
-    return clone(SAMPLES[0].data);
+    return clone(inlineSampleOf(SAMPLES[0],LANG));
   }
   STANDALONE=false;
   try{return JSON.parse(t)}catch(e){throw [T('errParse',e.message)]}
@@ -1895,16 +1942,38 @@ KEY=storageKeyFor(META);
 VIEW_KEY=KEY+':view';
 BASE=fingerprint(JSON.stringify(INITIAL));
 savedBase=BASE;
+function sampleInitialState(raw,autoRouteOn){
+  const errs=[],ks=makeKinds(raw.kinds,errs),ek=makeEdgeKinds(raw.edgeKinds,errs),gk=makeGroupKinds(raw.groupKinds,errs);
+  const prev=[EDGE_KINDS,GROUP_KINDS];EDGE_KINDS=ek;GROUP_KINDS=gk;
+  try{const st=normalize(clone(raw),ks,{edgeKinds:ek,groupKinds:gk,errs});if(autoRouteOn)autoRouteEdges(st);return st}
+  finally{[EDGE_KINDS,GROUP_KINDS]=prev}
+}
 function loadSavedState(){
   S=null;savedBase=BASE;
   for(const k of [KEY,...legacyStorageKeysFor(META)]){
     try{const raw=JSON.parse(localStorage.getItem(k));
       if(raw&&raw.v===2&&raw.state&&Array.isArray(raw.state.nodes)){S=raw.state;savedBase=raw.base;break}}catch(e){}
   }
+  // An untouched auto-save of the default standalone sample in the other language is not a stale user edit: start cleanly
+  // in the current language instead of raising noticeStale.
+  if(STANDALONE&&S&&savedBase!==BASE){
+    const otherLang=sampleLangOf(LANG)==='ja'?'en':'ja',otherRaw=inlineSampleOf(SAMPLES[0],otherLang);
+    if(otherRaw){
+      try{
+        const otherInit=sampleInitialState(otherRaw,!!SAMPLES[0].autoRoute);
+        if(savedBase===fingerprint(JSON.stringify(otherInit))&&JSON.stringify(withLayers(clone(S)))===JSON.stringify(withLayers(otherInit))){
+          S=null;savedBase=BASE;
+        }
+      }catch(e){}
+    }
+  }
   if(!S)S=clone(INITIAL);
   if(!Array.isArray(S.layers))S.layers=[];
 }
 loadSavedState();
+if(STANDALONE&&savedBase===BASE&&JSON.stringify(S)===JSON.stringify(withLayers(clone(INITIAL)))){
+  activeSample=SAMPLES[0].id;activeSampleLang=sampleLangOf(LANG);
+}
 
 let view={x:0,y:0,k:1}, sel=null, connectMode=false, connectSrc=null, autoRoute=false, hist=[], seq=Date.now()%100000;
 const cv=document.getElementById('cv'), panel=document.getElementById('panel'), hint=document.getElementById('hint');
@@ -3244,12 +3313,13 @@ function updateTitle(){
   h.title=h.textContent;
   if(desktopHooks)desktopHooks.onTitle();
 }
-// The dropdown shows the sample on screen (by its diagram id, among the samples whose JSON the page has) and is off while a
-// sample comes from GitHub.
+// The dropdown shows the sample on screen (by activeSample or by its diagram id, among the samples whose JSON the page has)
+// and is off while a sample comes from GitHub.
 function updateSampleSelect(){
   const s=document.getElementById('sSample');
   if(desktopHooks){desktopHooks.onUpdateSampleSelect(s);return}
-  const cur=META.id?SAMPLES.find(x=>{const d=sampleDataOf(x);return d&&String(d.id??'')===META.id})?.id||'':'';
+  const matchesMeta=x=>['en','ja'].some(l=>{const d=sampleDataOf(x,l);return d&&String(d.id??'')===META.id});
+  const cur=(activeSample&&SAMPLES.some(x=>x.id===activeSample)?activeSample:'')||(META.id?SAMPLES.find(matchesMeta)?.id||'':'');
   s.innerHTML=`<option value="">${esc(T(sampleBusy?'sampleBusy':'samplePlaceholder'))}</option>`
     +SAMPLES.map(x=>`<option value="${esc(x.id)}"${x.id===cur&&!sampleBusy?' selected':''}>${esc(sampleName(x))}</option>`).join('');
   s.disabled=sampleBusy;
@@ -3318,20 +3388,71 @@ function applyChromeLang(){
   layoutToolbar();
   if(!safeTip.hidden)placeSafeTip();
 }
-function setLang(next){
-  if(next!=='ja'&&next!=='en')return;
-  LANG=next;
-  try{localStorage.setItem(LANG_KEY,LANG)}catch(e){}
-  Object.entries(KINDS).forEach(([k,v])=>{if(!v.custom)v.name=I18N[LANG].kinds[k]||k});
-  applyChromeLang();
-  renderAll();
+function isUneditedActiveSample(){
+  return !!activeSample&&hist.length===0&&savedBase===BASE&&document.getElementById('notice').hidden
+    &&JSON.stringify(canonical())===JSON.stringify(withLayers(clone(INITIAL)));
+}
+function refreshLangModals(){
   if(layerModal.style.display==='flex')renderLayerModal();
   if(imgModal.style.display==='flex')openImage();
   applyErrorLang();
   if(modal.style.display==='flex'){
     if(mMode==='load'){document.getElementById('mTitle').textContent=T('modalLoadTitle');mOk.textContent=T('modalLoad')}
     else if(mMode==='diff'){document.getElementById('mTitle').textContent=T('modalDiffTitle');mText.value=diffText();mOk.textContent=T('modalCopy')}
-    else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mOk.textContent=T('modalCopy')}
+    else if(mMode==='json'){document.getElementById('mTitle').textContent=T('modalJsonTitle');mText.value=JSON.stringify(exportData({embedPackIcons:mEmbedIcons.checked}),null,1);mOk.textContent=T('modalCopy')}
+  }
+}
+function setLang(next){
+  if(next!=='ja'&&next!=='en')return;
+  const followId=isUneditedActiveSample()&&activeSampleLang!==next?activeSample:null;
+  const followItem=followId&&!sampleBusy?SAMPLES.find(x=>x.id===followId)||null:null;
+  LANG=next;
+  try{localStorage.setItem(LANG_KEY,LANG)}catch(e){}
+  let swappedSync=false;
+  if(followItem&&!desktopHooks){
+    const have=sampleDataOf(followItem,LANG);
+    if(have){
+      try{openSampleData(followItem,have,LANG,{preserveView:true});swappedSync=true;sampleLoad=Promise.resolve(true)}catch(e){}
+    }
+  }
+  Object.entries(KINDS).forEach(([k,v])=>{if(!v.custom)v.name=I18N[LANG].kinds[k]||k});
+  applyChromeLang();
+  if(!swappedSync)renderAll();
+  refreshLangModals();
+  if(followItem&&desktopHooks){
+    const targetLang=LANG;
+    sampleLoad=(async()=>{
+      sampleBusy=true;updateSampleSelect();
+      try{
+        const ok=await desktopHooks.loadSample(followItem,targetLang,{
+          preserveView:true,
+          guard:()=>LANG===targetLang&&isUneditedActiveSample()&&activeSample===followItem.id&&activeSampleLang!==targetLang
+        });
+        if(!ok)return false;
+        applyChromeLang();
+        refreshLangModals();
+        return true;
+      }catch(e){return false}
+      finally{sampleBusy=false;updateSampleSelect()}
+    })();
+  }else if(followItem&&!swappedSync&&!BUNDLED){
+    const targetLang=LANG,k=sampleKey(followItem.id,targetLang);
+    sampleLoad=(async()=>{
+      sampleBusy=true;updateSampleSelect();
+      try{
+        const d=await fetchGitHubJson(sampleUrl(followItem.id,targetLang));
+        if(LANG!==targetLang||!isUneditedActiveSample()||activeSample!==followItem.id||activeSampleLang===targetLang){
+          if(d&&typeof d==='object'&&!Array.isArray(d))sampleCache.set(k,d);
+          return false;
+        }
+        openSampleData(followItem,d,targetLang,{preserveView:true});
+        sampleCache.set(k,d);
+        applyChromeLang();
+        refreshLangModals();
+        return true;
+      }catch(e){return false}
+      finally{sampleBusy=false;updateSampleSelect()}
+    })();
   }
 }
 function renderAll(){clampStep();render();renderPanel();renderLayerBar();renderStepBar();syncDetail()}
@@ -3673,6 +3794,7 @@ function loadDocument(rawData,opt={}){
   if(mode==='replace'){
     const st=normalize(rawData,KINDS);
     push();
+    activeSample=null;activeSampleLang='';
     S=st;
     if(!Array.isArray(S.layers))S.layers=[];
     syncLayerView();
@@ -3681,6 +3803,15 @@ function loadDocument(rawData,opt={}){
     renderAll();fit();
     return;
   }
+  const prevView=opt.preserveView?{
+    lv:{all:layerView.all,active:new Set(layerView.active),showBase:layerView.showBase,hiddenMode:layerView.hiddenMode,barOpen:layerView.barOpen},
+    sv:{...stepView},
+    lg:legendView,
+    df:detailFor?{...detailFor}:null,
+    dp:detailPinned,
+    sel:sel?clone(sel):null,
+    multi:new Set(multi)
+  }:null;
   const errs=[],newKinds=makeKinds(rawData.kinds,errs),newEdgeKinds=makeEdgeKinds(rawData.edgeKinds,errs),newGroupKinds=makeGroupKinds(rawData.groupKinds,errs);
   // The layouts read the group kinds (an icon widens a group's title) and auto-routing the edge kinds (marks at the start of a
   // line), so they take over first; on failure the old stay.
@@ -3696,6 +3827,8 @@ function loadDocument(rawData,opt={}){
   KEY=storageKeyFor(META);
   VIEW_KEY=KEY+':view';
   BASE=fingerprint(JSON.stringify(INITIAL));
+  activeSample=opt.sampleId||null;
+  activeSampleLang=opt.sampleId?sampleLangOf(opt.sampleLang||LANG):'';
   hist=[];sel=null;multi=new Set();connectMode=false;connectSrc=null;
   layerView={all:true,active:new Set(),showBase:true,hiddenMode:'dim',barOpen:null};
   stepView={cur:0,mode:'cum',text:true};urlStep=null;detailPinned=false;legendView=null;
@@ -3712,6 +3845,19 @@ function loadDocument(rawData,opt={}){
     savedBase=BASE;
     notice.hidden=true;
   }
+  if(prevView){
+    layerView=prevView.lv;syncLayerView();
+    stepView=prevView.sv;clampStep();
+    legendView=prevView.lg;
+    detailFor=prevView.df;detailPinned=prevView.dp;
+    multi=new Set([...prevView.multi].filter(nodeById));
+    if(prevView.sel){
+      if(prevView.sel.t==='m')setNodes(multi);
+      else if(find(prevView.sel))sel=prevView.sel;
+    }
+    pruneSelection();
+    saveLayerView();
+  }
   updateTitle();
   updateSampleSelect();
   updateIconPackUi();
@@ -3720,21 +3866,30 @@ function loadDocument(rawData,opt={}){
   if(desktopHooks)desktopHooks.onNewDocument();
 }
 function withLayers(st){if(!Array.isArray(st.layers))st.layers=[];return st}
-// Opens sample id as a new diagram. The sample the page carries, and every sample of a built HTML, opens at once; another
-// comes from GitHub (sampleUrl; once per page, later choices use the copy). Resolves true once it is open (false for an
+// Opens sample id as a new diagram in language lang (default LANG). The default sample (both EN and JA in this page) and
+// every sample of a built HTML open at once; another comes from GitHub (sampleUrl; once per page and language, later choices
+// use the copy), or from local examples/*.pjpdjson in the Tauri desktop app. Resolves true once it is open (false for an
 // unknown id), or rejects with the error list and leaves the diagram on screen as it is.
-function sampleDataOf(item){return item.data||(BUNDLED&&BUNDLED[item.id])||sampleCache.get(item.id)||null}
-function sampleName(item){return (item&&I18N[LANG].samples[item.id])||(item&&item.title)||(item&&item.id)||''}
-function loadSample(sampleId){
+function sampleDataOf(item,lang=LANG){
+  if(!item)return null;
+  const k=sampleKey(item.id,lang);
+  return inlineSampleOf(item,lang)||(BUNDLED&&BUNDLED[k])||sampleCache.get(k)||null;
+}
+function sampleName(item){return (item&&I18N[LANG].samples[item.id])||(item&&(LANG==='ja'&&item.titleJa?item.titleJa:item.title))||(item&&item.id)||''}
+function openSampleData(item,d,lang=LANG,opt={}){
+  if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
+  loadDocument(clone(d),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false,sampleId:item.id,sampleLang:sampleLangOf(lang),preserveView:!!opt.preserveView});
+  return true;
+}
+function loadSample(sampleId,opt={}){
   const item=SAMPLES.find(x=>x.id===sampleId);
   if(!item)return Promise.resolve(false);
-  if(desktopHooks)return desktopHooks.loadSample(item);
-  const open=d=>{if(!d||typeof d!=='object'||Array.isArray(d))throw [T('errObj')];
-    loadDocument(clone(d),{mode:'new',autoRoute:!!item.autoRoute,restoreSaved:false});return true};
-  const have=sampleDataOf(item);
-  if(have){try{return Promise.resolve(open(have))}catch(e){return Promise.reject(e)}}
+  const lang=sampleLangOf(opt.lang||LANG),k=sampleKey(item.id,lang);
+  if(desktopHooks)return desktopHooks.loadSample(item,lang,opt);
+  const have=sampleDataOf(item,lang);
+  if(have){try{return Promise.resolve(openSampleData(item,have,lang,opt))}catch(e){return Promise.reject(e)}}
   if(BUNDLED)return Promise.reject([T('sampleNotBundled',sampleName(item))]);
-  return fetchGitHubJson(sampleUrl(item.id)).then(d=>{const r=open(d);sampleCache.set(item.id,d);return r});
+  return fetchGitHubJson(sampleUrl(item.id,lang)).then(d=>{const r=openSampleData(item,d,lang,opt);sampleCache.set(k,d);return r});
 }
 
 // ---- Export Image (SVG / PNG) ----
@@ -4682,7 +4837,7 @@ async function openFromGitHub(input){loadIncoming(await fetchGitHubJson(githubRa
 // that deploys GitHub Pages writes the repository and the commit it deploys into the string below, so that the page reads
 // the examples of its own version; anywhere else (a clone opened as a file) the string stays and the main branch is read.
 const SAMPLE_SRC=(s=>/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/[0-9a-f]{40}$/.test(s)?s:'pollenjp/pjpd/main')('__PJPD_SAMPLES_SRC__');
-function sampleUrl(id){return githubRawUrl(SAMPLE_SRC+'/examples/'+id+'.json')}
+function sampleUrl(id,lang=LANG){return githubRawUrl(SAMPLE_SRC+'/examples/'+sampleKey(id,lang)+'.json')}
 const mGhUrl=document.getElementById('mGhUrl'),mGhBtn=document.getElementById('mGhBtn');
 let ghBusy=false,ghLoad=Promise.resolve();
 function setGhBusy(b){ghBusy=b;mGhBtn.disabled=b;mGhBtn.textContent=T(b?'mGhBusy':'mGhBtn')}
@@ -5914,10 +6069,11 @@ if(DESKTOP){
 
   function openLoadedDiagram(res,opt={}){
     const parsed=JSON.parse(String(res.content||'').replace(/^\uFEFF/,''));
-    loadDocument(parsed,{mode:'new',autoRoute:!!opt.autoRoute,restoreSaved:false});
+    const exId=res.exampleId||null;
+    loadDocument(parsed,{mode:'new',autoRoute:!!opt.autoRoute,restoreSaved:false,sampleId:exId,sampleLang:exId?sampleLangOf(opt.sampleLang||LANG):null,preserveView:!!opt.preserveView});
     desktopDoc.path=res.path||null;
     desktopDoc.readOnly=!!res.readOnly;
-    desktopDoc.exampleId=res.exampleId||null;
+    desktopDoc.exampleId=exId;
     desktopDoc.savedSnap=snapNow();
     desktopDoc.dirty=false;
     updateSampleSelect();
@@ -5940,6 +6096,7 @@ if(DESKTOP){
       desktopDoc.path=savedPath;
       desktopDoc.readOnly=false;
       desktopDoc.exampleId=null;
+      activeSample=null;activeSampleLang=null;
       desktopDoc.savedSnap=snapNow();
       desktopDoc.dirty=false;
       INITIAL=clone(canonical());BASE=fingerprint(JSON.stringify(INITIAL));savedBase=BASE;
@@ -5991,9 +6148,11 @@ if(DESKTOP){
       s.disabled=sampleBusy;
       s.title=T('sampleTipDesktop');
     },
-    loadSample:async item=>{
-      const res=await DESKTOP.core.invoke('load_example',{id:item.id});
-      openLoadedDiagram(res,{autoRoute:!!item.autoRoute});
+    loadSample:async(item,lang=LANG,opt={})=>{
+      const targetLang=sampleLangOf(lang);
+      const res=await DESKTOP.core.invoke('load_example',{id:item.id,lang:targetLang});
+      if(opt.guard&&!opt.guard())return false;
+      openLoadedDiagram(res,{autoRoute:!!item.autoRoute,sampleLang:targetLang,preserveView:!!opt.preserveView});
       return true;
     }
   };
@@ -6018,8 +6177,17 @@ if(DESKTOP){
     try{
       const exList=await DESKTOP.core.invoke('list_examples');
       if(Array.isArray(exList)&&exList.length){
+        const prevById=new Map(SAMPLES.map((s,i)=>[s.id,{item:s,order:i}]));
+        const merged=exList.map(m=>{
+          const prev=prevById.get(m.id);
+          const entry={id:m.id,title:m.title,autoRoute:autoRouteIds.has(m.id)};
+          if(m.titleJa)entry.titleJa=m.titleJa;
+          if(prev&&prev.item.data)entry.data=prev.item.data;
+          return {entry,order:prev?prev.order:1e9};
+        });
+        merged.sort((a,b)=>a.order-b.order||a.entry.id.localeCompare(b.entry.id));
         SAMPLES.length=0;
-        exList.forEach(m=>SAMPLES.push({id:m.id,title:m.title,autoRoute:autoRouteIds.has(m.id)}));
+        merged.forEach(x=>SAMPLES.push(x.entry));
         updateSampleSelect();
       }
     }catch(e){}
