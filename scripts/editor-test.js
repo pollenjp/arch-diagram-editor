@@ -48,7 +48,7 @@
   };
   // ---- Header helpers ----
   const ALL_TOOLS = ['bAdd', 'bGroup', 'bConnect', 'bDup', 'bDel', 'sep', 'bUndo', 'bFit', 'bLR', 'bTB', 'bTree', 'bRoute', 'bAutoRoute', 'sep',
-    'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'bLegend', 'sSample'];
+    'bDiff', 'bImg', 'bJson', 'bLoad', 'bReset', 'sep', 'bLayer', 'bLegend', 'bIcons', 'sSample'];
   const hdrEl = () => document.querySelector('header');
   const rectOf = el => el.getBoundingClientRect();
   const tbIds = () => [...document.querySelectorAll('#toolbar > *, #toolbarOverflow > *')].map(el => el.id || el.className);
@@ -635,8 +635,8 @@
   function labels() {
     setLang('ja');
     const cases = window.LABEL_CASES || [];
-    eq('検査する図: examples の 9 枚と縦に並んだ図', cases.map(c => c.name).sort(),
-      ['aws-iam', 'ecommerce-layers', 'label-column', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
+    eq('検査する図: examples の 12 枚と縦に並んだ図', cases.map(c => c.name).sort(),
+      ['aws-iam', 'ecommerce-layers', 'gcp-vaultwarden', 'k8s-platform', 'label-column', 'matrix-gcp', 'network-site', 'webapp', 'webapp-after', 'webapp-before', 'webapp-layer-pos', 'webapp-layers', 'webapp-steps']);
     cases.forEach(({ name, data }) => {
       loadDocument(clone(data), { mode: 'new', restoreSaved: false });
       autoRouteEdges(S);
@@ -980,7 +980,7 @@
       ['system', false, 'light dark', 'system', ['system']]);
 
     // 3. Sample switcher
-    eq('Sample dropdown has 9 samples + placeholder', selSample.options.length, 10);
+    eq('Sample dropdown has 12 samples + placeholder', selSample.options.length, 13);
     eq('A sample without steps hides the step bar', document.getElementById('stepBar').hidden, true);
     await pick('webapp-steps');
     eq('Switching to webapp-steps shows its 6 steps in the step bar, at the whole diagram',
@@ -2842,7 +2842,7 @@
     const nb = id => nodeById(id), below = (a, b) => a.y + a.h <= b.y;
     eq('Opening the page asks nothing from the network', calls.length, 0);
     eq('The dropdown lists the samples, the default first', [...sel.options].map(o => o.value),
-      ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site', 'aws-iam']);
+      ['', 'webapp', 'webapp-layers', 'webapp-steps', 'webapp-layer-pos', 'webapp-before', 'webapp-after', 'ecommerce-layers', 'network-site', 'aws-iam', 'gcp-vaultwarden', 'matrix-gcp', 'k8s-platform']);
     eq('…which are the files of examples/', SAMPLES.map(s => s.id).sort(), Object.keys(window.__examples || {}).sort());
     eq('Every sample starts with "editor" as Export JSON writes it, the one the page carries too',
       [...Object.entries(window.__examples || {}), ['webapp (page)', SAMPLES[0].data]].filter(([, d]) => Object.keys(d)[0] !== 'editor' || JSON.stringify(d.editor) !== JSON.stringify(EDITOR)).map(([k]) => k), []);
@@ -2881,10 +2881,30 @@
     files[RAWS + 'webapp-layers.json'] = JSON.stringify(window.__examples['webapp-layers']);
     await pick('webapp-layers');
     eq('Back online, the sample opens', [META.id, errDlg().open], ['example-webapp-layers', false]);
+    for (const [sid, eid, prov, minKeys] of [
+      ['gcp-vaultwarden', 'example-gcp-vaultwarden', 'gcp/', 12],
+      ['matrix-gcp', 'example-matrix-gcp', 'gcp/', 13],
+      ['k8s-platform', 'example-k8s-platform', 'k8s/', 14],
+    ]) {
+      await pick(sid);
+      const nKeys = S.nodes.filter(n => n.iconKey && n.iconKey.startsWith(prov)).length;
+      const gKeys = Object.values(GROUP_KINDS).filter(g => g.iconKey && g.iconKey.startsWith(prov)).length;
+      ok(`${sid}: opens cleanly as a 2D pre-routed diagram with ${prov}* iconKeys and fallback SVG icons`,
+        META.id === eid && nKeys + gKeys >= minKeys && S.steps && S.steps.length >= 4
+        && checkOrthoAndNoPen(S).nonOrtho === 0 && checkOrthoAndNoPen(S).pen === 0
+        && document.querySelectorAll('#cv g.node image.nicon').length === S.nodes.length,
+        JSON.stringify({ id: META.id, nKeys, gKeys, ortho: checkOrthoAndNoPen(S) }));
+    }
     eq('Every request went to examples/ of this repository on raw.githubusercontent.com', calls.filter(c => !c.url.startsWith(RAWS)).map(c => c.url), []);
 
     setLang('en');
-    eq('The names of the samples follow the language', [...sel.options].slice(-2).map(o => o.textContent), ['Site Network (Tree Layout)', 'AWS Account and IAM Permissions (Nested Boundaries)']);
+    eq('The names of the samples follow the language', [...sel.options].slice(-5).map(o => o.textContent), [
+      'Site Network (Tree Layout)',
+      'AWS Account and IAM Permissions (Nested Boundaries)',
+      'Vaultwarden on Google Cloud (With Cost Breakdown)',
+      'Matrix on Google Cloud (With Cost Breakdown)',
+      'Kubernetes App Platform (RBAC & NetworkPolicy)'
+    ]);
     ok('The LOCAL ONLY tooltip says that choosing a sample reads a file from GitHub (en and ja)',
       I18N.en.safeBody.includes('choose a sample') && I18N.en.safeBody.includes('raw.githubusercontent.com') && I18N.ja.safeBody.includes('見本を選んだとき') && I18N.ja.safeBody.includes('raw.githubusercontent.com'),
       I18N.en.safeBody);
@@ -3757,7 +3777,342 @@
       ['en', 'light', 'pJPD — Compare Diagrams', 'light']);
   }
 
-  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, compareLegacy, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested, legacyStorage };
+  // Official icon pack (.zip / .svg) local loader, iconKey matching, priority, export policy, and NetLog zero-network test.
+  async function iconPack() {
+    setLang('ja');
+    // Control request to prove Chromium NetLog is recording traffic for this run.
+    new Image().src = 'http://iconpack-control.invalid/c.png';
+
+    // Helper: build a real PKZIP binary Uint8Array in the browser (method 0 Stored or method 8 Deflate, with optional forged uncompSize).
+    const crcTable = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+      }
+      return t;
+    })();
+    const crc32 = u8 => {
+      let c = 0xffffffff;
+      for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const deflateRaw = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    const buildZip = async entries => {
+      const enc = new TextEncoder(), locals = [], cds = [];
+      let offset = 0;
+      for (const ent of entries) {
+        const nameBytes = enc.encode(ent.name);
+        const raw = typeof ent.body === 'string' ? enc.encode(ent.body) : ent.body;
+        const method = ent.method === 8 ? 8 : 0;
+        const comp = method === 8 ? await deflateRaw(raw) : raw;
+        const crc = crc32(raw);
+        const repUncomp = ent.fakeUncompSize != null ? ent.fakeUncompSize : raw.length;
+        const lh = new Uint8Array(30 + nameBytes.length + comp.length);
+        const ldv = new DataView(lh.buffer);
+        ldv.setUint32(0, 0x04034b50, true);
+        ldv.setUint16(4, 20, true);
+        ldv.setUint16(6, 0x0800, true);
+        ldv.setUint16(8, method, true);
+        ldv.setUint32(14, crc, true);
+        ldv.setUint32(18, comp.length, true);
+        ldv.setUint32(22, repUncomp, true);
+        ldv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+        lh.set(comp, 30 + nameBytes.length);
+        locals.push(lh);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cdv = new DataView(cd.buffer);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true);
+        cdv.setUint16(10, method, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, comp.length, true);
+        cdv.setUint32(24, repUncomp, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+        cds.push(cd);
+        offset += lh.length;
+      }
+      const cdSize = cds.reduce((a, b) => a + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const edv = new DataView(eocd.buffer);
+      edv.setUint32(0, 0x06054b50, true);
+      edv.setUint16(8, entries.length, true);
+      edv.setUint16(10, entries.length, true);
+      edv.setUint32(12, cdSize, true);
+      edv.setUint32(16, offset, true);
+      const total = new Uint8Array(offset + cdSize + 22);
+      let p = 0;
+      for (const b of [...locals, ...cds, eocd]) { total.set(b, p); p += b.length; }
+      return total;
+    };
+    const mkSvg = tag => `<svg viewBox="0 0 16 16"><desc>${tag}</desc><circle cx="8" cy="8" r="6" fill="#2563eb"/></svg>`;
+    const decodeHref = href => {
+      if (!href) return '';
+      if (href.startsWith('data:image/svg+xml;base64,')) return new TextDecoder().decode(Uint8Array.from(atob(href.slice(26)), c => c.charCodeAt(0)));
+      if (href.startsWith('data:image/svg+xml')) return decodeURIComponent(href.slice(href.indexOf(',') + 1));
+      return href;
+    };
+    const nodeDescOf = id => {
+      const img = document.querySelector(`#cv [data-n="${id}"] image.nicon`);
+      return decodeHref(img && img.getAttribute('href'));
+    };
+    const grpDescOf = id => {
+      const head = document.querySelector(`#cv .ghead[data-g="${id}"]`);
+      const img = head && head.parentNode.querySelector('image.gicon');
+      return decodeHref(img && img.getAttribute('href'));
+    };
+
+    // 1. iconKey validation & zero impact on diagrams without iconKey
+    eq('okIconKey checks safe "<provider>/<name>" format', [
+      okIconKey('gcp/cloud-run'),
+      okIconKey('k8s/c-m'),
+      okIconKey('aws/ec2'),
+      okIconKey('azure/key-vault'),
+      okIconKey(''),
+      okIconKey('gcp/'),
+      okIconKey('/pod'),
+      okIconKey('gcp/../pod'),
+      okIconKey('GCP/CloudRun'),
+      okIconKey('https://example.com/a.svg'),
+      okIconKey(123),
+    ], [true, true, true, true, false, false, false, false, false, false, false]);
+
+    const errsOf = d => {
+      try {
+        const errs = [], k = makeKinds(d.kinds, errs), ek = makeEdgeKinds(d.edgeKinds, errs), gk = makeGroupKinds(d.groupKinds, errs);
+        normalize(d, k, { edgeKinds: ek, groupKinds: gk, errs });
+        return [];
+      } catch (x) { return [].concat(x); }
+    };
+    ok('Empty node iconKey fails validation', errsOf({ nodes: [{ id: 'a', iconKey: '' }] }).some(m => m.includes('iconKey')));
+    ok('URL in kind iconKey fails validation', errsOf({ kinds: { s: { iconKey: 'https://evil.invalid/x.svg' } }, nodes: [{ id: 'a', kind: 's' }] }).some(m => m.includes('iconKey')));
+    ok('Traversal in groupKind iconKey fails validation', errsOf({ groupKinds: { g: { iconKey: 'gcp/../x' } }, groups: [{ id: 'g1', kind: 'g' }], nodes: [{ id: 'a' }] }).some(m => m.includes('iconKey')));
+
+    const plainNorm = normalize({ nodes: [{ id: 'a', kind: 'service', x: 0, y: 0 }] }, makeKinds(null));
+    eq('Node without iconKey stores no iconKey property (fingerprint preserved)', 'iconKey' in plainNorm.nodes[0], false);
+
+    // 2. Load a test diagram using GCP, AWS, Azure, and K8s iconKeys (with DIY fallback icons)
+    await clearIconPack();
+    const doc = {
+      editor: EDITOR,
+      id: 'icon-pack-test',
+      title: 'Icon Pack Test Diagram',
+      layout: 'keep',
+      legend: true,
+      kinds: {
+        compute: { name: 'Compute', color: '#dbeafe', iconKey: 'gcp/compute-engine', icon: mkSvg('diy-kind-compute') },
+        k8sWork: { name: 'K8s Workload', color: '#e0f2fe', icon: mkSvg('diy-kind-k8s') },
+        plain: { name: 'Plain', color: '#f1f5f9' }
+      },
+      groupKinds: {
+        vpc: { name: 'VPC', color: '#7c3aed', line: 'solid', iconKey: 'gcp/vpc', icon: mkSvg('diy-group-vpc') },
+        awsVpc: { name: 'AWS VPC', color: '#c2410c', line: 'solid', iconKey: 'aws/vpc', icon: mkSvg('diy-group-awsvpc') }
+      },
+      groups: [
+        { id: 'g1', label: 'Google VPC', kind: 'vpc', x: 20, y: 20, w: 540, h: 320 },
+        { id: 'g2', label: 'AWS VPC', kind: 'awsVpc', x: 600, y: 20, w: 540, h: 320 }
+      ],
+      nodes: [
+        { id: 'run', label: 'Cloud Run', kind: 'compute', iconKey: 'gcp/cloud-run', icon: mkSvg('diy-node-run'), x: 40, y: 70, w: 210, h: 64 },
+        { id: 'dns', label: 'Cloud DNS', kind: 'compute', iconKey: 'gcp/cloud-dns', icon: mkSvg('diy-node-dns'), x: 280, y: 70, w: 210, h: 64 },
+        { id: 'gce', label: 'GCE Inherited', kind: 'compute', x: 40, y: 160, w: 210, h: 64 },
+        { id: 'iap', label: 'Cloud IAP', kind: 'compute', iconKey: 'gcp/identity-aware-proxy', x: 280, y: 160, w: 210, h: 64 },
+        { id: 'net', label: 'Networking Cat', kind: 'compute', iconKey: 'gcp/networking', x: 40, y: 245, w: 210, h: 64 },
+        { id: 'ec2', label: 'EC2', kind: 'plain', iconKey: 'aws/ec2', icon: mkSvg('diy-node-ec2'), x: 620, y: 70, w: 210, h: 64 },
+        { id: 'aks', label: 'AKS', kind: 'plain', iconKey: 'azure/aks', icon: mkSvg('diy-node-aks'), x: 860, y: 70, w: 210, h: 64 },
+        { id: 'dep', label: 'Deployment', kind: 'k8sWork', iconKey: 'k8s/deploy', x: 620, y: 160, w: 210, h: 64 },
+        { id: 'cm', label: 'Controller Mgr', kind: 'k8sWork', iconKey: 'k8s/c-m', x: 860, y: 160, w: 210, h: 64 },
+        { id: 'ing', label: 'Ingress', kind: 'k8sWork', iconKey: 'k8s/ing', x: 620, y: 245, w: 210, h: 64 },
+        { id: 'custom', label: 'Custom Override', kind: 'compute', icon: mkSvg('diy-custom-only'), x: 860, y: 245, w: 210, h: 64 }
+      ],
+      edges: [['run', 'dns', 'HTTPS'], ['ec2', 'dep', 'RPC']]
+    };
+    loadDocument(clone(doc), { mode: 'new', restoreSaved: false });
+
+    // Without pack loaded: falls back to DIY SVGs
+    eq('Unloaded pack: node with iconKey+icon shows DIY node icon', nodeDescOf('run').includes('diy-node-run'), true);
+    eq('Unloaded pack: node with iconKey only falls back to kind icon', nodeDescOf('iap').includes('diy-kind-compute'), true);
+    eq('Unloaded pack: node without iconKey inherits kind icon', nodeDescOf('gce').includes('diy-kind-compute'), true);
+    eq('Unloaded pack: groupKind with iconKey shows DIY group icon', grpDescOf('g1').includes('diy-group-vpc'), true);
+
+    // 3. GCP Legacy + Category + Core ZIPs (Stored & Deflate, __MACOSX / ._* / non-SVG ignored, Core > Category > Legacy)
+    const legacyZip = await buildZip([
+      { name: '__MACOSX/cloud_run/._cloud_run.svg', body: mkSvg('bad-macosx'), method: 0 },
+      { name: 'cloud_run/._cloud_run.svg', body: mkSvg('bad-appledouble'), method: 0 },
+      { name: 'cloud_run/cloud_run.png', body: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), method: 0 },
+      { name: 'README.txt', body: 'not an svg', method: 0 },
+      { name: 'cloud_run/cloud_run.svg', body: mkSvg('gcp-legacy-run'), method: 0 },
+      { name: 'cloud_dns/cloud_dns.svg', body: '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' + mkSvg('gcp-legacy-dns'), method: 8 },
+      { name: 'virtual_private_cloud/virtual_private_cloud.svg', body: mkSvg('gcp-legacy-vpc'), method: 8 },
+      { name: 'identity-aware_proxy/identity-aware_proxy.svg', body: mkSvg('gcp-legacy-iap'), method: 8 },
+      { name: 'compute_engine/compute_engine.svg', body: mkSvg('gcp-legacy-gce'), method: 0 }
+    ]);
+    const catZip = await buildZip([
+      { name: 'Category Icons/Networking/SVG/Networking-512-color-rgb.svg', body: mkSvg('gcp-cat-networking'), method: 8 }
+    ]);
+    // Core ZIP also carries an SVG probing external hosts in every way (NetLog verifies zero external requests!)
+    const probeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><desc>gcp-core-run</desc>`
+      + `<style>@import "http://zip-css.probe.invalid/a.css"; circle{fill:url(http://zip-fill.probe.invalid/p)}</style>`
+      + `<script href="http://zip-script.probe.invalid/s.js"><\/script>`
+      + `<image href="http://zip-img.probe.invalid/i.png" width="16" height="16"/>`
+      + `<use href="http://zip-use.probe.invalid/u.svg#x"/>`
+      + `<foreignObject width="16" height="16"><iframe xmlns="http://www.w3.org/1999/xhtml" src="http://zip-frame.probe.invalid/"></iframe></foreignObject>`
+      + `<circle cx="8" cy="8" r="6" fill="#1a73e8"/></svg>`;
+    const coreZip = await buildZip([
+      { name: 'Unique Icons/Cloud Run/SVG/CloudRun-512-mono.svg', body: mkSvg('gcp-core-run-mono'), method: 0 },
+      { name: 'Unique Icons/Cloud Run/SVG/CloudRun-512-color-rgb.svg', body: probeSvg, method: 8 },
+      { name: 'Unique Icons/Compute Engine/SVG/ComputeEngine-512-color-rgb.svg', body: mkSvg('gcp-core-gce'), method: 8 }
+    ]);
+
+    await loadIconPackFiles([new File([legacyZip], 'legacy.zip', { type: 'application/zip' })]);
+    eq('After legacy.zip: Cloud Run, Cloud DNS (with DOCTYPE stripped), IAP, GCE kind, and VPC groupKind all match', [
+      nodeDescOf('run').includes('gcp-legacy-run'),
+      nodeDescOf('dns').includes('gcp-legacy-dns') && !nodeDescOf('dns').includes('DOCTYPE'),
+      nodeDescOf('iap').includes('gcp-legacy-iap'),
+      nodeDescOf('gce').includes('gcp-legacy-gce'),
+      grpDescOf('g1').includes('gcp-legacy-vpc'),
+      nodeDescOf('custom').includes('diy-custom-only'),
+    ], [true, true, true, true, true, true]);
+
+    await loadIconPackFiles([
+      new File([catZip], 'category.zip', { type: 'application/zip' }),
+      new File([coreZip], 'core.zip', { type: 'application/zip' })
+    ]);
+    eq('After merging category.zip + core.zip: Core overrides Legacy (color > mono), Legacy DNS stays, Category Networking matches', [
+      nodeDescOf('run').includes('gcp-core-run'),
+      nodeDescOf('gce').includes('gcp-core-gce'),
+      nodeDescOf('dns').includes('gcp-legacy-dns'),
+      nodeDescOf('net').includes('gcp-cat-networking'),
+    ], [true, true, true, true]);
+
+    // Reloading legacy.zip AFTER core.zip must NOT downgrade Core icons!
+    await loadIconPackFiles([new File([legacyZip], 'legacy.zip', { type: 'application/zip' })]);
+    eq('Core > Legacy holds regardless of load order (reloading legacy.zip keeps Core icon)', nodeDescOf('run').includes('gcp-core-run'), true);
+
+    // 4. AWS, Azure, Kubernetes ZIP + standalone .svg drop
+    const multiVendorZip = await buildZip([
+      { name: 'Architecture-Service-Icons/Arch_Compute/32/Arch_Amazon-EC2_32.svg', body: mkSvg('aws-ec2-32'), method: 0 },
+      { name: 'Architecture-Service-Icons/Arch_Compute/64/Arch_Amazon-EC2_64.svg', body: mkSvg('aws-ec2-64'), method: 8 },
+      { name: 'Arch-Group-Icons/Virtual-private-cloud-VPC_32.svg', body: mkSvg('aws-group-vpc'), method: 8 },
+      { name: 'Azure_Public_Service_Icons/containers/10023-icon-service-Kubernetes-Services.svg', body: mkSvg('azure-aks-icon'), method: 8 },
+      { name: 'community-main/icons/svg/resources/labeled/deploy.svg', body: mkSvg('k8s-deploy-labeled'), method: 0 },
+      { name: 'community-main/icons/svg/resources/unlabeled/deploy.svg', body: mkSvg('k8s-deploy-unlabeled'), method: 8 },
+      { name: 'community-main/icons/svg/control_plane_components/unlabeled/c-m.svg', body: mkSvg('k8s-cm-unlabeled'), method: 8 },
+      { name: 'entity-attack/gcp/cloud-sql.svg', body: '<!DOCTYPE svg [<!ENTITY a "12345">]><svg viewBox="0 0 16 16"><desc>&a;</desc></svg>', method: 0 }
+    ]);
+    // Drag-and-drop the multi-vendor .zip and a standalone ing.svg onto window!
+    const dt = new DataTransfer();
+    dt.items.add(new File([multiVendorZip], 'vendors.zip', { type: 'application/zip' }));
+    dt.items.add(new File([mkSvg('k8s-ing-single')], 'ing.svg', { type: 'image/svg+xml' }));
+    const dropEv = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
+    window.dispatchEvent(dropEv);
+    await iconPackLoad;
+
+    eq('AWS (64 > 32 & Arch-Group-Icons), Azure (numbered icon-service-*), K8s (unlabeled > labeled & c-m & standalone ing.svg) all match', [
+      nodeDescOf('ec2').includes('aws-ec2-64'),
+      grpDescOf('g2').includes('aws-group-vpc'),
+      nodeDescOf('aks').includes('azure-aks-icon'),
+      nodeDescOf('dep').includes('k8s-deploy-unlabeled'),
+      nodeDescOf('cm').includes('k8s-cm-unlabeled'),
+      nodeDescOf('ing').includes('k8s-ing-single'),
+      packIconOf('gcp/cloud-sql'),
+    ], [true, true, true, true, true, true, null]);
+
+    // Verify no SVG markup from packs ever entered the page DOM (only <image href="data:...">)
+    eq('Pack SVGs are rendered strictly via <image href="data:..."> and never injected into DOM', [
+      document.querySelectorAll('#cv desc, #cv script, #cv foreignObject, #legendBody desc').length,
+      [...document.querySelectorAll('#cv image')].every(im => (im.getAttribute('href') || '').startsWith('data:image/')),
+    ], [0, true]);
+
+    // 5. ZIP bomb guard (forged small header size, oversized deflate stream > 2MB)
+    const bigZeros = new Uint8Array(2500000); // > 2 MiB of zeros compresses to ~2.5 KB
+    const bombZip = await buildZip([
+      { name: 'cloud_dns/cloud_dns.svg', body: bigZeros, method: 8, fakeUncompSize: 128 }
+    ]);
+    await loadIconPackFiles([new File([bombZip], 'bomb.zip', { type: 'application/zip' })]);
+    ok('Forged-header ZIP bomb is stopped by streaming byte limit and shows error dialog', errDialog.open && errText.textContent.length > 0, errText.textContent);
+    closeError();
+    eq('Existing loaded icons survive a rejected ZIP', nodeDescOf('run').includes('gcp-core-run'), true);
+
+    // 6. Export Image (SVG & PNG) vs Export JSON (default non-embedding vs optional base64 embedding)
+    const fr = contentBox(S);
+    const outSvg = imageSvg(S, fr, null, null, true);
+    ok('Export Image SVG embeds the active pack icons on nodes, groups, and legend',
+      outSvg.includes(encodeURIComponent('gcp-core-run')) && outSvg.includes(encodeURIComponent('gcp-legacy-vpc')) && outSvg.includes(encodeURIComponent('gcp-core-gce')));
+    const pngLen = await svgToCanvas(outSvg, fr.w, fr.h).then(c => c.toDataURL('image/png').length, er => 'err:' + er.message);
+    ok('Export Image PNG rasterizes cleanly with pack icons applied', typeof pngLen === 'number' && pngLen > 1000, String(pngLen));
+
+    // Export JSON modal: default leaves vendor icons out!
+    document.getElementById('bJson').click();
+    const embedChk = document.getElementById('mEmbedIcons');
+    ok('Export JSON modal shows unchecked embed-pack-icons checkbox by default',
+      !!embedChk && !embedChk.checked && !document.getElementById('mJsonBar').hidden);
+    const defaultExportText = document.getElementById('mText').value;
+    const defaultExport = JSON.parse(defaultExportText);
+    eq('Default Export JSON preserves iconKey and original DIY icon without redistributing pack SVGs', [
+      defaultExport.nodes.find(n => n.id === 'run').iconKey,
+      defaultExport.nodes.find(n => n.id === 'run').icon.includes('diy-node-run'),
+      defaultExport.nodes.find(n => n.id === 'iap').icon,
+      defaultExportText.includes('gcp-core-run'),
+      defaultExportText.includes('data:image/svg+xml;base64,'),
+    ], ['gcp/cloud-run', true, undefined, false, false]);
+
+    // Check "Embed active pack icons in JSON"
+    embedChk.checked = true;
+    embedChk.dispatchEvent(new Event('change', { bubbles: true }));
+    const embeddedText = document.getElementById('mText').value;
+    const embeddedExport = JSON.parse(embeddedText);
+    const embRunIcon = embeddedExport.nodes.find(n => n.id === 'run').icon;
+    const embIapIcon = embeddedExport.nodes.find(n => n.id === 'iap').icon;
+    const embKindIcon = embeddedExport.kinds.compute.icon;
+    const embGrpIcon = embeddedExport.groupKinds.vpc.icon;
+    eq('Checked Export JSON embeds matched pack icons as data:image/svg+xml;base64,... while keeping iconKey', [
+      embeddedExport.nodes.find(n => n.id === 'run').iconKey,
+      embRunIcon.startsWith('data:image/svg+xml;base64,') && decodeHref(embRunIcon).includes('gcp-core-run'),
+      embIapIcon.startsWith('data:image/svg+xml;base64,') && decodeHref(embIapIcon).includes('gcp-legacy-iap'),
+      embKindIcon.startsWith('data:image/svg+xml;base64,') && decodeHref(embKindIcon).includes('gcp-core-gce'),
+      embGrpIcon.startsWith('data:image/svg+xml;base64,') && decodeHref(embGrpIcon).includes('gcp-legacy-vpc'),
+      embeddedExport.nodes.find(n => n.id === 'custom').icon.includes('diy-custom-only'),
+    ], ['gcp/cloud-run', true, true, true, true, true]);
+    document.getElementById('mClose').click();
+
+    // 7. Icon Pack modal UI, bilingual labels, and Clear button
+    const bIcons = document.getElementById('bIcons');
+    ok('Toolbar Icon Pack button is highlighted while icons are loaded', bIcons.classList.contains('on'));
+    bIcons.click();
+    const iconModal = document.getElementById('iconModal');
+    eq('Clicking Icon Pack opens #iconModal showing provider breakdown', [
+      iconModal.style.display,
+      ['gcp', 'aws', 'azure', 'k8s'].every(p => document.getElementById('ipStatus').textContent.includes(p)),
+    ], ['flex', true]);
+    setLang('en');
+    ok('Icon Pack modal updates to English', document.getElementById('ipTitle').textContent.includes('Icon Pack'));
+    setLang('ja');
+    document.getElementById('ipClearBtn').click();
+    await iconPackLoad;
+    eq('Clearing Icon Pack reverts diagram immediately back to DIY fallback icons', [
+      bIcons.classList.contains('on'),
+      nodeDescOf('run').includes('diy-node-run'),
+      nodeDescOf('gce').includes('diy-kind-compute'),
+      grpDescOf('g1').includes('diy-group-vpc'),
+    ], [false, true, true, true]);
+    document.getElementById('ipClose').click();
+    eq('Closing Icon Pack modal hides it', iconModal.style.display, 'none');
+
+    // Offline reload of embeddedExport works even with empty icon pack!
+    loadDocument(clone(embeddedExport), { mode: 'new', restoreSaved: false });
+    eq('Embedded base64 JSON renders pack icons offline even after clearing the pack',
+      nodeDescOf('run').includes('gcp-core-run') && grpDescOf('g1').includes('gcp-legacy-vpc'), true);
+  }
+
+  const suites = { interact, tricky, stale, broken, layers, labels, standalone, header, compare, compareLegacy, comparePhone, hashGzip, hashSaved, hashFile, hashBuilt, hashGh, detail, detailPhone, steps, stepsHash, stepsStale, stepsPhone, layerPos, samples, samplesStamped, samplesBuilt, layouts, fold, foldSaved, foldSteps, foldPhone, expressive, nested, legacyStorage, iconPack };
   window.addEventListener('load', () => setTimeout(async () => {
     try {
       if (typeof fit === 'function' && document.getElementById('app') && !document.getElementById('app').hidden) fit();

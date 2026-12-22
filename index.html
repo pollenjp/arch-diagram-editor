@@ -253,6 +253,17 @@ svg#cv.panning{cursor:grabbing}
 #mGhBtn:disabled{opacity:.6;cursor:progress}
 #mGhNote{color:var(--muted);font-size:11px;margin-top:-4px}
 #mPrivacy{color:var(--muted);font-size:11px}
+#mJsonBar{display:flex;flex-direction:column;gap:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:12px}
+#mJsonBar[hidden]{display:none}
+#mJsonBar .mj-chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font-weight:600}
+#mEmbedNote{color:var(--muted);font-size:11px;line-height:1.5}
+#iconModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#iconModal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px}
+#ipStatus{padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.6}
+#ipGuide{color:var(--muted);font-size:12px;line-height:1.65;overflow:auto}
+#ipGuide a{color:var(--accent)}
+#ipGuide ul{margin:6px 0 0;padding-left:18px}
+#ipGuide code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px}
 #errDialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;width:min(620px,calc(100% - 32px));max-height:85vh;box-sizing:border-box}
 #errDialog[open]{display:flex;flex-direction:column;gap:8px}
 #errDialog::backdrop{background:rgba(0,0,0,.45)}
@@ -386,6 +397,7 @@ svg#cv.panning{cursor:grabbing}
       <span class="sep"></span>
       <button id="bLayer">Layers</button>
       <button id="bLegend" aria-pressed="false">Legend</button>
+      <button id="bIcons">Icon Pack</button>
       <select id="sSample" aria-label="Samples"></select>
     </div>
     <button type="button" id="bExpand" aria-controls="toolbarOverflow" aria-expanded="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -469,6 +481,10 @@ svg#cv.panning{cursor:grabbing}
     </div>
     <div id="mPrivacy"></div>
   </div>
+  <div id="mJsonBar" hidden>
+    <label class="mj-chk"><input type="checkbox" id="mEmbedIcons"><span id="mEmbedLabel"></span></label>
+    <div id="mEmbedNote"></div>
+  </div>
   <textarea id="mText" spellcheck="false"></textarea>
   <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
     <button id="mDownload" hidden></button>
@@ -505,6 +521,19 @@ svg#cv.panning{cursor:grabbing}
   <div style="display:flex;gap:6px;justify-content:space-between;align-items:center">
     <span id="lmNote" style="color:var(--muted);font-size:12px"></span>
     <button id="lmClose"></button>
+  </div>
+</div></div>
+<div id="iconModal"><div class="box">
+  <strong id="ipTitle"></strong>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button type="button" id="ipPickBtn" class="on"></button>
+    <input type="file" id="ipFile" accept=".zip,.svg,application/zip,image/svg+xml" multiple hidden>
+    <button type="button" id="ipClearBtn"></button>
+  </div>
+  <div id="ipStatus"></div>
+  <div id="ipGuide"></div>
+  <div style="display:flex;justify-content:flex-end">
+    <button type="button" id="ipClose"></button>
   </div>
 </div></div>
 <div id="dropOverlay" hidden><div class="drop-box"><strong id="dropTitle"></strong><span id="dropSub"></span></div></div>
@@ -562,6 +591,23 @@ const I18N={
     bReset:'最初の図に戻す', bResetTip:'編集内容を破棄して元の図に戻す (Ctrl+Z で戻せます)',
     bLayer:'レイヤー', bLayerFiltered:'レイヤー (絞込中)', bLayerTip:'レイヤーバーの表示・管理',
     bLegend:'凡例', bLegendTip:'図の右下に凡例 (箱・線の種類など) を出す・隠す (この図ごとに、このブラウザに覚える)',
+    bIcons:'アイコンパック', bIconsCount:n=>`アイコンパック (${n})`, bIconsTip:'手元の公式アイコンパック (.zip / .svg) をブラウザ内で読み込み、図の iconKey に自動適用する (外部送信なし)',
+    ipTitle:'アイコンパック (.zip / .svg ローカル読込)', ipPickBtn:'.zip / .svg を追加読込', ipClearBtn:'クリア',
+    ipEmpty:'未読込 — 図に内蔵された自作 SVG アイコンを表示しています。',
+    ipLoaded:(total,byProv)=>`読込済みキー: ${total} 件 (${byProv})`,
+    ipMatched:(hit,all)=>all?`現在の図の iconKey: ${hit} / ${all} 件に適用中`:'現在の図に iconKey の指定はありません。',
+    ipGuideHtml:'手元にダウンロードした各ベンダーの公式アイコンパック (<code>.zip</code> または <code>.svg</code>。複数選択・追加マージ・画面へのドラッグ＆ドロップ対応) を<strong>ブラウザ内だけで展開</strong>し、<code>iconKey</code> (<code>gcp/*</code>・<code>aws/*</code>・<code>azure/*</code>・<code>k8s/*</code>) に自動適用します。外部への通信は一切ありません (IndexedDB が使える環境ではこのブラウザ内に保持します)。'
+      +'<ul><li><strong>Google Cloud</strong> (<code>gcp/*</code>): <a href="https://cloud.google.com/icons" target="_blank" rel="noopener noreferrer">Google Cloud Architecture Icons</a> の Core / Category / Legacy ZIP (Core &gt; Category &gt; Legacy の優先順で統合)</li>'
+      +'<li><strong>AWS</strong> (<code>aws/*</code>): <a href="https://aws.amazon.com/architecture/icons/" target="_blank" rel="noopener noreferrer">AWS Architecture Icons</a> の Asset-Package ZIP</li>'
+      +'<li><strong>Azure</strong> (<code>azure/*</code>): <a href="https://learn.microsoft.com/en-us/azure/architecture/icons/" target="_blank" rel="noopener noreferrer">Microsoft Azure Architecture Icons</a> の ZIP</li>'
+      +'<li><strong>Kubernetes</strong> (<code>k8s/*</code>): <a href="https://github.com/kubernetes/community/tree/master/icons" target="_blank" rel="noopener noreferrer">Kubernetes Community Icons</a> の ZIP または SVG (unlabeled 優先)</li></ul>'
+      +'<div style="margin-top:6px">※「画像を出す (SVG / PNG)」は適用中アイコンで書き出し、「JSON を出す」は意図しない第三者アイコン再配布を防ぐため<strong>既定では iconKey と元の自作アイコンのみ</strong>を書き出します。</div>',
+    mEmbedLabel:'適用中のパックアイコンを JSON に埋め込む (data:image/svg+xml;base64,...)',
+    mEmbedNote:'既定 (OFF) では iconKey と元の自作 icon をそのまま出力し、他社公式アイコンの再配布を防ぎます。手元共有・オフライン保存のときだけ ON にしてください。',
+    ipLoadFail:'アイコンパックを読めませんでした:\n',
+    ipBadZip:m=>'ZIP アーカイブとして読めません: '+m,
+    ipZipTooLarge:'アイコンパックの展開サイズが安全上限を超えました (ZIP ボム防止のため中止しました)',
+    ipNoDeflate:'このブラウザは Deflate 展開 (DecompressionStream) に対応していません',
     legendTitle:'凡例', legendClose:'凡例を隠す', imgLegend:'凡例を入れる', imgInfoLegend:h=>` 凡例の分、図の下に ${h}px 足す。`,
     bExpand:'その他のツール', bExpandTip:'入りきらないボタンも表示する (ツールバーを下に広げる)', bCollapseTip:'ツールバーを 1 行に畳む',
     langTip:'UI の言語を切り替える', langMenu:'UI の言語', ghTip:'GitHub リポジトリを開く (pollenjp/pjpd)',
@@ -583,7 +629,10 @@ const I18N={
       'webapp-steps':'Web アプリ (手順つき)',
       'webapp-layer-pos':'Web アプリ (レイヤーごとの配置)',
       'network-site':'拠点のネットワーク (木の形)',
-      'aws-iam':'AWS アカウントと IAM の権限 (入れ子の境界)'
+      'aws-iam':'AWS アカウントと IAM の権限 (入れ子の境界)',
+      'gcp-vaultwarden':'Google Cloud の Vaultwarden 構成と月額試算',
+      'matrix-gcp':'Google Cloud の Matrix チャット基盤と月額試算',
+      'k8s-platform':'Kubernetes アプリ基盤 (RBAC・NetworkPolicy)'
     },
     hintIdle:'空いた所のドラッグで範囲選択 (Shift で追加) / 右ドラッグ・中ボタン・Space+ドラッグでスクロール / ホイールで拡大縮小 / JSON ファイルをドロップで読込',
     hintConnectSrc:'線の元のノードを押す (Esc でやめる)',
@@ -694,7 +743,7 @@ const I18N={
     ghNetwork:u=>'GitHub に届きませんでした: '+u+'\nネットワークにつながっているか、ブラウザの拡張や設定が GitHub への接続を止めていないかを確かめてください',
     edlgTitle:'エラー', edlgCopy:'コピー', edlgCopied:'コピーしました', edlgClose:'閉じる',
     edlgCopyFail:'クリップボードに書けませんでした。文を選んであるので、Ctrl+C (Mac は ⌘C) で写してください。',
-    dropTitle:'.json ファイルをドロップして開く', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
+    dropTitle:'.json 図または .zip / .svg アイコンパックをドロップ', dropSub:'ブラウザ内で直接読み込みます (外部への送信は一切ありません)',
     imgTitle:'画像を出す', imgPreviewAlt:'書き出す画像', imgScaleLabel:'PNG の倍率', imgScaleOpt:n=>`${n} 倍`,
     imgSvg:'SVG を保存', imgPng:'PNG を保存', imgClose:'閉じる', imgSvgErr:'SVG を画像にできませんでした',
     imgInfoFrame:f=>`枠: 図の JSON の frame (${f})。同じ frame の図は、同じ座標の箱が同じ画素に重なる。`,
@@ -731,6 +780,7 @@ const I18N={
     diffDetailFmt:(a,b)=>`説明の形式 ${a}→${b}`,
     diffBadges:s=>`札: ${s}`, diffBadgesChg:(a,b)=>`札 ${a||'なし'}→${b||'なし'}`,
     diffIconAdd:'アイコンを足した', diffIconDel:'アイコンを外した', diffIconChg:'アイコンを変えた',
+    diffIconKeyAdd:k=>`iconKey を足した (${k})`, diffIconKeyDel:'iconKey を外した', diffIconKeyChg:(a,b)=>`iconKey ${a}→${b}`,
     diffSecSteps:'手順', diffStepTitle:(a,b)=>`題「${a}」→「${b}」`, diffStepText:'本文を変えた',
     diffStepNodesDel:s=>`箱を外した: ${s}`, diffStepNodesAdd:s=>`箱を足した: ${s}`,
     diffStepEdgesDel:s=>`線を外した: ${s}`, diffStepEdgesAdd:s=>`線を足した: ${s}`, diffStepOrder:'手順の順を変えた',
@@ -759,6 +809,7 @@ const I18N={
     errBadges:id=>`箱「${id}」の badges (札) は、文字列か {"text", "color"} の配列にしてください (text は空にしない)`,
     errBadgeColor:(id,c)=>`箱「${id}」の札の color「${c}」が色として読めません`,
     errIcon:(w,id)=>`${w}「${id}」の icon は、<svg> で始まる SVG のマークアップか data:image/… の URI にしてください (外の URL は読みません)`,
+    errIconKey:(w,id)=>`${w}「${id}」の iconKey は "<provider>/<name>" (英小文字・数字・-・_、例: "gcp/cloud-run") にしてください`,
     errLegend:v=>`legend (凡例) は true か false にしてください (今は ${v})`,
     errGroupKindsObj:'groupKinds (境界の種類) は {"<種類>": { … }} のオブジェクトにしてください',
     errGroupKindObj:k=>`境界の種類「${k}」は { … } のオブジェクトにしてください`,
@@ -809,6 +860,23 @@ const I18N={
     bReset:'Reset', bResetTip:'Reset to initial diagram (Ctrl+Z to undo)',
     bLayer:'Layers', bLayerFiltered:'Layers (filtered)', bLayerTip:'Show/hide layer bar and manage layers',
     bLegend:'Legend', bLegendTip:'Show or hide the legend (kinds of boxes, lines and more) in the bottom-right corner (remembered for this diagram in this browser)',
+    bIcons:'Icon Pack', bIconsCount:n=>`Icon Pack (${n})`, bIconsTip:'Load official icon packs (.zip / .svg) locally in your browser and apply them to iconKey items (never uploaded)',
+    ipTitle:'Icon Pack (Local .zip / .svg)', ipPickBtn:'Add .zip / .svg files', ipClearBtn:'Clear',
+    ipEmpty:'No icon pack loaded — showing the diagram\'s built-in SVG icons.',
+    ipLoaded:(total,byProv)=>`Loaded keys: ${total} (${byProv})`,
+    ipMatched:(hit,all)=>all?`Current diagram iconKey matches: ${hit} / ${all}`:'Current diagram has no iconKey items.',
+    ipGuideHtml:'Extracts official vendor icon packs (<code>.zip</code> or <code>.svg</code>; multiple files, incremental merge, and drag &amp; drop onto the page supported) <strong>entirely inside your browser</strong> and applies them to <code>iconKey</code> items (<code>gcp/*</code>, <code>aws/*</code>, <code>azure/*</code>, <code>k8s/*</code>). Nothing is uploaded (kept locally in this browser via IndexedDB when available).'
+      +'<ul><li><strong>Google Cloud</strong> (<code>gcp/*</code>): Core / Category / Legacy ZIPs from <a href="https://cloud.google.com/icons" target="_blank" rel="noopener noreferrer">Google Cloud Architecture Icons</a> (merged with Core &gt; Category &gt; Legacy priority)</li>'
+      +'<li><strong>AWS</strong> (<code>aws/*</code>): Asset-Package ZIP from <a href="https://aws.amazon.com/architecture/icons/" target="_blank" rel="noopener noreferrer">AWS Architecture Icons</a></li>'
+      +'<li><strong>Azure</strong> (<code>azure/*</code>): Icon ZIP from <a href="https://learn.microsoft.com/en-us/azure/architecture/icons/" target="_blank" rel="noopener noreferrer">Microsoft Azure Architecture Icons</a></li>'
+      +'<li><strong>Kubernetes</strong> (<code>k8s/*</code>): ZIP or SVGs from <a href="https://github.com/kubernetes/community/tree/master/icons" target="_blank" rel="noopener noreferrer">Kubernetes Community Icons</a> (unlabeled preferred)</li></ul>'
+      +'<div style="margin-top:6px">Note: <strong>Export Image (SVG / PNG)</strong> draws active pack icons, while <strong>Export JSON</strong> keeps only <code>iconKey</code> and original built-in icons by default to avoid unintentional redistribution of third-party vendor icons.</div>',
+    mEmbedLabel:'Embed active pack icons in JSON (data:image/svg+xml;base64,...)',
+    mEmbedNote:'Unchecked by default so third-party vendor icons are not redistributed unintentionally (preserves iconKey and original fallback icons). Enable only for private or offline copies.',
+    ipLoadFail:'Failed to load icon pack:\n',
+    ipBadZip:m=>'Invalid ZIP archive: '+m,
+    ipZipTooLarge:'Icon pack uncompressed size exceeded safety limits (aborted to prevent ZIP bombs)',
+    ipNoDeflate:'This browser does not support Deflate decompression (DecompressionStream)',
     legendTitle:'Legend', legendClose:'Hide the legend', imgLegend:'Include the legend', imgInfoLegend:h=>` The legend adds ${h}px below the diagram.`,
     bExpand:'More tools', bExpandTip:'Show the buttons that do not fit (expand the toolbar)', bCollapseTip:'Collapse the toolbar to one row',
     langTip:'Change the UI language', langMenu:'UI language', ghTip:'Open GitHub repository (pollenjp/pjpd)',
@@ -830,7 +898,10 @@ const I18N={
       'webapp-steps':'Web App (With Steps)',
       'webapp-layer-pos':'Web App (Per-Layer Positions)',
       'network-site':'Site Network (Tree Layout)',
-      'aws-iam':'AWS Account and IAM Permissions (Nested Boundaries)'
+      'aws-iam':'AWS Account and IAM Permissions (Nested Boundaries)',
+      'gcp-vaultwarden':'Vaultwarden on Google Cloud (With Cost Breakdown)',
+      'matrix-gcp':'Matrix on Google Cloud (With Cost Breakdown)',
+      'k8s-platform':'Kubernetes App Platform (RBAC & NetworkPolicy)'
     },
     hintIdle:'Drag empty space to select (Shift to add) / Right-drag, middle-drag or Space+drag to pan / Wheel to zoom / Drop .json file to open',
     hintConnectSrc:'Click source node (Esc to cancel)',
@@ -943,7 +1014,7 @@ const I18N={
     ghNetwork:u=>'Could not reach GitHub: '+u+'\nCheck the network connection, and that no browser extension or setting blocks GitHub',
     edlgTitle:'Error', edlgCopy:'Copy', edlgCopied:'Copied', edlgClose:'Close',
     edlgCopyFail:'Could not write to the clipboard. The text is selected: press Ctrl+C (⌘C on a Mac) to copy it.',
-    dropTitle:'Drop .json file to open', dropSub:'Loaded locally in your browser — never uploaded',
+    dropTitle:'Drop .json diagram or .zip / .svg icon pack', dropSub:'Loaded locally in your browser — never uploaded',
     imgTitle:'Export Image', imgPreviewAlt:'Export preview', imgScaleLabel:'PNG scale', imgScaleOpt:n=>`${n}x`,
     imgSvg:'Save SVG', imgPng:'Save PNG', imgClose:'Close', imgSvgErr:'Failed to rasterize SVG',
     imgInfoFrame:f=>`Frame: diagram JSON frame (${f}). Diagrams sharing the same frame align pixel-for-pixel.`,
@@ -980,6 +1051,7 @@ const I18N={
     diffDetailFmt:(a,b)=>`Description format ${a} → ${b}`,
     diffBadges:s=>`badges: ${s}`, diffBadgesChg:(a,b)=>`Badges ${a||'none'} → ${b||'none'}`,
     diffIconAdd:'icon added', diffIconDel:'icon removed', diffIconChg:'icon changed',
+    diffIconKeyAdd:k=>`iconKey added (${k})`, diffIconKeyDel:'iconKey removed', diffIconKeyChg:(a,b)=>`iconKey ${a} → ${b}`,
     diffSecSteps:'Steps', diffStepTitle:(a,b)=>`Title "${a}" → "${b}"`, diffStepText:'text changed',
     diffStepNodesDel:s=>`nodes removed: ${s}`, diffStepNodesAdd:s=>`nodes added: ${s}`,
     diffStepEdgesDel:s=>`edges removed: ${s}`, diffStepEdgesAdd:s=>`edges added: ${s}`, diffStepOrder:'step order changed',
@@ -1008,6 +1080,7 @@ const I18N={
     errBadges:id=>`Node "${id}": "badges" must be an array of strings or {"text", "color"} (text not empty)`,
     errBadgeColor:(id,c)=>`Node "${id}": invalid CSS color "${c}" in a badge`,
     errIcon:(w,id)=>`${w} "${id}": "icon" must be SVG markup starting with <svg> or a data:image/… URI (no URLs of other sites)`,
+    errIconKey:(w,id)=>`${w} "${id}": "iconKey" must be "<provider>/<name>" in lowercase letters, digits, "-" or "_" (e.g. "gcp/cloud-run")`,
     errLegend:v=>`"legend" must be true or false (got ${v})`,
     errGroupKindsObj:'"groupKinds" must be an object {"<kind>": { … }}',
     errGroupKindObj:k=>`Group kind "${k}" must be an object { … }`,
@@ -1124,7 +1197,10 @@ const SAMPLES=[
   {id:'webapp-after'},
   {id:'ecommerce-layers',autoRoute:true},
   {id:'network-site',autoRoute:true},
-  {id:'aws-iam',autoRoute:true}
+  {id:'aws-iam',autoRoute:true},
+  {id:'gcp-vaultwarden'},
+  {id:'matrix-gcp'},
+  {id:'k8s-platform'}
 ];
 
 // ---- Diagram data & schema ----
@@ -1193,19 +1269,25 @@ function makeKinds(raw,errs){
   const src=custom?raw:DEFAULT_KINDS, out={};
   Object.entries(src).forEach(([k,v])=>{v=v||{};out[k]={name:custom?String(v.name??k):(I18N[LANG].kinds[k]||k),custom,v:'--k-'+k.replace(/[^A-Za-z0-9_-]/g,'_'),
     color:okColor(v.color)?v.color:'#eef2f7',dark:okColor(v.dark)?v.dark:okColor(v.color)?v.color:'#2a3340',round:!!v.round};
-    if(v.icon!=null&&v.icon!==''){if(okIcon(v.icon))out[k].icon=v.icon;else if(errs)errs.push(T('errIcon',T('whatKind'),k))}});
+    if(v.icon!=null&&v.icon!==''){if(okIcon(v.icon))out[k].icon=v.icon;else if(errs)errs.push(T('errIcon',T('whatKind'),k))}
+    if(v.iconKey!=null){if(okIconKey(v.iconKey))out[k].iconKey=v.iconKey;else if(errs)errs.push(T('errIconKey',T('whatKind'),k))}});
   return out;
 }
-// ---- Icons (kinds[].icon, nodes[].icon) ----
-// An icon is SVG markup or a data:image/… URI, written in the diagram. It is only ever drawn as an image (<image href="data:…">):
-// an image cannot run scripts and loads nothing from the network, so the diagram's markup never becomes part of this page.
-// No other URL is accepted. iconHref() gives the data: URI that is drawn (SVG markup gets its namespace if it lacks one).
-// SVG markup: an optional XML declaration and comments, then <svg …> … </svg>. The head and the end are checked apart, each
-// in one pass (a comment cannot run past its own "-->"), so that no text makes the check slow.
+// ---- Icons (kinds[].icon, nodes[].icon, groupKinds[].icon) and local official icon packs (iconKey) ----
+// An icon is SVG markup or a data:image/… URI, written in the diagram or matched locally from a viewer-loaded .zip / .svg
+// icon pack via iconKey ("<provider>/<name>", e.g. "gcp/cloud-run", "aws/ec2", "azure/aks", "k8s/deploy"). It is only ever
+// drawn as an image (<image href="data:…">): an image cannot run scripts and loads nothing from the network, so neither the
+// diagram's nor an icon pack's markup ever becomes part of this page. No other URL is accepted.
 const ICON_SVG_HEAD=/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<svg[\s>]/i, ICON_SVG_END=/<\/svg>\s*$/i;
 const ICON_DATA=/^\s*data:image\/(?:svg\+xml|png|jpeg|gif|webp)(?:;[^,]*)?,/i;
+const ICON_KEY_RE=/^[a-z0-9]+(?:[-_][a-z0-9]+)*\/[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 const isSvgIcon=v=>ICON_SVG_HEAD.test(v)&&ICON_SVG_END.test(v);
 const okIcon=v=>typeof v==='string'&&(isSvgIcon(v)||ICON_DATA.test(v));
+const okIconKey=v=>typeof v==='string'&&v.length<=96&&ICON_KEY_RE.test(v);
+const ICON_PACK=new Map(); // iconKey -> {svg, prio}
+let packRev=0, iconPackLoad=Promise.resolve();
+const packIconOf=key=>{const e=key&&ICON_PACK.get(key);return e?e.svg:null};
+const resolvedIconOf=o=>(o&&o.iconKey&&packIconOf(o.iconKey))||(o&&o.icon)||null;
 const iconMemo=new Map();
 function iconHref(v){
   if(!okIcon(v))return null;
@@ -1213,11 +1295,19 @@ function iconHref(v){
   if(ICON_DATA.test(v))h=v.trim();
   else{const s=v.trim().replace(/<svg(?=[\s>])([^>]*)>/i,(m,a)=>/\sxmlns\s*=/.test(a)?m:`<svg xmlns="http://www.w3.org/2000/svg"${a}>`);
     h='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
-  if(iconMemo.size>200)iconMemo.clear();
+  if(iconMemo.size>400)iconMemo.clear();
   iconMemo.set(v,h);return h;
 }
-// The icon a node shows: its own, else its kind's (none for a kind without one).
-function nodeIconHref(n){return iconHref(n.icon)||iconHref((KINDS[n.kind]||{}).icon)}
+function svgToBase64Uri(v){
+  if(!okIcon(v))return null;
+  if(/^data:image\/svg\+xml;base64,/i.test(v.trim())||ICON_DATA.test(v))return v.trim();
+  const s=v.trim().replace(/<svg(?=[\s>])([^>]*)>/i,(m,a)=>/\sxmlns\s*=/.test(a)?m:`<svg xmlns="http://www.w3.org/2000/svg"${a}>`);
+  const u=new TextEncoder().encode(s);let t='';
+  for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode(...u.subarray(i,i+0x8000));
+  return 'data:image/svg+xml;base64,'+btoa(t);
+}
+// The icon a node shows: its pack-matched iconKey, else its own icon, else its kind's pack-matched iconKey or icon.
+function nodeIconHref(n){return iconHref(resolvedIconOf(n))||iconHref(resolvedIconOf(KINDS[n.kind]))}
 // ---- Edge kinds ("edgeKinds", edges[].kind) ----
 // A kind gives an edge its color (and a "dark" one for the dark theme), line (solid, dashed or dotted), width and the marks at
 // its two ends: "end" at the node it points to (default "arrow"), "start" at the node it comes from (default "none"). There
@@ -1254,6 +1344,7 @@ function makeGroupKinds(raw,errs){
     ['color','dark','fill','fillDark'].forEach(f=>{if(v[f]==null||v[f]==='')return;if(okColor(v[f]))r[f]=String(v[f]);else err('errGroupKindColor',k,f,String(v[f]))});
     if(v.line!=null){if(EDGE_LINES.includes(v.line))r.line=v.line;else err('errGroupKindLine',k,JSON.stringify(v.line))}
     if(v.icon!=null&&v.icon!==''){if(okIcon(v.icon))r.icon=v.icon;else err('errIcon',T('whatGroupKind'),k)}
+    if(v.iconKey!=null){if(okIconKey(v.iconKey))r.iconKey=v.iconKey;else err('errIconKey',T('whatGroupKind'),k)}
     out[k]=r;
   });
   return out;
@@ -1261,7 +1352,7 @@ function makeGroupKinds(raw,errs){
 const groupKindOf=g=>g&&g.kind&&GROUP_KINDS[g.kind]||null;
 // The icon of a group's kind (null without one), drawn GICON px wide at the top left; the title moves right of it.
 const GICON=16, GICON_GAP=4;
-const groupIconHref=g=>{const k=groupKindOf(g);return k?iconHref(k.icon):null};
+const groupIconHref=g=>{const k=groupKindOf(g);return k?iconHref(resolvedIconOf(k)):null};
 const groupTitleX=g=>g.x+10+(groupIconHref(g)?GICON+GICON_GAP:0);
 // How a group of kind k is drawn: the color of its frame and title (null: the theme's), its fill (null: the theme's), dash
 // and width (a dotted frame is drawn as round dots at least 2px wide, so that they read).
@@ -1388,6 +1479,7 @@ function normalize(d,kinds,opt={}){
     const ls=normItemLayers(n.layers,T('whatNode'),id,lIds,errs);if(ls)r.layers=ls;
     const lp=normLayerPos(n.layerPos,T('whatNode'),id,lIds,errs,'n');if(lp)r.layerPos=lp;normDetail(n,r,id,errs);
     if(n.icon!=null&&n.icon!==''){if(okIcon(n.icon))r.icon=n.icon;else errs.push(T('errIcon',T('whatNode'),id))}
+    if(n.iconKey!=null){if(okIconKey(n.iconKey))r.iconKey=n.iconKey;else errs.push(T('errIconKey',T('whatNode'),id))}
     const bs=normBadges(n.badges,id,errs);if(bs)r.badges=bs;return r});
   const edges=(d.edges||[]).map((e,i)=>{const o=Array.isArray(e)?{from:e[0],to:e[1],label:e[2],dashed:e[3]}:(e||{});
     const r={id:String(o.id??'e'+i),from:String(o.from??''),to:String(o.to??''),label:String(o.label??''),dashed:!!o.dashed,status:isStatus(o.status)?o.status:'keep',note:String(o.note??'')};
@@ -2945,7 +3037,7 @@ function render(){
       bs.push('stroke-dasharray:'+(L.dash||'none'));if(L.cap)bs.push('stroke-linecap:'+L.cap);if(L.fill)bs.push('fill:'+L.fill);
       body.setAttribute('style',bs.join(';'));
       if(L.stroke){head.setAttribute('style','fill:'+L.stroke);t.setAttribute('style','fill:'+L.stroke)}
-      const href=iconHref(k.icon);if(href)el('image',{class:'gicon',href,x:g.x+8,y:g.y+6,width:GICON,height:GICON,preserveAspectRatio:'xMidYMid meet'},G);
+      const href=iconHref(resolvedIconOf(k));if(href)el('image',{class:'gicon',href,x:g.x+8,y:g.y+6,width:GICON,height:GICON,preserveAspectRatio:'xMidYMid meet'},G);
     }
     el('rect',{class:'rz',x:g.x+g.w-10,y:g.y+g.h-10,width:10,height:10,rx:2,'data-rz':g.id},G);
   });
@@ -3170,6 +3262,8 @@ function applyChromeLang(){
   document.getElementById('safeTipBody').textContent=T('safeBody');
   bExpand.setAttribute('aria-label',T('bExpand'));
   document.getElementById('bLayer').title=T('bLayerTip');
+  document.getElementById('bIcons').title=T('bIconsTip');
+  updateIconPackUi();
   updateSampleSelect();
   setNoticeText();
   applyFileBarLang();
@@ -3178,6 +3272,8 @@ function applyChromeLang(){
   document.getElementById('mModeNew').textContent=T('mModeNew');
   document.getElementById('mModeReplace').textContent=T('mModeReplace');
   document.getElementById('mPrivacy').textContent=T('mPrivacy');
+  document.getElementById('mEmbedLabel').textContent=T('mEmbedLabel');
+  document.getElementById('mEmbedNote').textContent=T('mEmbedNote');
   document.getElementById('mGhLabel').textContent=T('mGhLabel');
   document.getElementById('mGhUrl').placeholder=T('mGhPh');
   document.getElementById('mGhNote').textContent=T('mGhNote');
@@ -3395,10 +3491,10 @@ document.addEventListener('keydown',ev=>{if(errDialog.open)return;const inField=
   if(inField)return;
   // ← → go through the steps: only in a diagram with steps, without modifier keys and while no dialog is open.
   if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&stepsOf(S).length&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.shiftKey
-    &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){ev.preventDefault();goStep(stepView.cur+(ev.key==='ArrowRight'?1:-1));return}
+    &&![modal,imgModal,layerModal,iconModal].some(m=>m.style.display==='flex')){ev.preventDefault();goStep(stepView.cur+(ev.key==='ArrowRight'?1:-1));return}
   if(ev.key===' '){ev.preventDefault();spaceDown=true;return}
   if(ev.key==='Delete'||ev.key==='Backspace'){delSel()}
-  if(ev.key==='Escape'){connectMode=false;connectSrc=null;closeModal();closeImage();closeLayerModal();if(sel&&(sel.t==='m'||sel.t==='n'))setNodes(new Set());renderAll()}
+  if(ev.key==='Escape'){connectMode=false;connectSrc=null;closeModal();closeImage();closeLayerModal();closeIconModal();if(sel&&(sel.t==='m'||sel.t==='n'))setNodes(new Set());renderAll()}
   if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='d'){ev.preventDefault();duplicate();return}
   if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
   const k=ev.key.toLowerCase();
@@ -3440,6 +3536,7 @@ function diffText(){
   const ekName=k=>k?EDGE_KINDS[k]?.name??k:T('edgeKindNone');
   const bdTxt=bs=>(bs||[]).map(badgeText).join(sep);
   const iconChange=(o,n)=>{const a=o.icon||'',b=n.icon||'';return a===b?'':T(!a?'diffIconAdd':!b?'diffIconDel':'diffIconChg')};
+  const iconKeyChange=(o,n)=>{const a=o.iconKey||'',b=n.iconKey||'';return a===b?'':!a?T('diffIconKeyAdd',b):!b?T('diffIconKeyDel'):T('diffIconKeyChg',a,b)};
   const detailChange=(o,n)=>{const a=hasDetail(o),b=hasDetail(n);
     if(!a||!b)return a===b?'':T(a?'diffDetailDel':'diffDetailAdd');
     if(o.detail!==n.detail)return T('diffDetailChg');
@@ -3465,6 +3562,7 @@ function diffText(){
     const dc=detailChange(o,n);if(dc)d.push(dc);
     if(JSON.stringify(o.badges||[])!==JSON.stringify(n.badges||[]))d.push(T('diffBadgesChg',bdTxt(o.badges),bdTxt(n.badges)));
     const ic=iconChange(o,n);if(ic)d.push(ic);
+    const ikc=iconKeyChange(o,n);if(ikc)d.push(ikc);
     if(d.length)ch.push(`- **${n.label}**: ${d.join(sep)}${n.status==='keep'?note(n):''}`);
     else if(n.status==='keep'&&n.note)ch.push(`- **${n.label}**${note(n)}`)});
   sec(T('diffSecChgN'),ch);
@@ -3532,17 +3630,23 @@ function sourceText(){const s=META.source;if(typeof s==='string')return s;if(!s|
   let t=[s.repo,s.commit&&'@ '+s.commit].filter(Boolean).join(' ');
   const f=Array.isArray(s.files)?s.files.join(', '):s.files;if(f)t+=(t?' — ':'')+f;if(s.note)t+=(t?' — ':'')+s.note;return t}
 // The diagram JSON of Export JSON: this editor's "editor" first (never the one read), then the diagram as it is now.
-function exportData(){const C=canonical(),o={editor:{...EDITOR},id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
+function exportData(opt={}){const C=canonical(),embed=!!opt.embedPackIcons,o={editor:{...EDITOR},id:META.id||undefined,title:META.title||undefined,source:META.source??undefined};
+  const embedMap=raw=>{
+    const c=clone(raw);
+    Object.values(c).forEach(v=>{if(v&&typeof v==='object'&&v.iconKey){const s=packIconOf(v.iconKey);if(s)v.icon=svgToBase64Uri(s)}});
+    return c;
+  };
   if(META.frame)o.frame=META.frame;
   if(typeof META.legend==='boolean')o.legend=META.legend;
-  if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=DATA.kinds;
+  if(DATA.kinds&&typeof DATA.kinds==='object'&&Object.keys(DATA.kinds).length)o.kinds=embed?embedMap(DATA.kinds):DATA.kinds;
   if(DATA.edgeKinds&&typeof DATA.edgeKinds==='object'&&!Array.isArray(DATA.edgeKinds)&&Object.keys(DATA.edgeKinds).length)o.edgeKinds=DATA.edgeKinds;
-  if(DATA.groupKinds&&typeof DATA.groupKinds==='object'&&!Array.isArray(DATA.groupKinds)&&Object.keys(DATA.groupKinds).length)o.groupKinds=DATA.groupKinds;
+  if(DATA.groupKinds&&typeof DATA.groupKinds==='object'&&!Array.isArray(DATA.groupKinds)&&Object.keys(DATA.groupKinds).length)o.groupKinds=embed?embedMap(DATA.groupKinds):DATA.groupKinds;
   if(C.layers&&C.layers.length)o.layers=C.layers;
   const r={...o,layout:'keep'},ids=new Set(C.nodes.map(n=>n.id)),roots=(META.roots||[]).filter(id=>ids.has(id));
   if(C.direction==='tb')r.direction='tb';
   if(roots.length)r.roots=roots;
-  Object.assign(r,{groups:C.groups,nodes:C.nodes,edges:C.edges});
+  const nodes=embed?C.nodes.map(n=>{if(!n.iconKey)return n;const s=packIconOf(n.iconKey);return s?{...n,icon:svgToBase64Uri(s)}:n}):C.nodes;
+  Object.assign(r,{groups:C.groups,nodes,edges:C.edges});
   if(stepsOf(C).length)r.steps=C.steps;
   return r}
 
@@ -3593,6 +3697,7 @@ function loadDocument(rawData,opt={}){
   }
   updateTitle();
   updateSampleSelect();
+  updateIconPackUi();
   renderAll();
   fit();
 }
@@ -3673,7 +3778,7 @@ const svgTag=(t,a,body)=>`<${t}${Object.entries(a).map(([k,v])=>` ${k}="${xmlEsc
 // The sample of a legend item (LG_SW × 14) at (x, y) in palette p: a box of the kind (with its icon), a line of the kind
 // (with its marks), a layer dot or a status border.
 function legendSwatch(it,x,y,p){
-  if(it.t==='n'){const k=it.kind,href=iconHref(k.icon);
+  if(it.t==='n'){const k=it.kind,href=iconHref(resolvedIconOf(k));
     return svgTag('rect',{x:x+4,y:y+1,width:28,height:14,rx:k.round?7:3,fill:p.dark?k.dark:k.color,stroke:p.groupline,'stroke-width':1})
       +(href?svgTag('image',{href,x:x+11,y:y+2,width:12,height:12,preserveAspectRatio:'xMidYMid meet'}):'')}
   if(it.t==='e'){const k=it.kind,L=edgeKindLook({status:'keep'},k,{pal:{edge:p.edge,dark:p.dark}}),s=Math.min(12,L.size),cy=y+8;
@@ -3681,7 +3786,7 @@ function legendSwatch(it,x,y,p){
     const mark=(m,px,dir)=>{if(m==='none')return '';const [t,sa]=markShape(m,L.color);
       return `<g transform="translate(${px},${cy}) scale(${dir*s/10},${s/10}) translate(${-MARKS[m].rx},-5)">${svgTag(t,sa)}</g>`};
     return svgTag('line',a)+mark(L.start,x+1,-1)+mark(L.end,x+LG_SW-1,1)}
-  if(it.t==='g'){const k=it.kind,L=groupKindLook(k,p.dark),href=iconHref(k.icon);
+  if(it.t==='g'){const k=it.kind,L=groupKindLook(k,p.dark),href=iconHref(resolvedIconOf(k));
     const a={x:x+4,y:y+1,width:28,height:14,rx:3,fill:L.fill||p.group,stroke:L.stroke||p.groupline,'stroke-width':L.width};
     if(L.dash)a['stroke-dasharray']=L.dash;if(L.cap)a['stroke-linecap']=L.cap;
     return svgTag('rect',a)+(href?svgTag('image',{href,x:x+7,y:y+3,width:10,height:10,preserveAspectRatio:'xMidYMid meet'}):'')}
@@ -3747,7 +3852,7 @@ function imageSvg(st,fr,opt,sv,legend){
   o.push(tag('rect',{x:of.x,y:of.y,width:of.w,height:of.h,fill:'#ffffff'}));
   groupsInDrawOrder(st.groups).forEach(g=>{const gv=vis.groups.get(g.id)||'normal';if(gv==='hide')return;
     const ga=gv==='dim'?{class:'grp lv-dim',opacity:0.12}:sf&&sf.g.get(g.id)==='dim'?{class:'grp sv-dim',opacity:0.4}:{class:'grp'};
-    const k=groupKindOf(g),L=k?groupKindLook(k,false):null,href=k?iconHref(k.icon):null;
+    const k=groupKindOf(g),L=k?groupKindLook(k,false):null,href=k?iconHref(resolvedIconOf(k)):null;
     const ba={x:g.x,y:g.y,width:g.w,height:g.h,rx:10,fill:L&&L.fill||C.group,stroke:L&&L.stroke||C.groupline};
     if(!L)ba['stroke-dasharray']='4 3';else{ba['stroke-width']=L.width;if(L.dash)ba['stroke-dasharray']=L.dash;if(L.cap)ba['stroke-linecap']=L.cap}
     o.push(tag('g',ga,
@@ -3922,15 +4027,17 @@ errDialog.addEventListener('close',()=>{
 applyErrorLang();
 
 const modal=document.getElementById('modal'),mText=document.getElementById('mText'),mOk=document.getElementById('mOk'),
-  mLoadBar=document.getElementById('mLoadBar'),mDownload=document.getElementById('mDownload'),
-  mFile=document.getElementById('mFile'),mFileName=document.getElementById('mFileName');
+  mLoadBar=document.getElementById('mLoadBar'),mJsonBar=document.getElementById('mJsonBar'),mEmbedIcons=document.getElementById('mEmbedIcons'),
+  mDownload=document.getElementById('mDownload'),mFile=document.getElementById('mFile'),mFileName=document.getElementById('mFileName');
 let mMode='diff';
 function openModal(title,text,mode){
   document.getElementById('mTitle').textContent=title;
   mText.value=text;
   mMode=mode;
   mLoadBar.hidden=mode!=='load';
+  mJsonBar.hidden=mode!=='json';
   mDownload.hidden=mode!=='json';
+  if(mode==='json')mEmbedIcons.checked=false;
   if(mode==='load'){
     mFile.value='';
     mFileName.textContent=T('mFileNone');
@@ -3943,6 +4050,10 @@ function openModal(title,text,mode){
   if(mode!=='load')mText.select();
 }
 function closeModal(){modal.style.display='none'}
+mEmbedIcons.addEventListener('change',()=>{
+  if(mMode!=='json')return;
+  mText.value=JSON.stringify(exportData({embedPackIcons:mEmbedIcons.checked}),null,1);
+});
 document.getElementById('mFileBtn').onclick=()=>mFile.click();
 mFile.addEventListener('change',async()=>{
   const f=mFile.files&&mFile.files[0];
@@ -3951,7 +4062,7 @@ mFile.addEventListener('change',async()=>{
   try{mText.value=await f.text();mOk.focus()}catch(e){showError(T('loadFail')+(e&&e.message||e))}
 });
 mDownload.onclick=()=>{
-  const text=mText.value||(JSON.stringify(exportData(),null,2)+'\n');
+  const text=mText.value||(JSON.stringify(exportData({embedPackIcons:mEmbedIcons.checked}),null,2)+'\n');
   download(fileBase()+'.json',new Blob([text.endsWith('\n')?text:text+'\n'],{type:'application/json'}));
 };
 mOk.onclick=async()=>{
@@ -3969,10 +4080,11 @@ mOk.onclick=async()=>{
 document.getElementById('mClose').onclick=closeModal;
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
 
-// ---- Drag & Drop (.json anywhere on window) ----
+// ---- Drag & Drop (.json diagram or .zip / .svg icon pack anywhere on window) ----
 const dropOverlay=document.getElementById('dropOverlay');
 let dragDepth=0;
 const hasFiles=ev=>!!(ev.dataTransfer&&ev.dataTransfer.types&&Array.from(ev.dataTransfer.types).includes('Files'));
+const isPackFile=f=>!!f&&(/\.(?:zip|svg)$/i.test(f.name||'')||/^(?:application\/(?:x-)?zip(?:-compressed)?|image\/svg\+xml)$/i.test(f.type||''));
 window.addEventListener('dragenter',ev=>{if(!hasFiles(ev))return;ev.preventDefault();dragDepth++;dropOverlay.hidden=false});
 window.addEventListener('dragover',ev=>{if(!hasFiles(ev))return;ev.preventDefault();ev.dataTransfer.dropEffect='copy'});
 window.addEventListener('dragleave',ev=>{if(!hasFiles(ev))return;dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0)dropOverlay.hidden=true});
@@ -3980,15 +4092,410 @@ window.addEventListener('drop',async ev=>{
   if(!hasFiles(ev))return;
   ev.preventDefault();
   dragDepth=0;dropOverlay.hidden=true;
-  const f=ev.dataTransfer.files&&ev.dataTransfer.files[0];
-  if(!f)return;
-  try{
-    const txt=(await f.text()).replace(/^\uFEFF/,'');
-    const parsed=JSON.parse(txt);
-    loadDocument(parsed,{mode:'new',restoreSaved:false});
-    closeModal();
-  }catch(e){showError(T('loadFail')+errList(e))}
+  const files=Array.from(ev.dataTransfer.files||[]);
+  if(!files.length)return;
+  const packFiles=files.filter(isPackFile),jsonFile=files.find(f=>!isPackFile(f));
+  if(packFiles.length)iconPackLoad=loadIconPackFiles(packFiles);
+  if(jsonFile){
+    try{
+      const txt=(await jsonFile.text()).replace(/^\uFEFF/,'');
+      const parsed=JSON.parse(txt);
+      loadDocument(parsed,{mode:'new',restoreSaved:false});
+      closeModal();
+    }catch(e){showError(T('loadFail')+errList(e))}
+  }
+  if(packFiles.length)await iconPackLoad;
 });
+
+// ---- Local Official Icon Pack Loader (.zip / .svg -> iconKey, 100% browser-local) ----
+const ZIP_MAX_ARCHIVE_BYTES=150*1024*1024, ZIP_MAX_CD_ENTRIES=60000, ZIP_MAX_SVG_FILES=5000,
+  ZIP_MAX_ENTRY_BYTES=2*1024*1024, ZIP_MAX_TOTAL_BYTES=64*1024*1024;
+const iconModal=document.getElementById('iconModal'), ipFile=document.getElementById('ipFile');
+const K8S_NAMES=new Set(['api','c-c-m','c-m','c-role','cm','control-plane','crb','crd','cronjob','deploy','ds','ep','etcd',
+  'group','hpa','ing','job','k-proxy','kubelet','limits','netpol','node','ns','pod','psp','pv','pvc','quota','rb','role',
+  'rs','sa','sc','sched','secret','sts','svc','user','vol']);
+const PACK_ALIASES={
+  gcp:{
+    'virtual-private-cloud':['vpc'],'vpc':['virtual-private-cloud'],
+    'identity-and-access-management':['iam','cloud-iam'],'iam':['identity-and-access-management','cloud-iam'],'cloud-iam':['iam','identity-and-access-management'],
+    'identity-aware-proxy':['iap','cloud-iap'],'iap':['identity-aware-proxy','cloud-iap'],
+    'key-management-service':['kms','cloud-kms'],'cloud-kms':['key-management-service','kms'],'kms':['key-management-service','cloud-kms'],
+    'cloud-storage':['gcs'],'gcs':['cloud-storage'],
+    'compute-engine':['gce'],'gce':['compute-engine'],
+    'google-kubernetes-engine':['gke','kubernetes-engine'],'kubernetes-engine':['gke','google-kubernetes-engine'],'gke':['google-kubernetes-engine'],
+    'cloud-load-balancing':['load-balancing'],'load-balancing':['cloud-load-balancing'],
+    'big-query':['bigquery'],'bigquery':['big-query'],
+    'pub-sub':['pubsub','cloud-pubsub'],'cloud-pub-sub':['pubsub','cloud-pubsub'],'pubsub':['pub-sub','cloud-pubsub'],
+    'google-cloud-platform':['project'],'google-cloud':['project']
+  },
+  aws:{
+    'simple-storage-service':['s3'],'s3':['simple-storage-service'],
+    'elastic-compute-cloud':['ec2'],'compute-cloud':['ec2'],
+    'relational-database-service':['rds'],
+    'elastic-container-service':['ecs'],
+    'elastic-kubernetes-service':['eks'],
+    'identity-and-access-management':['iam'],
+    'key-management-service':['kms'],
+    'virtual-private-cloud-vpc':['vpc','virtual-private-cloud'],'virtual-private-cloud':['vpc'],
+    'aws-account':['account'],'aws-cloud-logo':['cloud'],'aws-cloud':['cloud'],
+    'availability-zone':['az'],
+    'elastic-load-balancing':['elb'],
+    'application-load-balancer':['alb'],'elastic-load-balancing-application-load-balancer':['alb','application-load-balancer'],
+    'network-load-balancer':['nlb'],'elastic-load-balancing-network-load-balancer':['nlb','network-load-balancer'],
+    'vpc-internet-gateway':['internet-gateway','igw'],'internet-gateway':['igw'],
+    'vpc-nat-gateway':['nat-gateway','nat'],
+    'identity-and-access-management-role':['iam-role','role'],
+    'route-53':['route53'],'route53':['route-53'],
+    'simple-queue-service':['sqs'],'simple-notification-service':['sns'],'simple-email-service':['ses']
+  },
+  azure:{
+    'kubernetes-services':['aks'],'aks':['kubernetes-services'],
+    'virtual-machines':['vm','virtual-machine'],'virtual-machine':['vm','virtual-machines'],
+    'virtual-networks':['vnet','virtual-network'],'virtual-network':['vnet','virtual-networks'],
+    'key-vaults':['key-vault'],'key-vault':['key-vaults'],
+    'storage-accounts':['storage','storage-account'],'storage-account':['storage','storage-accounts'],
+    'sql-database':['sql','sql-databases'],'sql-databases':['sql','sql-database'],
+    'app-services':['app-service'],'app-service':['app-services'],
+    'application-gateways':['app-gateway','application-gateway'],'application-gateway':['app-gateway','application-gateways'],
+    'load-balancers':['lb','load-balancer'],'load-balancer':['lb','load-balancers'],
+    'container-registries':['acr','container-registry'],'container-registry':['acr','container-registries'],
+    'active-directory':['entra-id'],'azure-active-directory':['entra-id'],'microsoft-entra-id':['entra-id']
+  },
+  k8s:{
+    'ing':['ingress'],'ingress':['ing'],'svc':['service'],'service':['svc'],
+    'deploy':['deployment'],'deployment':['deploy'],'sts':['statefulset'],'statefulset':['sts'],
+    'ds':['daemonset'],'daemonset':['ds'],'rs':['replicaset'],'replicaset':['rs'],
+    'cm':['configmap'],'configmap':['cm'],'pvc':['persistentvolumeclaim'],'persistentvolumeclaim':['pvc'],
+    'pv':['persistentvolume'],'persistentvolume':['pv'],'sc':['storageclass'],'storageclass':['sc'],
+    'hpa':['horizontalpodautoscaler'],'horizontalpodautoscaler':['hpa'],'sa':['serviceaccount'],'serviceaccount':['sa'],
+    'netpol':['networkpolicy'],'networkpolicy':['netpol'],'ns':['namespace'],'namespace':['ns'],
+    'ep':['endpoints'],'endpoints':['ep'],'crd':['customresourcedefinition'],'customresourcedefinition':['crd'],
+    'c-role':['clusterrole'],'clusterrole':['c-role'],'rb':['rolebinding'],'rolebinding':['rb'],
+    'crb':['clusterrolebinding'],'clusterrolebinding':['crb'],
+    'c-m':['controller-manager','kube-controller-manager'],'controller-manager':['c-m'],
+    'c-c-m':['cloud-controller-manager'],'cloud-controller-manager':['c-c-m'],
+    'k-proxy':['kube-proxy'],'kube-proxy':['k-proxy'],
+    'sched':['scheduler','kube-scheduler'],'scheduler':['sched'],
+    'api':['apiserver','kube-apiserver'],'apiserver':['api'],
+    'cronjob':['cj'],'cj':['cronjob'],'quota':['resourcequota'],'limits':['limitrange']
+  }
+};
+function packSlug(s){
+  return String(s||'')
+    .replace(/([a-z0-9])([A-Z])/g,'$1-$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g,'$1-$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-')
+    .replace(/^-+|-+$/g,'');
+}
+function emitPackKeys(prov,rawNames,prio){
+  const slugs=new Set(), aliasMap=PACK_ALIASES[prov]||{};
+  const add=sl=>{
+    if(!sl)return;
+    slugs.add(sl);
+    if(prov==='aws'){const st=sl.replace(/^(?:amazon|aws)-/,'');if(st&&st!==sl)add(st)}
+    if(prov==='azure'){const st=sl.replace(/^azure-/,'');if(st&&st!==sl)add(st)}
+    (aliasMap[sl]||[]).forEach(a=>{if(!slugs.has(a))add(a)});
+  };
+  rawNames.forEach(raw=>{
+    const s1=packSlug(raw);if(s1)add(s1);
+    const s2=String(raw||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    if(s2&&s2!==s1)add(s2);
+  });
+  const out=[];
+  slugs.forEach(sl=>{const key=prov+'/'+sl;if(okIconKey(key))out.push({key,prio})});
+  return out;
+}
+function matchIconPackEntry(entryPath,archiveName){
+  const p=String(entryPath||'').replace(/\\/g,'/').replace(/^\/+/,''), segs=p.split('/').filter(Boolean);
+  if(!segs.length)return [];
+  const file=segs[segs.length-1];if(!/\.svg$/i.test(file)||file.startsWith('._')||/(?:^|\/)__MACOSX\//i.test(p))return [];
+  const stem=file.replace(/\.svg$/i,''), arch=String(archiveName||'').toLowerCase();
+  let m;
+  // 1. Kubernetes official community pack or standalone K8s resource SVG (unlabeled > labeled)
+  if((m=/(?:^|\/)(?:icons\/)?svg\/(?:resources|control_plane_components|infrastructure_components)\/(unlabeled|labeled)\/([^/]+)\.svg$/i.exec(p))){
+    return emitPackKeys('k8s',[m[2]],m[1].toLowerCase()==='unlabeled'?30:20);
+  }
+  if(segs.length>=2&&/^(?:k8s|kubernetes)$/i.test(segs[segs.length-2]))return emitPackKeys('k8s',[stem],/\/labeled\//i.test(p)?18:25);
+  if((m=/^k8s[-_](.+)$/i.exec(stem)))return emitPackKeys('k8s',[m[1]],25);
+  if(K8S_NAMES.has(stem.toLowerCase())&&(segs.length===1||/(?:^|[^a-z])(?:k8s|kubernetes)(?:[^a-z]|$)/i.test(arch+'/'+p))){
+    return emitPackKeys('k8s',[stem],/\/labeled\//i.test(p)?20:28);
+  }
+  // 2. Google Cloud official Core (prio 32/30) > Category (prio 22/20) > Legacy (prio 10)
+  const stripGcp=s=>String(s||'').replace(/-(?:512|256|128|64|48|32|24)(?:px)?(?:-(?:color|mono|dark|light|rgb|cmyk))*$/i,'');
+  if((m=/(?:^|\/)Unique Icons\/([^/]+)\/SVG\/([^/]+)\.svg$/i.exec(p))){
+    const prio=/-mono(?:-|$)/i.test(m[2])?30:32;
+    return emitPackKeys('gcp',[m[1],stripGcp(m[2])],prio);
+  }
+  if((m=/(?:^|\/)Category Icons\/([^/]+)\/SVG\/([^/]+)\.svg$/i.exec(p))){
+    const prio=/-mono(?:-|$)/i.test(m[2])?20:22;
+    return emitPackKeys('gcp',[m[1],stripGcp(m[2])],prio);
+  }
+  if((m=/^([A-Za-z0-9_-]+)-(?:512|256|128|64)-(color|mono)(?:-(?:rgb|cmyk|dark|light))*\.svg$/i.exec(file))){
+    const base=/category/i.test(p+'/'+arch)?20:30;
+    return emitPackKeys('gcp',[m[1]],base+(m[2].toLowerCase()==='color'?2:0));
+  }
+  if(segs.length>=2&&segs[segs.length-2].toLowerCase()===stem.toLowerCase()&&!/^(?:gcp|aws|azure|k8s)$/i.test(stem)){
+    return emitPackKeys('gcp',[stem],10);
+  }
+  if(segs.length>=2&&/^(?:gcp|google-cloud)$/i.test(segs[segs.length-2]))return emitPackKeys('gcp',[stem],25);
+  if((m=/^gcp[-_](.+)$/i.exec(stem)))return emitPackKeys('gcp',[m[1]],25);
+  // 3. AWS Architecture Icons (Arch_<Service>_64|48|32|16.svg, Res_..., Arch-Group-Icons)
+  const awsSizePrio=sz=>sz==='64'?26:sz==='48'?25:sz==='32'?24:sz==='16'?23:24;
+  if((m=/^Arch-Category_(.+?)(?:_(16|32|48|64))?(?:_(Dark|Light))?\.svg$/i.exec(file))){
+    return emitPackKeys('aws',[m[1]],15-(m[3]&&m[3].toLowerCase()==='dark'?4:0));
+  }
+  if((m=/^Arch_(.+?)(?:_(16|32|48|64))?(?:_(Dark|Light))?\.svg$/i.exec(file))){
+    return emitPackKeys('aws',[m[1]],awsSizePrio(m[2])-(m[3]&&m[3].toLowerCase()==='dark'?5:0));
+  }
+  if((m=/^Res_(.+?)(?:_(16|32|48|64))?(?:_(Dark|Light))?\.svg$/i.exec(file))){
+    const base=19-(m[3]&&m[3].toLowerCase()==='dark'?5:0), parts=m[1].split('_').filter(Boolean);
+    const out=emitPackKeys('aws',[m[1]],base);
+    if(parts.length>=2)out.push(...emitPackKeys('aws',[parts.slice(1).join('-')],base-1));
+    return out;
+  }
+  if(/(?:^|\/)(?:Arch-Group-Icons|Architecture-Group-Icons)/i.test(p)){
+    const dark=/_Dark$/i.test(stem), clean=stem.replace(/(?:_(?:16|32|48|64))?(?:_(?:Dark|Light))?$/i,'');
+    return emitPackKeys('aws',[clean],dark?17:22);
+  }
+  if(segs.length>=2&&/^aws$/i.test(segs[segs.length-2]))return emitPackKeys('aws',[stem],25);
+  if((m=/^aws[-_](.+)$/i.exec(stem)))return emitPackKeys('aws',[m[1]],25);
+  // 4. Azure Architecture Icons (10023-icon-service-<Name>.svg or icon-service-<Name>.svg)
+  if((m=/^(?:\d+-)?icon-(service|menu|general|custom)-(.+)\.svg$/i.exec(file))){
+    return emitPackKeys('azure',[m[2]],m[1].toLowerCase()==='service'?25:20);
+  }
+  if((m=/^(?:\d+-)?icon-(.+)\.svg$/i.exec(file))){
+    return emitPackKeys('azure',[m[1]],19);
+  }
+  if(segs.length>=2&&/^azure$/i.test(segs[segs.length-2]))return emitPackKeys('azure',[stem],25);
+  if((m=/^azure[-_](.+)$/i.exec(stem)))return emitPackKeys('azure',[m[1]],25);
+  // 5. Archive-name hint or generic <provider>/<name>.svg folder layout
+  if(/(?:gcp|google[-_]?cloud|legacy)/i.test(arch))return emitPackKeys('gcp',[stripGcp(stem)],10);
+  if(/(?:aws|asset[-_]?package)/i.test(arch))return emitPackKeys('aws',[stem.replace(/(?:_(?:16|32|48|64))?(?:_(?:Dark|Light))?$/i,'')],18);
+  if(/azure/i.test(arch))return emitPackKeys('azure',[stem.replace(/^\d+-/,'')],18);
+  if(segs.length>=2){
+    const prov=packSlug(segs[segs.length-2]), nm=packSlug(stem);
+    if(prov&&nm&&prov!==nm&&okIconKey(prov+'/'+nm))return [{key:prov+'/'+nm,prio:15}];
+  }
+  if(segs.length===1){const nm=packSlug(stem);if(nm&&okIconKey('custom/'+nm))return [{key:'custom/'+nm,prio:10}]}
+  return [];
+}
+function cleanPackSvg(raw){
+  if(typeof raw!=='string')return null;
+  let s=raw.replace(/^\uFEFF/,'').trim();
+  if(!s||/<!DOCTYPE[^>]*\[/i.test(s)||/<!ENTITY\b/i.test(s))return null;
+  for(let changed=true;changed;){
+    changed=false;
+    const next=s.replace(/^\s*(?:<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\b[^[>]*>)\s*/i,'');
+    if(next!==s){s=next;changed=true}
+  }
+  return isSvgIcon(s)?s:null;
+}
+async function inflateRawBounded(comp,maxEntry,maxRemain){
+  if(typeof DecompressionStream!=='function')throw [T('ipNoDeflate')];
+  const ds=new DecompressionStream('deflate-raw');
+  const writer=ds.writable.getWriter();
+  writer.write(comp).then(()=>writer.close()).catch(()=>{});
+  const reader=ds.readable.getReader();
+  const chunks=[];let len=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      len+=value.byteLength;
+      if(len>maxEntry||len>maxRemain){reader.cancel().catch(()=>{});writer.abort().catch(()=>{});throw [T('ipZipTooLarge')]}
+      chunks.push(value);
+    }
+  }catch(e){
+    reader.cancel().catch(()=>{});
+    writer.abort().catch(()=>{});
+    if(Array.isArray(e))throw e;
+    throw [T('ipBadZip',e&&e.message||String(e))];
+  }
+  const out=new Uint8Array(len);let off=0;
+  for(const c of chunks){out.set(c,off);off+=c.byteLength}
+  return out;
+}
+async function readZipSvgs(bytes){
+  if(bytes.byteLength>ZIP_MAX_ARCHIVE_BYTES)throw [T('ipZipTooLarge')];
+  if(bytes.byteLength<22)throw [T('ipBadZip','too short')];
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength), dec=new TextDecoder('utf-8');
+  const minPos=Math.max(0,bytes.byteLength-22-65535);
+  let eocd=-1, fallback=-1;
+  for(let pos=bytes.byteLength-22;pos>=minPos;pos--){
+    if(dv.getUint32(pos,true)!==0x06054b50)continue;
+    const cLen=dv.getUint16(pos+20,true);
+    if(pos+22+cLen===bytes.byteLength){eocd=pos;break}
+    if(fallback<0&&pos+22+cLen<=bytes.byteLength)fallback=pos;
+  }
+  if(eocd<0)eocd=fallback;
+  if(eocd<0)throw [T('ipBadZip','missing EOCD')];
+  const cdEntries=dv.getUint16(eocd+10,true), cdSize=dv.getUint32(eocd+12,true), cdOffset=dv.getUint32(eocd+16,true);
+  if(cdOffset===0xffffffff||cdSize===0xffffffff||cdEntries>ZIP_MAX_CD_ENTRIES)throw [T('ipZipTooLarge')];
+  if(cdOffset+cdSize>eocd)throw [T('ipBadZip','corrupt central directory')];
+  const out=[];let p=cdOffset, totalBytes=0;
+  const cdEnd=cdOffset+cdSize;
+  while(p+46<=cdEnd){
+    if(dv.getUint32(p,true)!==0x02014b50)throw [T('ipBadZip','invalid central directory signature')];
+    const flags=dv.getUint16(p+8,true), method=dv.getUint16(p+10,true);
+    const compSize=dv.getUint32(p+20,true), uncompSize=dv.getUint32(p+24,true);
+    const nameLen=dv.getUint16(p+28,true), extraLen=dv.getUint16(p+30,true), commentLen=dv.getUint16(p+32,true);
+    const localOffset=dv.getUint32(p+42,true);
+    const nextP=p+46+nameLen+extraLen+commentLen;
+    if(nextP>cdEnd)throw [T('ipBadZip','truncated central directory entry')];
+    const rawName=dec.decode(bytes.subarray(p+46,p+46+nameLen)).replace(/\\/g,'/');
+    p=nextP;
+    if((flags&1)!==0||rawName.endsWith('/')||/(?:^|\/)__MACOSX\//i.test(rawName))continue;
+    const base=rawName.split('/').pop()||'';
+    if(base.startsWith('._')||!/\.svg$/i.test(base))continue;
+    if((uncompSize!==0xffffffff&&uncompSize>ZIP_MAX_ENTRY_BYTES)||compSize>ZIP_MAX_ARCHIVE_BYTES)throw [T('ipZipTooLarge')];
+    if(out.length>=ZIP_MAX_SVG_FILES)throw [T('ipZipTooLarge')];
+    if(localOffset+30>bytes.byteLength||dv.getUint32(localOffset,true)!==0x04034b50)throw [T('ipBadZip','invalid local header')];
+    const lfNameLen=dv.getUint16(localOffset+26,true), lfExtraLen=dv.getUint16(localOffset+28,true);
+    const dataStart=localOffset+30+lfNameLen+lfExtraLen, dataEnd=dataStart+compSize;
+    if(dataEnd>bytes.byteLength)throw [T('ipBadZip','truncated entry payload')];
+    let rawBytes;
+    if(method===0){
+      if(compSize>ZIP_MAX_ENTRY_BYTES||totalBytes+compSize>ZIP_MAX_TOTAL_BYTES)throw [T('ipZipTooLarge')];
+      rawBytes=bytes.subarray(dataStart,dataEnd);
+    }else if(method===8){
+      rawBytes=await inflateRawBounded(bytes.subarray(dataStart,dataEnd),ZIP_MAX_ENTRY_BYTES,ZIP_MAX_TOTAL_BYTES-totalBytes);
+    }else continue;
+    totalBytes+=rawBytes.byteLength;
+    const svg=cleanPackSvg(dec.decode(rawBytes));
+    if(svg)out.push({path:rawName,svg});
+  }
+  return out;
+}
+const ICON_DB_NAME='pjpd-icon-pack', ICON_DB_STORE='packs', ICON_DB_KEY='v1';
+function openIconDb(){
+  return new Promise((res,rej)=>{
+    if(typeof indexedDB==='undefined'||!indexedDB){rej(new Error('no indexedDB'));return}
+    let req;try{req=indexedDB.open(ICON_DB_NAME,1)}catch(e){rej(e);return}
+    req.onupgradeneeded=()=>{try{req.result.createObjectStore(ICON_DB_STORE)}catch(e){}};
+    req.onsuccess=()=>res(req.result);
+    req.onerror=()=>rej(req.error||new Error('idb open error'));
+    req.onblocked=()=>rej(new Error('idb blocked'));
+  });
+}
+async function saveIconPackDb(){
+  let db;
+  try{
+    db=await openIconDb();
+    const payload=[...ICON_PACK.entries()];
+    await new Promise((res,rej)=>{
+      const tx=db.transaction(ICON_DB_STORE,'readwrite');
+      if(payload.length)tx.objectStore(ICON_DB_STORE).put(payload,ICON_DB_KEY);
+      else tx.objectStore(ICON_DB_STORE).delete(ICON_DB_KEY);
+      tx.oncomplete=()=>res();
+      tx.onerror=()=>rej(tx.error);
+    });
+  }catch(e){}finally{if(db)try{db.close()}catch(e){}}
+}
+async function restoreIconPackDb(){
+  let db;
+  try{
+    db=await openIconDb();
+    const rows=await new Promise((res,rej)=>{
+      const tx=db.transaction(ICON_DB_STORE,'readonly');
+      const req=tx.objectStore(ICON_DB_STORE).get(ICON_DB_KEY);
+      req.onsuccess=()=>res(req.result);
+      req.onerror=()=>rej(req.error);
+    });
+    if(!Array.isArray(rows)||!rows.length)return;
+    let added=0;
+    rows.forEach(item=>{
+      if(!Array.isArray(item)||item.length!==2)return;
+      const [k,v]=item;
+      if(!okIconKey(k)||!v||typeof v!=='object'||!okIcon(v.svg))return;
+      const cur=ICON_PACK.get(k), prio=isNum(v.prio)?v.prio:10;
+      if(!cur||prio>=cur.prio){ICON_PACK.set(k,{svg:v.svg,prio});added++}
+    });
+    if(added){packRev++;updateIconPackUi();render()}
+  }catch(e){}finally{if(db)try{db.close()}catch(e){}}
+}
+function diagramIconKeyStats(){
+  if(!S)return {hit:0,all:0};
+  const keys=new Set();
+  Object.values(KINDS||{}).forEach(k=>{if(k&&k.iconKey)keys.add(k.iconKey)});
+  Object.values(GROUP_KINDS||{}).forEach(k=>{if(k&&k.iconKey)keys.add(k.iconKey)});
+  (S.nodes||[]).forEach(n=>{if(n&&n.iconKey)keys.add(n.iconKey)});
+  let hit=0;keys.forEach(k=>{if(ICON_PACK.has(k))hit++});
+  return {hit,all:keys.size};
+}
+function updateIconPackUi(){
+  const btn=document.getElementById('bIcons');
+  if(!btn)return;
+  const total=ICON_PACK.size;
+  const btnText=total?T('bIconsCount',total):T('bIcons');
+  btn.classList.toggle('on',total>0);
+  if(btn.textContent!==btnText){btn.textContent=btnText;if(typeof layoutToolbar==='function')layoutToolbar()}
+  document.getElementById('ipTitle').textContent=T('ipTitle');
+  document.getElementById('ipPickBtn').textContent=T('ipPickBtn');
+  const clr=document.getElementById('ipClearBtn');
+  clr.textContent=T('ipClearBtn');clr.disabled=total===0;
+  document.getElementById('ipClose').textContent=T('modalClose');
+  document.getElementById('ipGuide').innerHTML=T('ipGuideHtml');
+  const stEl=document.getElementById('ipStatus');
+  if(!total){
+    const {all}=diagramIconKeyStats();
+    stEl.textContent=T('ipEmpty')+(all?' '+T('ipMatched',0,all):'');
+  }else{
+    const counts=new Map();
+    ICON_PACK.forEach((_v,k)=>{const prov=k.split('/')[0];counts.set(prov,(counts.get(prov)||0)+1)});
+    const byProv=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([p,n])=>`${p}: ${n}`).join(', ');
+    const {hit,all}=diagramIconKeyStats();
+    stEl.textContent=T('ipLoaded',total,byProv)+' — '+T('ipMatched',hit,all);
+  }
+}
+function openIconModal(){updateIconPackUi();iconModal.style.display='flex';document.getElementById('ipPickBtn').focus()}
+function closeIconModal(){iconModal.style.display='none'}
+async function loadIconPackFiles(fileList){
+  const files=Array.from(fileList||[]);
+  if(!files.length)return;
+  const staged=[];
+  try{
+    for(const f of files){
+      const name=String(f.name||'');
+      if(/\.svg$/i.test(name)||f.type==='image/svg+xml'){
+        if(f.size>ZIP_MAX_ENTRY_BYTES)throw [T('ipZipTooLarge')];
+        const svg=cleanPackSvg(await f.text());
+        if(svg)matchIconPackEntry(name,name).forEach(m=>staged.push({...m,svg}));
+      }else{
+        if(f.size>ZIP_MAX_ARCHIVE_BYTES)throw [T('ipZipTooLarge')];
+        const entries=await readZipSvgs(new Uint8Array(await f.arrayBuffer()));
+        entries.forEach(e=>matchIconPackEntry(e.path,name).forEach(m=>staged.push({...m,svg:e.svg})));
+      }
+    }
+  }catch(e){showError(T('ipLoadFail')+errList(e));return}
+  if(staged.length){
+    staged.forEach(({key,prio,svg})=>{
+      const cur=ICON_PACK.get(key);
+      if(!cur||prio>=cur.prio)ICON_PACK.set(key,{svg,prio});
+    });
+    packRev++;
+    saveIconPackDb();
+  }
+  updateIconPackUi();
+  render();
+  if(imgModal.style.display==='flex')openImage();
+  if(modal.style.display==='flex'&&mMode==='json'&&mEmbedIcons.checked)mText.value=JSON.stringify(exportData({embedPackIcons:true}),null,1);
+}
+async function clearIconPack(){
+  ICON_PACK.clear();
+  packRev++;
+  saveIconPackDb();
+  updateIconPackUi();
+  render();
+  if(imgModal.style.display==='flex')openImage();
+  if(modal.style.display==='flex'&&mMode==='json')mText.value=JSON.stringify(exportData({embedPackIcons:mEmbedIcons.checked}),null,1);
+}
+document.getElementById('bIcons').onclick=openIconModal;
+document.getElementById('ipPickBtn').onclick=()=>{ipFile.value='';ipFile.click()};
+ipFile.addEventListener('change',()=>{if(ipFile.files&&ipFile.files.length)iconPackLoad=loadIconPackFiles(ipFile.files)});
+document.getElementById('ipClearBtn').onclick=()=>{iconPackLoad=clearIconPack()};
+document.getElementById('ipClose').onclick=closeIconModal;
+iconModal.addEventListener('click',e=>{if(e.target===iconModal)closeIconModal()});
 
 document.getElementById('bAdd').onclick=()=>{const c=center();addNode(c.x,c.y)};
 function addGroup(x,y){push();const g={id:newId('g'),label:T('newGroup'),x:Math.round(x-200),y:Math.round(y-80),w:400,h:160,note:''};S.groups.push(g);sel={t:'g',id:g.id};renderAll()}
@@ -4280,7 +4787,7 @@ function renderLegend(){
   bLegend.classList.toggle('on',on);bLegend.setAttribute('aria-pressed',String(on));
   legendBox.hidden=!items.length;
   if(!items.length){legendKey='';return}
-  const p=legendPal(), key=JSON.stringify([items.map(it=>[it.t,it.k,it.name,it.color||'']),p,LANG]);
+  const p=legendPal(), key=JSON.stringify([items.map(it=>[it.t,it.k,it.name,it.color||'']),p,LANG,packRev]);
   if(key===legendKey&&legendKinds&&legendKinds[0]===KINDS&&legendKinds[1]===EDGE_KINDS&&legendKinds[2]===GROUP_KINDS)return;
   legendKey=key;legendKinds=[KINDS,EDGE_KINDS,GROUP_KINDS];
   document.getElementById('legendTitle').textContent=T('legendTitle');
@@ -5324,7 +5831,7 @@ document.addEventListener('keydown',ev=>{
   // A node description closes before anything else and keeps the selection (the next Esc clears it as before). The text
   // of a step stays: ✕ and the step bar's Text button close it.
   if(!used&&(detailFor!=null||detailPinned&&!stepTextOn())&&!detailPanel.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
-    &&![modal,imgModal,layerModal].some(m=>m.style.display==='flex')){closeDetail();used=true}
+    &&![modal,imgModal,layerModal,iconModal].some(m=>m.style.display==='flex')){closeDetail();used=true}
   if(used){ev.preventDefault();ev.stopPropagation()}
 },true);
 document.addEventListener('pointerdown',ev=>{
@@ -5337,6 +5844,7 @@ loadLayerView();
 applyChromeLang();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{render();renderDetail()});
 renderAll();requestAnimationFrame(fit);
+if(!/^#(?:pjpd|pjp|arch)-export(;|$)/.test(decodeURIComponent(location.hash)))restoreIconPackDb();
 // Resolves once a #load= / #file= / #gh= fragment present at startup has been handled (tests await it).
 let hashLoad=openFromHash();
 </script>

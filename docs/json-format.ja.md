@@ -11,6 +11,9 @@ English: [json-format.md](json-format.md)
 - `webapp-layer-pos.json` — レイヤー「非同期の処理」だけを見るときの置き場所を持つ図 (`layerPos`)
 - `network-site.json` — 拠点のネットワークを木の形に並べた図 (`layout: "tree"`・`roots`)。VLAN をグループで、物理の配線と VPN で届く先をレイヤーで分けている
 - `aws-iam.json` — 架空の AWS アカウントの図。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループで (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類とレイヤーで描き、IAM のポリシーをコードの説明に持たせ、AssumeRole から S3 の読み取りまでを手順で辿る
+- `gcp-vaultwarden.json` — Google Cloud 上で Vaultwarden を self-host 運用する架空の 2D 密集構成図 (`layout: "keep"`)。プロジェクト › リージョン › VPC の入れ子境界、月額コスト札と内訳表 (HTML の説明)、手順、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
+- `matrix-gcp.json` — Google Cloud 上の架空の Matrix (Tuwunel) チャット基盤の 2D 密集構成図。OIDC 認証・モバイル Push 通知経路・IAP SSH・月額コスト目安、自作の MIT SVG アイコンと `gcp/*` の `iconKey` を持つ
+- `k8s-platform.json` — 架空の Kubernetes アプリ基盤 (`Cluster › Namespace / Control Plane`) の 2D 密集構成図。Ingress・API + HPA・非同期 Worker + CronJob・PostgreSQL StatefulSet + PVC・最小権限 RBAC・Default-Deny NetworkPolicy・YAML マニフェスト (`code` の説明)・自作の MIT SVG アイコンと `k8s/*` の `iconKey` を持つ
 
 エディタの **「見本を選ぶ」** には、これらが全部並ぶ。ページに入っているのは `webapp.json` だけで、ほかは選んだときに GitHub から読む ([README](../README.ja.md#見本))。
 
@@ -205,7 +208,8 @@ AWS のアカウントがリージョンを、リージョンが VPC を、VPC �
 | `note` | メモ (意図・理由など)。 |
 | `detail` | 説明。箱を押したときに図の右の欄に開く ([説明](#説明-detail))。空または省略は説明なし。 |
 | `detailFormat` | `detail` の出し方: `"text"` (既定)・`"html"`・`"code"` のどれか。 |
-| `icon` | 箱の左に出すアイコン。SVG のマークアップか `data:image/…` の URI ([アイコン](#アイコン-icon))。省略時は種類のアイコン。 |
+| `icon` | 箱の左に出すアイコン。SVG のマークアップか `data:image/…` の URI ([アイコンと公式アイコンパック](#アイコンと公式アイコンパック-icon-iconkey))。省略時は種類のアイコン。 |
+| `iconKey` | 任意。ローカル読込した公式アイコンパックと照合する識別キー `"<provider>/<name>"` (`"gcp/cloud-run"`・`"k8s/ing"` など)。未読込・未一致時は `icon` や種類のアイコンにフォールバックする ([アイコンと公式アイコンパック](#アイコンと公式アイコンパック-icon-iconkey))。 |
 | `badges` | 箱の下端に並べる色つきの小さな札。文字列か `{ "text", "color" }` の配列 ([札](#札-badges))。 |
 
 ## エッジ (`edges`)
@@ -315,7 +319,8 @@ AWS のアカウントがリージョンを、リージョンが VPC を、VPC �
 | `fill` | 枠の中の塗り (既定はグループの塗り)。 |
 | `fillDark` | 暗い表示での `fill` (既定は暗い表示のグループの塗り。明るい `fill` がまぶしくならないように)。 |
 | `line` | `"solid"`・`"dashed"` (既定。種類の無いグループと同じ)・`"dotted"`。 |
-| `icon` | 左上、題の左に出すアイコン。SVG のマークアップか `data:image/…` の URI で、箱のアイコンと同じく画像としてだけ描く ([アイコン](#アイコン-icon))。 |
+| `icon` | 左上、題の左に出すアイコン。SVG のマークアップか `data:image/…` の URI で、箱のアイコンと同じく画像としてだけ描く ([アイコンと公式アイコンパック](#アイコンと公式アイコンパック-icon-iconkey))。 |
+| `iconKey` | 任意。ローカル読込した公式アイコンパックと照合する識別キー `"<provider>/<name>"` (`"gcp/vpc"`・`"k8s/ns"` など)。未読込・未一致時は `icon` にフォールバックする ([アイコンと公式アイコンパック](#アイコンと公式アイコンパック-icon-iconkey))。 |
 
 - **エディタで**
   - グループの横の欄で種類を選べる (なしも選べる)。
@@ -419,32 +424,49 @@ AWS のアカウントがリージョンを、リージョンが VPC を、VPC �
   - 箱の横の欄で、札を `,` か `、` で区切った 1 行で書ける。前からある札は色を残し、新しい札は既定の色になる。
   - 「JSON を出す」「画像を出す」「変更点を出す」も札を残す・描く・書く。
 
-## アイコン (`icon`)
+## アイコンと公式アイコンパック (`icon`, `iconKey`)
 
-`icon` で、箱の左に小さな絵を出す。`kinds` の種類に付ける (その種類の箱はみな出す) か、箱に付ける (種類のものより先に効く)。
+`icon` で、箱の左（`groupKinds` ではグループ枠の左上）に小さな絵を出す。`kinds` の種類に付ける（その種類の箱はみな出す）、`groupKinds` に付ける、または箱に直接付ける（種類のものより先に効く）。さらに `nodes[]`・`kinds`・`groupKinds` には任意の識別キー `iconKey` を持たせることができ、見る人が手元のブラウザで読み込んだ公式アイコンパックに一致すればそのアイコンへ自動で差し替わる。
 
 ```json
 "kinds": {
-  "store": { "name": "保管", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
+  "store": { "name": "保管", "color": "#fbf3dc", "iconKey": "gcp/cloud-storage",
+    "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
 },
 "nodes": [
+  { "id": "api", "label": "Cloud Run", "kind": "service", "iconKey": "gcp/cloud-run",
+    "icon": "<svg viewBox=\"0 0 16 16\"><polygon points=\"3,2.5 13.5,8 3,13.5 5.5,8\" fill=\"#2563eb\"/></svg>" },
   { "id": "role", "label": "app-role", "kind": "service", "icon": "data:image/png;base64,iVBORw0KGgo…" }
 ]
 ```
 
-- **値**
-  - `<svg` で始まり (前に XML 宣言とコメントがあってもよい) `</svg>` で終わる SVG のマークアップ。
+- **`icon` の値**
+  - `<svg` で始まり（前に XML 宣言とコメントがあってもよい）`</svg>` で終わる SVG のマークアップ。
   - または画像の `data:` の URI: `data:image/svg+xml`・`png`・`jpeg`・`gif`・`webp`。
-  - ほかは誤りで、ほかのサイトの URL や相対パスも使えない: エディタはアイコンをどこからも読みに行かない。
+  - ほかは誤りで、ほかのサイトの URL や相対パスも使えない: エディタはアイコンをネットワーク越しにどこからも読みに行かない。
+- **`iconKey` の値とフォールバック順**
+  - `"<provider>/<name>"` の形の空でない文字列（`^[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9._-]{0,95}$`。例: `"gcp/cloud-run"`・`"gcp/vpc"`・`"aws/ec2"`・`"azure/aks"`・`"k8s/ing"`・`"k8s/deploy"`）。
+  - 箱では (1) `node.iconKey` に一致する読込済みパックのアイコン、(2) `node.iconKey` が無いときの `node.icon`、(3) `kind.iconKey` に一致する読込済みパックのアイコン、(4) `node.iconKey` が未一致のときの `node.icon`、(5) `kind.icon` の順で決まる。境界の種類では `groupKind.iconKey` のパック一致 → `groupKind.icon` の順になる。
+  - アイコンパック未読込時（またはキーが未一致のとき）は、既存の `icon` で今までとまったく同じに描くため、既存図の見た目・保存済み編集の基準・書き出し画像の画素を変えない。
+- **公式アイコンパックのブラウザ内ローカル読込（`.zip` / `.svg`）**
+  - ツールバーの **「アイコンパック」**（または画面への `.zip` / `.svg` ドラッグ＆ドロップ）から、手元にダウンロードした公式アイコンパックを読み込める。複数ファイルの順番追加（マージ）と **「クリア」** に対応する。
+  - 展開は内蔵の Stored / Deflate ZIP リーダー（`DecompressionStream('deflate-raw')`、1 エントリおよび合計展開サイズの上限ガード付き。`__MACOSX/`・`._*`・非 `.svg` は無視し、内部サブセット付き `DOCTYPE` や `ENTITY` を持つ SVG は拒否）により 100% ブラウザ内で完結し、外部通信は一切発生しない。
+  - ファイル名の正規化マッチャーは以下の公式配布構成に対応する:
+    - **Google Cloud (`gcp/*`)**: Core（`Unique Icons/<Service>/SVG/*-color-rgb.svg`）・Category（`Category Icons/<Category>/SVG/*`）・Legacy（`<service>/<service>.svg`）の各 ZIP を、読込順に関わらず **Core > Category > Legacy** の優先順位で統合（`gcp/vpc`・`gcp/iam`・`gcp/iap`・`gcp/cloud-kms`・`gcp/gcs`・`gcp/gce`・`gcp/gke` などの別名にも対応）。
+    - **AWS (`aws/*`)**: `Arch_<Service>_64|48|32|16.svg`・`Res_…`・`Arch-Group-Icons/*`（大きいサイズ・ライト配色を優先し、`aws/ec2`・`aws/s3`・`aws/rds`・`aws/vpc`・`aws/alb`・`aws/iam`・`aws/kms` などの別名に対応）。
+    - **Azure (`azure/*`)**: `<番号>-icon-service-<Name>.svg`・`icon-service-<Name>.svg`（`azure/aks`・`azure/vm`・`azure/vnet`・`azure/key-vault`・`azure/entra-id` などの別名に対応）。
+    - **Kubernetes (`k8s/*`)**: `kubernetes/community` の ZIP（`icons/svg/(resources|control_plane_components|infrastructure_components)/(unlabeled|labeled)/<name>.svg`、`unlabeled` 優先）および単体 `.svg`（`ing`, `svc`, `deploy`, `pod`, `sts`, `ds`, `cm`, `secret`, `pvc`, `hpa`, `sa`, `rb`, `netpol`, `ns`, `node`, `api`, `etcd`, `sched`, `c-m`, `k-proxy`, `cronjob` など）。
+    - **汎用フォルダ**: 任意の `.zip` 内の `<provider>/<name>.svg`。
 - **描き方**
-  - アイコンは画像 (`<image href="data:…">`) としてだけ描き、マークアップをエディタのページに入れない。
-  - 画像なので、スクリプトは動かず、外から何も読まない (SVG のアイコンが指すほかの画像・フォント・スタイルシートも取りに行かない)。
-  - 箱の左に縦のまん中で最大 28px (低い箱では小さく) で描き、文字・札・📄 💬 の印はその右へ寄る。
+  - 内蔵の `icon` もパックから抽出した SVG もすべて `okIcon()` を通し、画像（`<image href="data:…">`）としてだけ描く。マークアップをエディタのページに直接入れることはない。
+  - 画像なので、スクリプトは動かず、外から何も読まない（SVG のアイコンが指すほかの画像・フォント・スタイルシートも取りに行かない）。
+  - 箱の左に縦のまん中で最大 28px（低い箱では小さく）で描き、文字・札・📄 💬 の印はその右へ寄る。
   - `xmlns` の無い SVG には足してから、画像として描く。
-- **編集と書き出し**
-  - アイコンは JSON に書く (エディタでは編集しない)。
-  - 「JSON を出す」は残し、「画像を出す」は描き (PNG も)、「変更点を出す」は箱のアイコンを足した・外した・変えたことを書く。
-  - エディタも見本も、どの会社のアイコンも持たない。使ってよい条件のアイコンを使うか、自分で描く。
+- **編集と書き出し（再配布防止設計）**
+  - **「画像を出す」(SVG / PNG)** は、画面に表示中のアイコン（適用中のパックアイコンを含む）で書き出す。
+  - **「JSON を出す」** は、意図せず他社公式アイコンの SVG を再配布しないよう、**既定では `iconKey` と元の自作 `icon` のみ**をそのまま出力する。「JSON を出す」窓の **「適用中のパックアイコンを JSON に埋め込む」** にチェックを入れたときだけ、一致したパックアイコンを `data:image/svg+xml;base64,…` として `icon` に書き出す（手元共有・オフライン保存用）。
+  - **「変更点を出す」** は、箱の `icon` および `iconKey` の追加・変更・削除を書く。
+  - エディタも見本も第三者ベンダーのアイコンを同梱しない。見本では自作の MIT SVG を `icon` に置き、`iconKey` を併記している。
 
 ## 凡例 (`legend`)
 
@@ -602,11 +624,11 @@ AWS のアカウントがリージョンを、リージョンが VPC を、VPC �
 ```json
 "kinds": {
   "svc": { "name": "サービス", "color": "#e0eaff", "dark": "#1e3157" },
-  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
+  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "iconKey": "gcp/cloud-storage", "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
 }
 ```
 
-`kinds` 省略時の既定 8 種: `actor`・`entry`・`service`・`job`・`db` (`round: true`)・`ai`・`unused`・`ext`。種類の `icon` は、その種類の箱にみな出る ([アイコン](#アイコン-icon))。
+`kinds` 省略時の既定 8 種: `actor`・`entry`・`service`・`job`・`db` (`round: true`)・`ai`・`unused`・`ext`。種類の `icon` / `iconKey` は、箱の側で上書きしない限りその種類の箱にみな効く ([アイコンと公式アイコンパック](#アイコンと公式アイコンパック-icon-iconkey))。
 
 ## 書き出し枠 (`frame`) と位置揃え
 
@@ -625,7 +647,7 @@ AWS のアカウントがリージョンを、リージョンが VPC を、VPC �
 - ノードと線の `detail` が文字列で、`detailFormat` が `"text"`・`"html"`・`"code"` のどれかであること
 - `edgeKinds` がオブジェクトのオブジェクトで、色が CSS 色、`line` が `"solid"`・`"dashed"`・`"dotted"`、`width` が 0.5 〜 6、`start` / `end` が決まった印で、線の `kind` がそのキーであること
 - ノードの `badges` が、空でない文字列か、色の正しい `{ "text", "color" }` の配列であること
-- ノードと種類の `icon` が SVG のマークアップか `data:image/…` の URI であること
+- ノードと種類の `icon` が SVG のマークアップか `data:image/…` の URI であり、`iconKey` (`nodes`・`kinds`・`groupKinds`) が `"<provider>/<name>"` (`^[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9._-]{0,95}$`) の形であること
 - `legend` が `true` か `false` であること
 - `groupKinds` がオブジェクトのオブジェクトで、色が CSS 色、`line` が `"solid"`・`"dashed"`・`"dotted"`、`icon` が上と同じ形で、グループの `kind` がそのキーであること
 - グループの `parent` がほかの定義済みのグループを指し、`parent` をたどっても元のグループに戻らないこと

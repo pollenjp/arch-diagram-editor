@@ -368,6 +368,27 @@ legacy_pre+="localStorage.setItem('arch-diagram-editor:detail-test:view',JSON.st
 inject "${work}/legacy-storage.html" legacyStorage "${legacy_pre}"
 run_page legacyStorage "${work}/legacy-storage.html"
 
+# 9k. Official icon packs (.zip / .svg) and iconKey matching, priority (GCP Core > Category > Legacy, K8s unlabeled > labeled),
+#     ZIP bomb guard, Export JSON non-redistribution default vs base64 embedding, and NetLog zero external traffic check.
+iconpack_log=${work}/iconpack.netlog.json
+cp "${repo_dir}/index.html" "${work}/iconpack.html"
+inject "${work}/iconpack.html" iconPack
+run_page iconPack "${work}/iconpack.html" "?lang=ja" 1400,900 --log-net-log="${iconpack_log}"
+echo "## iconpack-netlog"
+if [[ -f ${iconpack_log} ]] && grep -qF iconpack-control.invalid "${iconpack_log}"; then
+  echo "ok - NetLog records the control request to iconpack-control.invalid"
+else
+  echo "not ok - NetLog does not record the control request to iconpack-control.invalid (${iconpack_log})"
+  failed=$((failed + 1))
+fi
+pack_leaks=$(grep -oE '[a-z0-9-]+\.probe\.invalid' "${iconpack_log}" 2>/dev/null | sort -u | tr '\n' ' ' || true)
+if [[ -f ${iconpack_log} && -z ${pack_leaks} ]]; then
+  echo "ok - No request, DNS lookup or preconnect to any *.probe.invalid host from a loaded ZIP icon pack"
+else
+  echo "not ok - A ZIP icon pack SVG reached: ${pack_leaks:-(no NetLog)}"
+  failed=$((failed + 1))
+fi
+
 # 10. Headless export CLI tests
 echo "## export"
 check() {
