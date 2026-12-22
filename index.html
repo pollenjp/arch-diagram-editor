@@ -1422,6 +1422,8 @@ function groupKindLook(k,dark){
 }
 // Whether the edge has a mark at its start (an arrow at both ends, …): auto-routing then keeps a straight run there too.
 const startMarked=e=>{const k=edgeKindOf(e);return !!k&&k.start!=='none'};
+// Whether the edge has a mark at its end (every plain edge has an arrowhead; only an edge kind with end:"none" has none).
+const endMarked=e=>{const k=edgeKindOf(e);return !k||k.end!=='none'};
 // The label of an edge on screen (and as auto-routing places it): its text, with 💬 for a note and 📄 for a description.
 // Images draw the text alone.
 const screenLabel=e=>(e.label||'')+(e.note?' 💬':'')+(hasDetail(e)?' 📄':'');
@@ -2297,12 +2299,14 @@ function routeEdges(st,sides){
   const res={pts:new Map(),polys:new Map(),items:new Map()};
   const nodeMap=new Map(nodes.map(n=>[n.id,n]));
   const valid=[];
+  const selfLoops=[];
   edges.forEach((e,idx)=>{
     const a=nodeMap.get(e.from), b=nodeMap.get(e.to);
     if(!a||!b)return;
     if(a===b){
       const pts=[{x:Math.round(a.x+a.w+18),y:Math.round(a.y+a.h*0.35)},{x:Math.round(a.x+a.w+18),y:Math.round(a.y-ARROW_RUN)},{x:Math.round(a.x+a.w*0.65),y:Math.round(a.y-ARROW_RUN)}];
       res.pts.set(e,pts);res.polys.set(e,edgePoly({pts},a,b,null));
+      selfLoops.push({e,a,pts});
       return;
     }
     valid.push({e,idx,a,b});
@@ -2408,24 +2412,100 @@ function routeEdges(st,sides){
   });
 
   const sideMargin=(n,side)=>side==='L'||side==='R'?Math.min(12,Math.floor(n.h*0.22)):Math.min(20,Math.floor(n.w*0.2));
+  const MIN_PIN_GAP=16;
+  const sideCap=(n,side)=>{
+    const isV=side==='L'||side==='R', len=isV?n.h:n.w, m=sideMargin(n,side);
+    return Math.max(1,Math.floor(Math.max(0,len-m*2)/MIN_PIN_GAP)+1);
+  };
+  const slotMarked=s=>s.end==='B'?endMarked(s.item.e):startMarked(s.item.e);
+  const sideClear=(n,side)=>{
+    const m=sideMargin(n,side);
+    for(let i=0;i<obs.length;i++){
+      const r=obs[i];
+      if(r.id===n.id)continue;
+      if(side==='L'&&(r.n.x+r.n.w<=n.x?(r.y1>n.y+m&&r.y0<n.y+n.h-m):(r.n.x<n.x&&r.n.y+r.n.h>n.y&&r.n.y<n.y+n.h))&&n.x-r.x1<ARROW_MIN)return false;
+      if(side==='R'&&(r.n.x>=n.x+n.w?(r.y1>n.y+m&&r.y0<n.y+n.h-m):(r.n.x+r.n.w>n.x+n.w&&r.n.y+r.n.h>n.y&&r.n.y<n.y+n.h))&&r.x0-(n.x+n.w)<ARROW_MIN)return false;
+      if(side==='T'&&(r.n.y+r.n.h<=n.y?(r.x1>n.x+m&&r.x0<n.x+n.w-m):(r.n.y<n.y&&r.n.x+r.n.w>n.x&&r.n.x<n.x+n.w))&&n.y-r.y1<ARROW_MIN)return false;
+      if(side==='B'&&(r.n.y>=n.y+n.h?(r.x1>n.x+m&&r.x0<n.x+n.w-m):(r.n.y+r.n.h>n.y+n.h&&r.n.x+r.n.w>n.x&&r.n.x<n.x+n.w))&&r.y0-(n.y+n.h)<ARROW_MIN)return false;
+    }
+    if(side==='T'){
+      const cx=n.x+n.w/2, cy=n.y+n.h/2;
+      for(let i=0;i<groups.length;i++){
+        const g=groups[i];
+        if(cx>g.x&&cx<g.x+g.w&&cy>g.y&&cy<g.y+g.h&&n.y-(g.y+28)<ARROW_MIN)return false;
+      }
+    }
+    return true;
+  };
+  const slotOrder=(isV,ncx,ncy)=>(u,v)=>{
+    const ucx=u.other.x+u.other.w/2, ucy=u.other.y+u.other.h/2;
+    const vcx=v.other.x+v.other.w/2, vcy=v.other.y+v.other.h/2;
+    if(isV){
+      if(ucy!==vcy)return ucy-vcy;
+      const du=Math.abs(ucx-ncx), dv=Math.abs(vcx-ncx);
+      if(du!==dv)return(ucy<ncy?1:-1)*(du-dv);
+    }else{
+      if(ucx!==vcx)return ucx-vcx;
+      const du=Math.abs(ucy-ncy), dv=Math.abs(vcy-ncy);
+      if(du!==dv)return(ucx<ncx?1:-1)*(du-dv);
+    }
+    return u.item.pairRank-v.item.pairRank||u.item.idx-v.item.idx;
+  };
+  // Spread overcrowded sides that carry markers onto clear adjacent sides (or opposite side as last resort) so pins keep
+  // at least MIN_PIN_GAP apart without resizing or moving any node.
+  const ALL_SIDES=['L','R','T','B'];
+  nodes.forEach(n=>{
+    const ncx=n.x+n.w/2, ncy=n.y+n.h/2;
+    ALL_SIDES.forEach(side=>{
+      const key=n.id+'\0'+side, list=sideSlots.get(key);
+      if(!list||!list.length)return;
+      const cap=sideCap(n,side);
+      if(list.length<=cap||!list.some(slotMarked))return;
+      const isV=side==='L'||side==='R';
+      const adjLo=isV?'T':'L', adjHi=isV?'B':'R';
+      const opp=side==='L'?'R':side==='R'?'L':side==='T'?'B':'T';
+      const movable=list.filter(s=>!(sides&&sides.has(s.item.e)));
+      if(!movable.length)return;
+      movable.sort(slotOrder(isV,ncx,ncy));
+      const freeOf=s=>sideClear(n,s)?Math.max(0,sideCap(n,s)-(sideSlots.get(n.id+'\0'+s)?.length||0)):0;
+      const centerOf=s=>isV?s.other.y+s.other.h/2:s.other.x+s.other.w/2;
+      const nMid=isV?ncy:ncx;
+      let excess=list.length-cap, lo=0, hi=movable.length-1;
+      const moved=new Set();
+      const moveTo=(slot,dst)=>{
+        moved.add(slot);
+        if(slot.end==='A')slot.item.sideA=dst;else slot.item.sideB=dst;
+        slotOf(n.id,dst).push(slot);
+      };
+      while(excess>0&&lo<=hi){
+        const cLo=freeOf(adjLo), cHi=freeOf(adjHi);
+        if(cLo>0&&cHi>0){
+          const dLo=nMid-centerOf(movable[lo]), dHi=centerOf(movable[hi])-nMid;
+          if(dLo>dHi||(dLo===dHi&&cLo>=cHi))moveTo(movable[lo++],adjLo);
+          else moveTo(movable[hi--],adjHi);
+        }else if(cLo>0){
+          moveTo(movable[lo++],adjLo);
+        }else if(cHi>0){
+          moveTo(movable[hi--],adjHi);
+        }else if(freeOf(opp)>0){
+          const aLo=Math.abs(centerOf(movable[lo])-nMid), aHi=Math.abs(centerOf(movable[hi])-nMid);
+          moveTo(aLo>=aHi?movable[lo++]:movable[hi--],opp);
+        }else break;
+        excess--;
+      }
+      if(moved.size){
+        const kept=list.filter(s=>!moved.has(s));
+        if(kept.length)sideSlots.set(key,kept);else sideSlots.delete(key);
+      }
+    });
+  });
+
   sideSlots.forEach((list,key)=>{
+    if(!list.length)return;
     const side=key.slice(key.lastIndexOf('\0')+1);
     const n=list[0].self, ncx=n.x+n.w/2, ncy=n.y+n.h/2;
     const isV=side==='L'||side==='R';
-    list.sort((u,v)=>{
-      const ucx=u.other.x+u.other.w/2, ucy=u.other.y+u.other.h/2;
-      const vcx=v.other.x+v.other.w/2, vcy=v.other.y+v.other.h/2;
-      if(isV){
-        if(ucy!==vcy)return ucy-vcy;
-        const du=Math.abs(ucx-ncx), dv=Math.abs(vcx-ncx);
-        if(du!==dv)return(ucy<ncy?1:-1)*(du-dv);
-      }else{
-        if(ucx!==vcx)return ucx-vcx;
-        const du=Math.abs(ucy-ncy), dv=Math.abs(vcy-ncy);
-        if(du!==dv)return(ucx<ncx?1:-1)*(du-dv);
-      }
-      return u.item.pairRank-v.item.pairRank||u.item.idx-v.item.idx;
-    });
+    list.sort(slotOrder(isV,ncx,ncy));
     const m=sideMargin(n,side), len=isV?n.h:n.w, start=isV?n.y:n.x;
     const usable=Math.max(0,len-m*2), cnt=list.length;
     const maxStep=isV?18:28;
@@ -2489,6 +2569,7 @@ function routeEdges(st,sides){
     // A line with a mark at its start (an edge kind with "start") keeps the same run out of the box there as at its
     // arrowhead end, so that the mark does not cover a short run that bends right away.
     item.tail=startMarked(item.e);
+    item.head=endMarked(item.e);
     item.stubA=stubOf(item.a,item.sideA,item.pinA,item.tail);
     item.runA=Math.abs(item.stubA.x-item.pinA.x)+Math.abs(item.stubA.y-item.pinA.y);
     item.stubB=stubOf(item.b,item.sideB,item.pinB,true);
@@ -2496,6 +2577,34 @@ function routeEdges(st,sides){
     // The shortest run the last bend may leave: ARROW_MIN, or where the room is short of it, the stub without an arrowhead.
     item.runMin=item.runB>=ARROW_MIN?ARROW_MIN:Math.min(item.runB,padRun(item.b,item.sideB));
     item.dist=Math.abs(item.stubA.x-item.stubB.x)+Math.abs(item.stubA.y-item.stubB.y);
+  });
+
+  // Protection zones around start/end markers (closed rectangles: LBL_HEAD along the stub, ±LBL_HEAD/2 across).
+  // Other edges pay MARK_COST to enter them so passing lines never cut across arrowheads or other end markers.
+  const markBoxOf=(pin,side,item)=>{
+    const hw=LBL_HEAD/2;
+    if(side==='L')return{x0:pin.x-LBL_HEAD,x1:pin.x,y0:pin.y-hw,y1:pin.y+hw,item};
+    if(side==='R')return{x0:pin.x,x1:pin.x+LBL_HEAD,y0:pin.y-hw,y1:pin.y+hw,item};
+    if(side==='T')return{x0:pin.x-hw,x1:pin.x+hw,y0:pin.y-LBL_HEAD,y1:pin.y,item};
+    return{x0:pin.x-hw,x1:pin.x+hw,y0:pin.y,y1:pin.y+LBL_HEAD,item};
+  };
+  const markBoxes=[];
+  valid.forEach(item=>{
+    item.selfMarks=[];
+    if(item.head){
+      const mb=markBoxOf(item.pinB,item.sideB,item);
+      markBoxes.push(mb);
+      if(item.runB<=LBL_HEAD)item.selfMarks.push(mb);
+    }
+    if(item.tail){
+      const ma=markBoxOf(item.pinA,item.sideA,item);
+      markBoxes.push(ma);
+      if(item.runA<=LBL_HEAD)item.selfMarks.push(ma);
+    }
+  });
+  selfLoops.forEach(({e,a})=>{
+    if(endMarked(e))markBoxes.push(markBoxOf({x:Math.round(a.x+a.w*0.65),y:Math.round(a.y)},'T',null));
+    if(startMarked(e))markBoxes.push(markBoxOf({x:Math.round(a.x+a.w),y:Math.round(a.y+a.h*0.35)},'R',null));
   });
 
   const xSet=new Set(), ySet=new Set();
@@ -2534,14 +2643,20 @@ function routeEdges(st,sides){
     addX(item.stubA.x);addY(item.stubA.y);addX(item.stubB.x);addY(item.stubB.y);
     mustX.add(item.stubA.x);mustY.add(item.stubA.y);mustX.add(item.stubB.x);mustY.add(item.stubB.y);
   });
-  // Lanes for the shortest run to an arrowhead, so that the last bend can still pick it (see item.goals). They join the
-  // grid after the pruning, so that they neither push other lanes out nor get pushed out.
+  // Lanes for the shortest run to an arrowhead (or start mark), so that the last/first bend or a passing edge can use a
+  // lane clear of the marker. They join the grid after the pruning, so that they neither push other lanes out nor get pushed out.
   const headX=new Set(), headY=new Set();
-  valid.forEach(item=>{
-    if(item.runB<=ARROW_MIN)return;
-    const s=item.sideB, n=item.b;
+  const addHeadLane=(n,s)=>{
     if(s==='L')headX.add(Math.round(n.x-ARROW_MIN));else if(s==='R')headX.add(Math.round(n.x+n.w+ARROW_MIN));
     else if(s==='T')headY.add(Math.round(n.y-ARROW_MIN));else headY.add(Math.round(n.y+n.h+ARROW_MIN));
+  };
+  valid.forEach(item=>{
+    if(item.runB>ARROW_MIN)addHeadLane(item.b,item.sideB);
+    if(item.tail&&item.runA>ARROW_MIN)addHeadLane(item.a,item.sideA);
+  });
+  selfLoops.forEach(({e,a})=>{
+    if(endMarked(e))addHeadLane(a,'T');
+    if(startMarked(e))addHeadLane(a,'R');
   });
   const pruneCoords=(set,must,limit)=>{
     const arr=[...set].sort((a,b)=>a-b);
@@ -2559,6 +2674,7 @@ function routeEdges(st,sides){
   const xIdx=new Map(xs.map((v,i)=>[v,i])), yIdx=new Map(ys.map((v,i)=>[v,i]));
 
   const hBlocked=new Uint8Array(ny*Math.max(1,nx-1)), vBlocked=new Uint8Array(Math.max(1,ny-1)*nx);
+  const hMark=new Uint16Array(ny*Math.max(1,nx-1)), vMark=new Uint16Array(Math.max(1,ny-1)*nx);
   const SOFT_SPAN=24;
   const hSoft=new Float32Array(ny*Math.max(1,nx-1)), vSoft=new Float32Array(Math.max(1,ny-1)*nx);
   for(let iy=0;iy<ny;iy++){
@@ -2569,6 +2685,12 @@ function routeEdges(st,sides){
         const r=obs[k];
         if(y>r.y0&&y<r.y1&&x1>r.x0&&x0<r.x1){hBlocked[hi]=1;break}
       }
+      let mc=0;
+      for(let k=0;k<markBoxes.length;k++){
+        const m=markBoxes[k];
+        if(y>=m.y0&&y<=m.y1&&x1>=m.x0&&x0<=m.x1)mc++;
+      }
+      hMark[hi]=mc;
       // A segment in a group's title band (here) or inside a group (vertical segments below) pays the full cost only when
       // it is SOFT_SPAN px long or longer, and a vertical one pays for the title band in proportion to how much of its 30px
       // it crosses: more grid lines in a band or a group (such as the stubs and lanes at the arrowhead ends) do not make
@@ -2593,6 +2715,12 @@ function routeEdges(st,sides){
         const r=obs[k];
         if(x>r.x0&&x<r.x1&&y1>r.y0&&y0<r.y1){vBlocked[vi]=1;break}
       }
+      let mc=0;
+      for(let k=0;k<markBoxes.length;k++){
+        const m=markBoxes[k];
+        if(x>=m.x0&&x<=m.x1&&y1>=m.y0&&y0<=m.y1)mc++;
+      }
+      vMark[vi]=mc;
       let soft=0;
       for(let k=0;k<groups.length;k++){
         const g=groups[k];
@@ -2653,7 +2781,7 @@ function routeEdges(st,sides){
     return top;
   };
 
-  const BEND_COST=60, OVERLAP_COST=5000, CROSS_COST=180, CORNER_COST=700, STUB_COST=3000, BLOCKED_COST=50000;
+  const BEND_COST=60, OVERLAP_COST=5000, CROSS_COST=180, CORNER_COST=700, STUB_COST=3000, MARK_COST=12000, BLOCKED_COST=50000;
   function runAstar(item,allowBlocked){
     const {ixA,iyA,sideA,sideB,goals,goalBox:gb}=item;
     const dirA=(sideA==='L'||sideA==='R')?0:1, dirB=(sideB==='L'||sideB==='R')?0:1;
@@ -2693,19 +2821,29 @@ function routeEdges(st,sides){
         const nv=niy*nx+nix, ns=(nv<<1)|ndir;
         if(dx===goalForbidX&&dy===goalForbidY&&goals.has(nv))continue;
         if(closed[ns])continue;
-        let blocked=0, used=0, soft=0, len=0;
+        let blocked=0, used=0, soft=0, mark=0, len=0;
         if(ndir===0){
           const ei=iy*(nx-1)+(dx>0?ix:nix);
-          blocked=hBlocked[ei]; used=hUsed[ei]; soft=hSoft[ei]; len=Math.abs(xs[nix]-xs[ix]);
+          blocked=hBlocked[ei]; used=hUsed[ei]; soft=hSoft[ei]; mark=hMark[ei]; len=Math.abs(xs[nix]-xs[ix]);
         }else{
           const ei=(dy>0?iy:niy)*nx+ix;
-          blocked=vBlocked[ei]; used=vUsed[ei]; soft=vSoft[ei]; len=Math.abs(ys[niy]-ys[iy]);
+          blocked=vBlocked[ei]; used=vUsed[ei]; soft=vSoft[ei]; mark=vMark[ei]; len=Math.abs(ys[niy]-ys[iy]);
         }
         if(blocked&&!allowBlocked)continue;
+        if(mark>0&&item.selfMarks.length){
+          if(ndir===0){
+            const y=ys[iy], x0=Math.min(xs[ix],xs[nix]), x1=Math.max(xs[ix],xs[nix]);
+            for(let k=0;k<item.selfMarks.length;k++){const m=item.selfMarks[k];if(y>=m.y0&&y<=m.y1&&x1>=m.x0&&x0<=m.x1)mark--}
+          }else{
+            const x=xs[ix], y0=Math.min(ys[iy],ys[niy]), y1=Math.max(ys[iy],ys[niy]);
+            for(let k=0;k<item.selfMarks.length;k++){const m=item.selfMarks[k];if(x>=m.x0&&x<=m.x1&&y1>=m.y0&&y0<=m.y1)mark--}
+          }
+        }
         let cost=len+soft;
         if(ndir!==dir)cost+=BEND_COST;
         if(blocked)cost+=BLOCKED_COST+len*40;
         if(used)cost+=OVERLAP_COST*used+len*15;
+        if(mark>0)cost+=MARK_COST*mark+len*20;
         if(!goals.has(nv)){
           const nu=nodeUsed[nv];
           if(nu===3)cost+=CORNER_COST;
@@ -2755,6 +2893,21 @@ function routeEdges(st,sides){
         }
       }
     }
+    const markTerm=(gPt,pin,isH)=>{
+      if(isH){
+        const iy=gPt.iy, lo=Math.min(gPt.x,pin.x), hi=Math.max(gPt.x,pin.x);
+        if(hi<=lo)return;
+        for(let k=0;k<nx-1;k++)if(xs[k]<hi&&xs[k+1]>lo)hUsed[iy*(nx-1)+k]++;
+        for(let k=0;k<nx;k++)if(xs[k]>=lo&&xs[k]<=hi)nodeUsed[iy*nx+k]|=1;
+      }else{
+        const ix=gPt.ix, lo=Math.min(gPt.y,pin.y), hi=Math.max(gPt.y,pin.y);
+        if(hi<=lo)return;
+        for(let k=0;k<ny-1;k++)if(ys[k]<hi&&ys[k+1]>lo)vUsed[k*nx+ix]++;
+        for(let k=0;k<ny;k++)if(ys[k]>=lo&&ys[k]<=hi)nodeUsed[k*nx+ix]|=2;
+      }
+    };
+    markTerm(path[0],item.pinA,item.sideA==='L'||item.sideA==='R');
+    markTerm(path[path.length-1],item.pinB,item.sideB==='L'||item.sideB==='R');
     item.rawPts=[item.pinA,...path.map(p=>({x:p.x,y:p.y})),item.pinB];
     const last=path[path.length-1];
     item.runB=Math.abs(last.x-item.pinB.x)+Math.abs(last.y-item.pinB.y);
@@ -2845,6 +2998,24 @@ function routeEdges(st,sides){
             }
           }
         });
+        markBoxes.forEach(m=>{
+          const mpad=2;
+          if(isV){
+            if(m.y1>=gLo&&m.y0<=gHi){
+              if(m.x1+mpad<=c0)minFree=Math.max(minFree,m.x1+mpad);
+              else if(m.x1<c0)minFree=Math.max(minFree,m.x1+1);
+              if(m.x0-mpad>=c0)maxFree=Math.min(maxFree,m.x0-mpad);
+              else if(m.x0>c0)maxFree=Math.min(maxFree,m.x0-1);
+            }
+          }else{
+            if(m.x1>=gLo&&m.x0<=gHi){
+              if(m.y1+mpad<=c0)minFree=Math.max(minFree,m.y1+mpad);
+              else if(m.y1<c0)minFree=Math.max(minFree,m.y1+1);
+              if(m.y0-mpad>=c0)maxFree=Math.min(maxFree,m.y0-mpad);
+              else if(m.y0>c0)maxFree=Math.min(maxFree,m.y0-1);
+            }
+          }
+        });
         if(maxFree-minFree<4)continue;
         const dirScore=s=>{
           const a=s.p[s.i], b=s.p[s.i+1], prev=s.p[s.i-1], next=s.p[s.i+2];
@@ -2866,10 +3037,11 @@ function routeEdges(st,sides){
           if(lo>hi)continue;
           start=Math.max(lo,Math.min(hi,start));
         }
-        // A box that reaches over the middle of the bus counts for neither bound above, so spreading could push a segment
-        // into it: then the bus stays as it is (no segment moves into a box it did not already run through).
+        // A box (or marker zone) that reaches over the middle of the bus counts for neither bound above, so spreading
+        // could push a segment into it: then the bus stays as it is (no segment moves into a box or marker it did not already run through).
         const inBox=(s,c)=>nodes.some(n=>isV?c>n.x&&c<n.x+n.w&&s.hi>n.y&&s.lo<n.y+n.h:c>n.y&&c<n.y+n.h&&s.hi>n.x&&s.lo<n.x+n.w);
-        if(grp.some((s,k)=>{const nc=Math.round(start+gap*k);return nc!==s.coord&&inBox(s,nc)&&!inBox(s,s.coord)}))continue;
+        const inMark=(s,c)=>markBoxes.some(m=>isV?c>=m.x0&&c<=m.x1&&s.hi>=m.y0&&s.lo<=m.y1:c>=m.y0&&c<=m.y1&&s.hi>=m.x0&&s.lo<=m.x1);
+        if(grp.some((s,k)=>{const nc=Math.round(start+gap*k);return nc!==s.coord&&((inBox(s,nc)&&!inBox(s,s.coord))||(inMark(s,nc)&&!inMark(s,s.coord)))}))continue;
         grp.forEach((s,k)=>{
           const nc=Math.round(start+gap*k);
           if(nc!==s.coord)movedAny=true;

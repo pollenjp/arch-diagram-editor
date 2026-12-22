@@ -107,6 +107,30 @@
   };
   const shortHeadRuns = (st, min) => st.edges.map(e => headRun(st, e)).filter(r => r && r.run < min - 0.5)
     .map(r => `${r.id} ${Math.round(r.run)}px ${JSON.stringify(r.poly)}`);
+  // Check whether any segment of another edge enters the start/end marker box (arrowBox) of an edge.
+  const markerHits = (st) => {
+    const nb = new Map(st.nodes.map(n => [n.id, n]));
+    const polys = st.edges.map(e => ({ e, poly: edgePoly(e, nb.get(e.from), nb.get(e.to), null) }));
+    const boxes = [];
+    polys.forEach(({ e, poly }) => {
+      if (endMarked(e)) { const b = arrowBox(poly); if (b) boxes.push({ e, end: 'end', box: b }); }
+      if (startMarked(e)) { const b = arrowBox([...poly].reverse()); if (b) boxes.push({ e, end: 'start', box: b }); }
+    });
+    const hits = [];
+    boxes.forEach(({ e, end, box }) => {
+      const eps = { x0: box.x0 - 0.1, y0: box.y0 - 0.1, x1: box.x1 + 0.1, y1: box.y1 + 0.1 };
+      polys.forEach(({ e: o, poly }) => {
+        if (o === e) return;
+        for (let i = 0; i < poly.length - 1; i++) {
+          if (segInBox(poly[i], poly[i + 1], eps)) {
+            hits.push(`${o.id}[${i}] hits ${e.id}(${end})`);
+            break;
+          }
+        }
+      });
+    });
+    return hits;
+  };
   // ---- Edge label helpers: a label's box is its glyph ink, measured here with its own font, plus the 2px halo of
   //      the paint-order stroke (stroke-width 4) ----
   const inkCtx = document.createElement('canvas').getContext('2d');
@@ -441,6 +465,161 @@
     autoRouteEdges(cornerTouchSt);
     eq('角で X 端が揃い縦近接するペアでもノード辺に接触・沿走しない', [checkOrthoAndNoPen(cornerTouchSt), borderHugs(cornerTouchSt)], [{ nonOrtho: 0, pen: 0 }, []]);
 
+    // Passing edge must not cut through end markers on a vertical column of nodes
+    const passEndSt = {
+      groups: [],
+      nodes: [
+        { id: 'l2', label: 'L2', sub: '', kind: 'service', x: 40, y: 160, w: 160, h: 60, status: 'keep', note: '' },
+        { id: 'r1', label: 'R1', sub: '', kind: 'service', x: 300, y: 60, w: 160, h: 60, status: 'keep', note: '' },
+        { id: 'r2', label: 'R2', sub: '', kind: 'service', x: 300, y: 160, w: 160, h: 60, status: 'keep', note: '' },
+        { id: 'r3', label: 'R3', sub: '', kind: 'service', x: 300, y: 260, w: 160, h: 60, status: 'keep', note: '' },
+        { id: 'wr1', label: 'WR1', sub: '', kind: 'service', x: 540, y: 120, w: 140, h: 50, status: 'keep', note: '' },
+        { id: 'wr2', label: 'WR2', sub: '', kind: 'service', x: 540, y: 210, w: 140, h: 50, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'pe2', from: 'l2', to: 'r2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'pe_w1', from: 'r2', to: 'wr1', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'pe_w2', from: 'r2', to: 'wr2', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'bypass', from: 'r1', to: 'r3', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(passEndSt);
+    const bypassE = passEndSt.edges.find(e => e.id === 'bypass');
+    const bypassPoly = edgePoly(bypassE, passEndSt.nodes.find(n => n.id === 'r1'), passEndSt.nodes.find(n => n.id === 'r3'), null);
+    ok('終点マーカー回避テスト: bypass が実際に r2 の左辺 (マーカー側) を通過する', bypassPoly.every(p => p.x <= 300), JSON.stringify(bypassPoly));
+    eq('終点マーカーを持つノード列の脇を通る別エッジが arrowBox に侵入しない',
+      [checkOrthoAndNoPen(passEndSt), borderHugs(passEndSt), shortHeadRuns(passEndSt, ARROW_MIN), markerHits(passEndSt)],
+      [{ nonOrtho: 0, pen: 0 }, [], [], []]);
+
+    // Parallel bus spreading (separateBus) must not push lines into another edge's marker box
+    const busMarkSt = {
+      groups: [],
+      nodes: [
+        { id: 'srcM', label: 'SrcM', sub: '', kind: 'service', x: 20, y: 160, w: 150, h: 60, status: 'keep', note: '' },
+        { id: 'mid', label: 'Mid', sub: '', kind: 'service', x: 300, y: 160, w: 160, h: 60, status: 'keep', note: '' },
+        { id: 'p1', label: 'P1', sub: '', kind: 'service', x: 20, y: 20, w: 150, h: 50, status: 'keep', note: '' },
+        { id: 'p2', label: 'P2', sub: '', kind: 'service', x: 20, y: 85, w: 150, h: 50, status: 'keep', note: '' },
+        { id: 'q1', label: 'Q1', sub: '', kind: 'service', x: 20, y: 260, w: 150, h: 50, status: 'keep', note: '' },
+        { id: 'q2', label: 'Q2', sub: '', kind: 'service', x: 20, y: 325, w: 150, h: 50, status: 'keep', note: '' },
+        { id: 'q3', label: 'Q3', sub: '', kind: 'service', x: 300, y: 260, w: 160, h: 50, status: 'keep', note: '' },
+        { id: 'q4', label: 'Q4', sub: '', kind: 'service', x: 300, y: 325, w: 160, h: 50, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'bm_m', from: 'srcM', to: 'mid', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'bm_1', from: 'p1', to: 'q3', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'bm_2', from: 'p2', to: 'q4', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'bm_3', from: 'p1', to: 'q4', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'bm_4', from: 'p2', to: 'q3', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(busMarkSt);
+    eq('separateBus の平行エッジ束が別エッジのマーカー領域に侵入しない',
+      [checkOrthoAndNoPen(busMarkSt), shortHeadRuns(busMarkSt, ARROW_MIN), markerHits(busMarkSt)],
+      [{ nonOrtho: 0, pen: 0 }, [], []]);
+
+    // Overcrowded side auto-spreading: 9 edges into left side of an 82px-tall node spread to T/B,
+    // keeping >= 16px pin spacing on every side without altering any node dimensions.
+    const sideOfPin = (n, p) => Math.abs(p.x - n.x) < 1 ? 'L' : Math.abs(p.x - (n.x + n.w)) < 1 ? 'R' : Math.abs(p.y - n.y) < 1 ? 'T' : 'B';
+    const minPinGapBySide = (st, nid) => {
+      const n = st.nodes.find(x => x.id === nid), bySide = { L: [], R: [], T: [], B: [] };
+      st.edges.forEach(e => {
+        if (e.from !== nid && e.to !== nid) return;
+        const a = st.nodes.find(x => x.id === e.from), b = st.nodes.find(x => x.id === e.to);
+        const poly = edgePoly(e, a, b, null);
+        const p = e.to === nid ? poly[poly.length - 1] : poly[0];
+        const s = sideOfPin(n, p);
+        bySide[s].push(s === 'L' || s === 'R' ? p.y : p.x);
+      });
+      const counts = {}, gaps = {};
+      Object.entries(bySide).forEach(([s, arr]) => {
+        arr.sort((a, b) => a - b);
+        counts[s] = arr.length;
+        let minG = Infinity;
+        for (let i = 1; i < arr.length; i++) minG = Math.min(minG, arr[i] - arr[i - 1]);
+        gaps[s] = minG;
+      });
+      return { counts, gaps };
+    };
+    const crowdNodes = [{ id: 'hub', label: 'Hub', sub: '', kind: 'service', x: 380, y: 240, w: 236, h: 82, status: 'keep', note: '' }];
+    const crowdEdges = [];
+    for (let i = 0; i < 9; i++) {
+      crowdNodes.push({ id: `in${i}`, label: `In ${i}`, sub: '', kind: 'service', x: 40, y: 20 + i * 68, w: 160, h: 48, status: 'keep', note: '' });
+      crowdEdges.push({ id: `ce${i}`, from: `in${i}`, to: 'hub', label: '', dashed: false, status: 'keep', note: '' });
+    }
+    const crowdSt = { groups: [], nodes: crowdNodes, edges: crowdEdges };
+    const dimsBefore = crowdSt.nodes.map(n => [n.id, n.x, n.y, n.w, n.h]);
+    autoRouteEdges(crowdSt);
+    const crowdInfo = minPinGapBySide(crowdSt, 'hub');
+    eq('過密辺自動分散: ノードの座標・寸法は不変', crowdSt.nodes.map(n => [n.id, n.x, n.y, n.w, n.h]), dimsBefore);
+    ok('過密辺自動分散: 左辺 9 本が上辺・下辺へ分散し左辺は容量 4 本以下になる',
+      crowdInfo.counts.L <= 4 && crowdInfo.counts.T > 0 && crowdInfo.counts.B > 0 && crowdInfo.counts.L + crowdInfo.counts.T + crowdInfo.counts.B === 9,
+      JSON.stringify(crowdInfo));
+    ok('過密辺自動分散: 全辺でピン間隔が 16px 以上確保される',
+      Object.values(crowdInfo.gaps).every(g => g >= 16), JSON.stringify(crowdInfo.gaps));
+    eq('過密辺自動分散: 直交・非貫通・沿走なし・短矢印なし・マーカー重なりなし',
+      [checkOrthoAndNoPen(crowdSt), borderHugs(crowdSt), shortHeadRuns(crowdSt, ARROW_MIN), markerHits(crowdSt)],
+      [{ nonOrtho: 0, pen: 0 }, [], [], []]);
+
+    // Overcrowded side avoids T when group title band is within ARROW_MIN above the node
+    const grpCrowdSt = {
+      groups: [{ id: 'g1', label: 'Cluster', x: 340, y: 200, w: 300, h: 200, note: '' }],
+      nodes: [
+        { id: 'hub', label: 'Hub', sub: '', kind: 'service', x: 370, y: 240, w: 236, h: 82, status: 'keep', note: '' },
+        ...Array.from({ length: 6 }, (_, i) => ({ id: `g_in${i}`, label: `G${i}`, sub: '', kind: 'service', x: 40, y: 80 + i * 68, w: 160, h: 48, status: 'keep', note: '' }))
+      ],
+      edges: Array.from({ length: 6 }, (_, i) => ({ id: `ge${i}`, from: `g_in${i}`, to: 'hub', label: '', dashed: false, status: 'keep', note: '' }))
+    };
+    autoRouteEdges(grpCrowdSt);
+    const grpInfo = minPinGapBySide(grpCrowdSt, 'hub');
+    ok('過密辺自動分散: 所属グループタイトル帯が直上にあるときは上辺を避け下辺へ逃がす',
+      grpInfo.counts.T === 0 && grpInfo.counts.B === 2 && grpInfo.counts.L === 4 && Object.values(grpInfo.gaps).every(g => g >= 16),
+      JSON.stringify(grpInfo));
+
+    // Overcrowded side avoids T when another node sits within ARROW_MIN above T
+    const obsCrowdSt = {
+      groups: [],
+      nodes: [
+        { id: 'blk', label: 'Blocker', sub: '', kind: 'service', x: 370, y: 165, w: 236, h: 60, status: 'keep', note: '' },
+        { id: 'hub', label: 'Hub', sub: '', kind: 'service', x: 370, y: 240, w: 236, h: 82, status: 'keep', note: '' },
+        ...Array.from({ length: 6 }, (_, i) => ({ id: `o_in${i}`, label: `O${i}`, sub: '', kind: 'service', x: 40, y: 80 + i * 68, w: 160, h: 48, status: 'keep', note: '' }))
+      ],
+      edges: Array.from({ length: 6 }, (_, i) => ({ id: `oe${i}`, from: `o_in${i}`, to: 'hub', label: '', dashed: false, status: 'keep', note: '' }))
+    };
+    autoRouteEdges(obsCrowdSt);
+    const obsInfo = minPinGapBySide(obsCrowdSt, 'hub');
+    ok('過密辺自動分散: 上辺直前に別ノードが迫っているときは上辺を避け下辺へ逃がす',
+      obsInfo.counts.T === 0 && obsInfo.counts.B === 2 && obsInfo.counts.L === 4 && Object.values(obsInfo.gaps).every(g => g >= 16),
+      JSON.stringify(obsInfo));
+
+    // Extreme crowding spills to opposite side R when T and B are full
+    const extremeSt = {
+      groups: [],
+      nodes: [
+        { id: 'hub', label: 'Hub', sub: '', kind: 'service', x: 380, y: 360, w: 100, h: 60, status: 'keep', note: '' },
+        ...Array.from({ length: 13 }, (_, i) => ({ id: `x_in${i}`, label: `X${i}`, sub: '', kind: 'service', x: 40, y: 20 + i * 62, w: 150, h: 44, status: 'keep', note: '' }))
+      ],
+      edges: Array.from({ length: 13 }, (_, i) => ({ id: `xe${i}`, from: `x_in${i}`, to: 'hub', label: '', dashed: false, status: 'keep', note: '' }))
+    };
+    autoRouteEdges(extremeSt);
+    const extInfo = minPinGapBySide(extremeSt, 'hub');
+    ok('極端なエッジ集中時は隣接辺 T/B が満杯になった超過分を反対辺 R へフォールバック分散する',
+      extInfo.counts.L <= 3 && extInfo.counts.T <= 4 && extInfo.counts.B <= 4 && extInfo.counts.R > 0 && Object.values(extInfo.gaps).every(g => g >= 16),
+      JSON.stringify(extInfo));
+    eq('極端なエッジ集中時も直交・非貫通でマーカー重なりなし',
+      [checkOrthoAndNoPen(extremeSt), markerHits(extremeSt)], [{ nonOrtho: 0, pen: 0 }, []]);
+
+    // Non-crowded side (count <= cap) keeps all pins on original side L
+    const normalSt = {
+      groups: [],
+      nodes: [
+        { id: 'hub', label: 'Hub', sub: '', kind: 'service', x: 380, y: 180, w: 236, h: 82, status: 'keep', note: '' },
+        ...Array.from({ length: 4 }, (_, i) => ({ id: `n_in${i}`, label: `N${i}`, sub: '', kind: 'service', x: 40, y: 80 + i * 75, w: 160, h: 48, status: 'keep', note: '' }))
+      ],
+      edges: Array.from({ length: 4 }, (_, i) => ({ id: `ne${i}`, from: `n_in${i}`, to: 'hub', label: '', dashed: false, status: 'keep', note: '' }))
+    };
+    autoRouteEdges(normalSt);
+    eq('通常密度 (容量以下) の辺は分散せず元の辺 L に維持される', minPinGapBySide(normalSt, 'hub').counts, { L: 4, R: 0, T: 0, B: 0 });
+
     // Auto-route toggle ON
     esc();
     document.getElementById('bAutoRoute').click();
@@ -738,6 +917,7 @@
       eq(`${name}: ラベルどうしも重ならない`, labelsOnLabels(dom), []);
       eq(`${name}: 自動配線は直交で箱を貫通しないまま`, checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
       eq(`${name}: 矢印の付く端は、最後の曲がりから箱まで ARROW_MIN (${ARROW_MIN}px) 以上の直線`, shortHeadRuns(S, ARROW_MIN), []);
+      eq(`${name}: 自動配線後、他エッジがマーカー領域に重ならない`, markerHits(S), []);
     });
 
     // The run to an arrowhead (its last bend to the box) is longer than the arrowhead (ARROW_RUN: the longest arrowhead
@@ -3759,6 +3939,29 @@
     ok('両端に印のある線: 始まりにも矢じりより長い直線 (ARROW_MIN 以上)', firstRun(both) >= ARROW_MIN && headRun(both, both.edges[0]).run >= ARROW_MIN,
       JSON.stringify([firstRun(both), headRun(both, both.edges[0]).run, firstRun(diag(null))]));
     eq('始まりに印の無い種類の線は、種類の無い線と同じ経路', routesOf(diag('allow')), routesOf(diag(null)));
+    // Passing edge near a start marker (bidirectional arrow kind 'sync') must keep clear of the start arrowBox too
+    const startMarkSt = {
+      groups: [],
+      nodes: [
+        hb('top', 240, 20), hb('a', 240, 160), hb('bot', 240, 300),
+        hb('b', 520, 160),
+        { id: 'wl1', label: 'WL1', sub: '', kind: 'svc', x: 20, y: 120, w: 140, h: 50, status: 'keep', note: '' },
+        { id: 'wl2', label: 'WL2', sub: '', kind: 'svc', x: 20, y: 210, w: 140, h: 50, status: 'keep', note: '' }
+      ],
+      edges: [
+        { id: 'sm_sync', from: 'a', to: 'b', label: '', dashed: false, status: 'keep', note: '', kind: 'sync' },
+        { id: 'sm_l1', from: 'wl1', to: 'a', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'sm_l2', from: 'wl2', to: 'a', label: '', dashed: false, status: 'keep', note: '' },
+        { id: 'sm_pass', from: 'top', to: 'bot', label: '', dashed: false, status: 'keep', note: '' }
+      ]
+    };
+    autoRouteEdges(startMarkSt);
+    const smPassE = startMarkSt.edges.find(e => e.id === 'sm_pass');
+    const smPassPoly = edgePoly(smPassE, startMarkSt.nodes.find(n => n.id === 'top'), startMarkSt.nodes.find(n => n.id === 'bot'), null);
+    ok('始点マーカー回避テスト: sm_pass が実際に a の右辺 (始点マーカー側) を通過する', smPassPoly.every(p => p.x >= 410), JSON.stringify(smPassPoly));
+    eq('始点マーカー (双方向矢印) の脇を通る別エッジが始点 arrowBox に侵入しない',
+      [checkOrthoAndNoPen(startMarkSt), borderHugs(startMarkSt), shortHeadRuns(startMarkSt, ARROW_MIN), markerHits(startMarkSt)],
+      [{ nonOrtho: 0, pen: 0 }, [], [], []]);
     autoRouteEdges(S);
     eq('見本の図も自動配線の後、直交で箱を貫通しない', checkOrthoAndNoPen(S), { nonOrtho: 0, pen: 0 });
   }
