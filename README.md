@@ -33,6 +33,7 @@
 - **Compact one-line toolbar** — The toolbar never wraps. Buttons that do not fit wait behind the **▾** button at its right end; click it to show them all in extra rows below (the choice is remembered in this browser).
 - **Open from a URL** — Scripts and tools (such as a coding agent that wrote a diagram JSON) can open the editor with a diagram already loaded by putting it in the URL fragment (`#load=…`), or point at a local file (`#file=…`) or at a file in a public GitHub repository (`#gh=…`). The fragment never leaves your browser. See [Open a diagram from a URL](#open-a-diagram-from-a-url) and [Open a diagram from a public GitHub repository](#open-a-diagram-from-a-public-github-repository).
 - **Sample gallery** — Explore the 12 examples of [`examples/`](examples/) from the **Samples** dropdown, starting with a basic Web App (9 nodes, 3 groups, 11 edges); **Web App (With Steps)** walks through one photo upload in 6 steps, **Web App (Per-Layer Positions)** rearranges itself when only its layer for background jobs is selected, **Site Network (Tree Layout)** is a network laid out as a tree, and the compact 2D cloud & container samples (**Vaultwarden on Google Cloud**, **Matrix on Google Cloud** and **Kubernetes App Platform**) demonstrate `iconKey` swap support alongside nested boundaries, cost breakdowns and manifests. The page carries the first one and reads the others from GitHub when chosen (see [Samples](#samples)).
+- **Optional native desktop app (Windows / Tauri v2)** — Build [`app/`](app/) to open `.pjpdjson` (and pJPD `.json`) files directly from Windows File Explorer, edit and save in place (`Ctrl+S` / `Ctrl+Shift+S`, one file per window), and browse installed `examples/*.pjpdjson` offline as read-only samples. See [Desktop App (Windows / Tauri v2)](#desktop-app-windows--tauri-v2).
 
 ## Quick Start
 
@@ -214,6 +215,43 @@ Minimal example:
 
 `detail` is an optional description that opens when the node (or edge) is clicked: plain text by default, HTML with `"detailFormat": "html"` (shown only inside a sandboxed frame, whose scripts run only when the viewer allows them), or code with `"detailFormat": "code"` (JSON shown indented and colored). `edgeKinds` and an edge's `kind` draw lines by kind (allow, deny, trust, …), `badges` and `icon` mark boxes, and `legend` shows a legend (see [Edge kinds](docs/json-format.md#edge-kinds-edgekinds)). `steps` is an optional walk through the diagram, one step at a time. Without coordinates, the nodes are laid out left to right; `"layout": "tb"` or `"layout": "tree"` lays them out top to bottom or as a tree instead (see [Layouts](docs/json-format.md#layouts)).
 
+## Desktop App (Windows / Tauri v2)
+
+`app/` contains an optional native desktop app built with Rust and Tauri v2 (reusing Windows WebView2) with zero Node.js/npm dependencies. It embeds root [`index.html`](index.html) and stages root [`examples/*.json`](examples/) as external read-only `examples/*.pjpdjson` files loaded dynamically at runtime.
+
+### Workspace binaries
+
+| Binary | Role |
+| --- | --- |
+| `pjpd-app.exe` | Native desktop editor (1 file = 1 window, `Ctrl+O` open, `Ctrl+S` direct save, `Ctrl+Shift+S` Save As, drag-and-drop, read-only bundled samples). |
+| `pjpd-open.exe` | Windowless `.json` dispatcher: opens `*.pjpdjson`, `*.pjpd.json`, and plain `.json` files whose top-level `"editor": {"name": "pJPD"}` in `pjpd-app.exe`, and forwards all other `.json` files to your saved fallback app (with loop guard and Windows **Open With** dialog fallback). |
+| `pjpd.exe` | Console CLI for per-user (`HKCU`, no Administrator required) file association setup: `register`, `unregister`, `status`, and `open <file>`. |
+
+### Build from source (Windows)
+
+```powershell
+cargo build --manifest-path app/Cargo.toml --release --workspace
+```
+
+### Register Windows File Explorer integration (per-user `HKCU`)
+
+```powershell
+# Preview planned HKCU registry entries without writing anything
+.\app\target\release\pjpd.exe register --dry-run
+
+# Register .pjpdjson direct association, .json "Open With" candidate, and right-click "Open with pJPD"
+.\app\target\release\pjpd.exe register
+
+# Optional: also register the .json dispatcher (captures your current .json editor into %APPDATA%\pjpd\dispatcher.json)
+.\app\target\release\pjpd.exe register --json-dispatcher
+
+# Inspect registration & fallback status / remove all pJPD HKCU entries
+.\app\target\release\pjpd.exe status
+.\app\target\release\pjpd.exe unregister
+```
+
+On Windows 10/11, after `pjpd register --json-dispatcher`, select **pJPD JSON Dispatcher** once as the default app for `.json` in **Settings → Apps → Default apps** (or pass `--open-settings`). If no fallback app is configured or the fallback is unavailable, `pjpd-open.exe` shows Windows' native **Open With** dialog (which also lists **pJPD**).
+
 ## Local CLI Tools (Optional)
 
 You can also embed a JSON diagram into a standalone HTML file or export SVG/PNG images headlessly from the command line.
@@ -296,6 +334,12 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # Full headless Chromium, CLI parity, and export test suite
 ./scripts/test.sh
+
+# Rust desktop workspace (format, lint, tests, and release build on Windows)
+cargo fmt --manifest-path app/Cargo.toml --all --check
+cargo clippy --manifest-path app/Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --manifest-path app/Cargo.toml --workspace
+cargo build --manifest-path app/Cargo.toml --release --workspace
 ```
 
 ## License

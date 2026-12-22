@@ -20,6 +20,7 @@ Key paths:
 - `scripts/cmd/test-helper/` — JSON and encoding helpers for `scripts/test.sh` (`go tool test-helper`).
 - `scripts/repo_test.go` — Verifies UTF-8 BOM on `scripts/*.ps1`, validates `examples/*.json`, and checks the placeholders of `index.html` that the build scripts and the GitHub Pages workflow fill in.
 - `nix/flake.nix`, `nix/flake.lock` — Reproducible devShell with Chromium, PowerShell, ImageMagick, shellcheck, and shfmt.
+- `app/` — Optional Rust Cargo workspace for the Tauri v2 native desktop app (`pjpd-app`), windowless Windows `.json` dispatcher (`pjpd-open`), per-user `HKCU` registration CLI (`pjpd-cli` -> `pjpd`), and cross-platform pure-Rust core library (`pjpd-core`). `pjpd-app/build.rs` automatically stages root `index.html` into `app/dist/index.html` and root `examples/*.json` into `app/resources/examples/*.pjpdjson` (both gitignored).
 
 ## Running Tests
 
@@ -43,13 +44,19 @@ nix develop path:./nix --command shfmt -d scripts/*.sh
 
 # Run full headless Chromium + CLI parity test suite
 ./scripts/test.sh
+
+# Run Rust desktop workspace checks (Windows for full workspace; Linux can run -p pjpd-core)
+cargo fmt --manifest-path app/Cargo.toml --all --check
+cargo clippy --manifest-path app/Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --manifest-path app/Cargo.toml --workspace
+cargo build --manifest-path app/Cargo.toml --release --workspace
 ```
 
 `scripts/test.sh` and `scripts/export.sh` automatically re-exec into `nix develop path:./nix` if Chromium is not in `PATH` and `nix` is available. You can override the browser binary with `PJPD_BROWSER` (with fallback to `ARCH_DIAGRAM_BROWSER` and `PJP_ARCH_EDITOR_BROWSER`).
 
 ## Conventions
 
-- Keep `index.html` completely self-contained (zero external runtime dependencies, no CDN scripts or fonts).
+- Keep `index.html` completely self-contained (zero external runtime dependencies, no CDN scripts or fonts). Its optional Tauri desktop bridge must stay strictly guarded by `window.__TAURI__ && window.__TAURI__.core` so browser, GitHub Pages, `file://`, built HTML, and `scripts/test.sh` behavior and toolbar DOM remain 100% unchanged.
 - Keep all `scripts/*.ps1` files saved with a UTF-8 BOM (`EF BB BF`) for Windows PowerShell 5.1 compatibility.
 - Keep `scripts/build.sh` & `scripts/build.ps1` and `scripts/export.sh` & `scripts/export.ps1` byte-identical in output.
 - Keep `README.md` / `README.ja.md` and `docs/json-format.md` / `docs/json-format.ja.md` in sync when changing features or JSON schema.
