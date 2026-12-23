@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## 0.1.2 — 2026-12-23
+
 - **Links open in the default browser from the desktop app.** The GitHub icon, the links in the dialogs and the links in node and edge descriptions did nothing in `pjpd-app`; they now open in the operating system's default application, and the app opens no window of its own for them. Only `http`, `https` and `mailto` links open; any other scheme is ignored.
 
 ## 0.1.1 — 2026-12-23

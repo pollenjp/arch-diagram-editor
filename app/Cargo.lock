@@ -2192,7 +2192,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pjpd-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pjpd-core",
  "serde",
@@ -2205,7 +2205,7 @@ dependencies = [
 
 [[package]]
 name = "pjpd-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "pjpd-core",
@@ -2215,7 +2215,7 @@ dependencies = [
 
 [[package]]
 name = "pjpd-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2223,7 +2223,7 @@ dependencies = [
 
 [[package]]
 name = "pjpd-open"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pjpd-core",
  "windows-sys 0.61.2",
