@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Links open in the default browser from the desktop app.** The GitHub icon, the links in the dialogs and the links in node and edge descriptions did nothing in `pjpd-app`; they now open in the operating system's default application, and the app opens no window of its own for them. Only `http`, `https` and `mailto` links open; any other scheme is ignored.
+
 ## 0.1.1 — 2026-12-23
 
 - **Auto-routing keeps passing lines off arrowheads and end marks.** Auto-routed lines and parallel line bundles now route around the start and end markers (including arrowheads, `edgeKinds` start/end marks, and self-loops) of other edges instead of cutting across them, while keeping constrained tight-gap endpoints free to reach their own box.
