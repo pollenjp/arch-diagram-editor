@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "pJPD",
         "width": 1280,
         "height": 840,

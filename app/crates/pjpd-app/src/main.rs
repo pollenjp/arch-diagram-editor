@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod external_link;
+
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -10,6 +12,7 @@ use pjpd_core::examples::{
     load_example_localized_from_dir, ExampleMeta,
 };
 use serde::Serialize;
+use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::{AppHandle, Manager, State, Window};
 use tauri_plugin_dialog::DialogExt;
 
@@ -255,6 +258,27 @@ fn resolve_examples_dir(app: &AppHandle) -> Option<PathBuf> {
     discover_examples_dir(&candidates)
 }
 
+/// Creates the window that `tauri.conf.json` describes (`"create": false` there keeps Tauri from doing it).
+///
+/// Building it here allows a new-window handler, without which the webview drops every `target="_blank"` link. Call it
+/// only after `AppState` is managed: the page invokes commands as soon as it loads.
+fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .ok_or(tauri::Error::WindowNotFound)?;
+    WebviewWindowBuilder::from_config(app, config)?
+        .on_new_window(|url, _features| {
+            external_link::open_external(&url);
+            NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
+}
+
 fn main() {
     let initial_file = parse_initial_file_arg();
 
@@ -266,6 +290,7 @@ fn main() {
                 initial_file: initial_file.clone(),
                 examples_dir,
             });
+            create_main_window(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
